@@ -62,6 +62,8 @@ export interface GameVars {
   dayPlan: number;
   /** Górna kreska dnia (ULEPSZENIE / Premia w dniu 4); ustawia „dzien”, czyta „wieczor”. */
   dayUpper: number;
+  /** Odkopywanie zaspy: id zaspy → id elfa przy każdej AKCJI (długość = liczba AKCJI, licznik wspólny dla zaspy). */
+  zaspaDigs: Record<string, string[]>;
 }
 
 export function defaultGameVars(): GameVars {
@@ -79,5 +81,6 @@ export function defaultGameVars(): GameVars {
     dayResult: null,
     dayPlan: 0,
     dayUpper: 0,
+    zaspaDigs: {},
   };
 }
