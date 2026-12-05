@@ -30,6 +30,7 @@ $('players').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b?.dataset.pid) return;
   const pid = b.dataset.pid;
+  if (b.dataset.act === 'kick' && confirm(`Wyrzucić ${b.dataset.nick ?? 'gracza'} z gry? Telefon wróci do ekranu profilu.`)) void cmd({ cmd: 'kick', pid });
   if (b.dataset.act === 'score') void cmd({ cmd: 'score', pid, delta: Number(b.dataset.delta) });
   if (b.dataset.act === 'tp') {
     const xy = prompt('Teleport na pole x,y', '7,5');
@@ -47,13 +48,15 @@ async function refresh(): Promise<void> {
     s = parsed.data; failures = 0;
   } catch { $('hdr').innerHTML = `<span class="bad">serwer nie odpowiada (${++failures})</span>`; return; }
   const g = s.game;
+  // Wyrzucanie tylko w lobby (w trakcie partii serwer i tak odmówi: zepsułoby głosowanie i worki).
+  const kickAttr = g.phase.id === 'lobby' ? '' : ' disabled title="wyrzucać można tylko w lobby"';
   const rem = g.phase.remainingMs === null ? '∞' : `${Math.ceil(g.phase.remainingMs / 1000)} s`;
   $('hdr').innerHTML = `faza <b>${esc(g.phase.id)}</b> ${g.paused ? '<span class="bad">PAUZA</span>' : ''} · dzień ${g.round} · zostało ${rem} · mecz ${esc(g.matchId ?? '–')} · seed ${g.seed} · speed ${g.speed}`;
   $('players').innerHTML = `<tr><th>gracz</th><th>rola</th><th>pole</th><th>ręce</th><th>punkty</th><th>minigierka</th><th>rtt</th><th>bezcz.</th><th>statystyki</th><th></th></tr>`
     + g.players.map((p) => `<tr><td><span class="sw" style="background:${COLORS[p.color].hex}"></span>${esc(p.nick)}${p.isBot ? ' <i>(bot)</i>' : ''}${p.connected ? '' : ' <span class="bad">offline</span>'}</td>
       <td>${esc(p.role)}</td><td>${p.x},${p.y}</td><td>${esc(p.carry ?? '–')}</td><td><b>${p.score}</b></td><td>${esc(p.minigame ?? '–')}</td><td>${p.rtt ?? '–'}</td>
       <td>${p.isBot ? '–' : `${p.idleS}s`}</td><td>${esc(JSON.stringify(p.stats))}</td>
-      <td><button class="px-btn px-btn--sm px-btn--good" data-act="score" data-pid="${p.id}" data-delta="1">+1</button> <button class="px-btn px-btn--sm px-btn--danger" data-act="score" data-pid="${p.id}" data-delta="-1">−1</button> <button class="px-btn px-btn--sm px-btn--alt" data-act="tp" data-pid="${p.id}">teleport</button></td></tr>`).join('');
+      <td><button class="px-btn px-btn--sm px-btn--good" data-act="score" data-pid="${p.id}" data-delta="1">+1</button> <button class="px-btn px-btn--sm px-btn--danger" data-act="score" data-pid="${p.id}" data-delta="-1">−1</button> <button class="px-btn px-btn--sm px-btn--alt" data-act="tp" data-pid="${p.id}">teleport</button> <button class="px-btn px-btn--sm px-btn--danger" data-act="kick" data-pid="${p.id}" data-nick="${esc(p.nick)}"${kickAttr}>wyrzuć</button></td></tr>`).join('');
   $('state').innerHTML = `<pre>${esc(JSON.stringify(g.vars, null, 1))}</pre>`;
   const n = s.net;
   $('net').innerHTML = `połączenia ${n.conns} (ekranów: ${n.hosts}) · wiad. ${n.stats.msgsIn}↓ ${n.stats.msgsOut}↑ · złe ${n.stats.badMsgs} · za szybkie ${n.stats.tooFast} · takt max ${n.stats.tickMsMax} ms<br>QR: ${esc(n.qr?.url)} (${esc(n.qr?.tunnel)})<br>LAN: ${esc(n.qr?.lanUrl)} · klucz hosta: ${esc(s.hostKey)}`;
