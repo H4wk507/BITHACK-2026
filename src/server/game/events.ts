@@ -32,6 +32,9 @@ export interface GameEvents {
   // --- ankieta i debug
   survey: { pid: string; nick: string; answers: Record<string, number> };
   admin: { cmd: string };
+  // --- NORMA: węgiel i ciepło (docs/PROJEKT.md §4)
+  /** Węgiel wrzucony do kotłowni. */
+  coal_delivered: { pid: string; heat: number };
   // --- PRZYKŁAD (do usunięcia razem ze stacją „skrzynka”)
   chest_opened: { pid: string; chest: string };
 }

@@ -1,9 +1,43 @@
-// ZAŚLEPKA (R1): stacja zarejestrowana, logikę dopisuje zadanie S1 z docs/PLAN-PRACY.md.
-// Zasady: docs/PROJEKT.md §4. Wzór: stations/_template.ts i stations/skrzynka.ts.
+// Stacja „kotłownia” (S1, docs/PROJEKT.md §4–5): AKCJA z węglem = ciepło + heatPerCoal (maks. heatMax).
+// Ciepło (g.vars.heat) cały czas spada: heatDecayPerSec × pogoda (mróz / odwilż) × lepszy piec. Ciepło 0 = pakowalnia stoi.
 import type { StationDef } from '../types.ts';
+import type { Game } from '../game.ts';
+import type { MapObject } from '../../../shared/map.ts';
+
+/** Mnożnik spadku ciepła: pogoda dnia × ulepszenie „lepszy piec”. */
+function decayMult(g: Game): number {
+  const b = g.balance;
+  let m = 1;
+  if (g.vars.weather === 'mroz') m *= b.mrozHeatDecayMult;
+  else if (g.vars.weather === 'odwilz') m *= b.odwilzHeatDecayMult;
+  if ((g.vars.upgrades['piec'] ?? 0) > 0) m *= b.upgradePiecDecayMult;
+  return m;
+}
+
+/** Ciepło jest wspólne, a tick idzie dla każdego obiektu-kotłowni: spadek liczy tylko pierwsza na mapie. */
+const isFirstKotlownia = (g: Game, obj: MapObject): boolean => g.map.objects.find((o) => o.type === 'kotlownia') === obj;
+
+/** Kolor paska: zimno (niebieski) → ciepło (pomarańczowy) → gorąco (czerwony). */
+function heatColor(heat: number, max: number): string {
+  const f = heat / max;
+  if (f <= 0.25) return '#6ec6ff';
+  if (f <= 0.6) return '#ffb347';
+  return '#ff5a36';
+}
 
 export const kotlownia = {
   type: 'kotlownia',
-  label: () => null,
-  action(g, p) { g.emit('blocked', { pid: p.id, reason: 'stacja w budowie (S1)' }); },
+  label: (_g, p) => (p.carry === 'coal' ? 'DORZUĆ WĘGIEL' : null),
+  action(g, p) {
+    if (p.carry !== 'coal') return g.emit('blocked', { pid: p.id, reason: 'brak węgla' });
+    p.carry = null;
+    g.vars.heat = Math.min(g.balance.heatMax, g.vars.heat + g.balance.heatPerCoal);
+    g.stat(p, 'coalDelivered', 1);
+    g.emit('coal_delivered', { pid: p.id, heat: g.vars.heat });
+  },
+  tick(g, obj, dtMs) {
+    if (!isFirstKotlownia(g, obj)) return;
+    g.vars.heat = Math.max(0, g.vars.heat - (g.balance.heatDecayPerSec * decayMult(g) * dtMs) / 1000);
+  },
+  overlay: (g) => ({ bar: { value: g.vars.heat, max: g.balance.heatMax, color: heatColor(g.vars.heat, g.balance.heatMax) } }),
 } satisfies StationDef;
