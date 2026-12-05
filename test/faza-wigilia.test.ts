@@ -124,3 +124,18 @@ test('wigilia: nagłówek telefonu pokazuje wynik, a nie „puste ręce · punkt
   assert.equal(info, `Wigilia · twój wynik ${s.p(0).score}`);
   assert.equal(s.g.phoneScreen(s.p(0)).header.remainingMs, null, 'Wigilia bez limitu czasu');
 });
+
+test('wigilia: remis na pierwszym miejscu – obaj widzą „WYGRAŁEŚ!”', () => {
+  const s = wigilia([{ sack: 4, coal: 0 }, { sack: 4, coal: 0 }, { sack: 1, coal: 0 }], 'plan');
+  for (const i of [0, 1, 2]) for (const v of ['3', '3', '3']) s.g.choose(s.tokens[i]!, v);
+  const title = (i: number): string => { const b = s.g.phoneScreen(s.p(i)).body; return b.kind === 'card' ? b.title : b.kind; };
+  assert.deepEqual([title(0), title(1), title(2)], ['WYGRAŁEŚ!', 'WYGRAŁEŚ!', 'WIGILIA']);
+});
+
+test('wigilia: boty nie wypełniają ankiety (telefon bota ma od razu kartę z wynikiem)', () => {
+  const s = wigilia([{ sack: 2, coal: 0 }, { sack: 1, coal: 0 }], 'plan');
+  s.p(1).isBot = true;
+  assert.equal(s.g.phoneScreen(s.p(1)).body.kind, 'card');
+  s.p(1).isBot = false;
+  assert.equal(s.g.phoneScreen(s.p(1)).body.kind, 'choice', 'człowiek dostaje ankietę');
+});

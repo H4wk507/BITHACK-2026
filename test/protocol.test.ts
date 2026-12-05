@@ -1,7 +1,7 @@
 // Testy protokołu: serwer odrzuca złe wiadomości zanim dotkną gry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseClientMessage, PhoneServerMessageSchema } from '../src/shared/protocol.ts';
+import { AdminCmdSchema, parseClientMessage, PhoneServerMessageSchema } from '../src/shared/protocol.ts';
 
 test('poprawne wiadomości przechodzą', () => {
   assert.ok(parseClientMessage({ t: 'move', dir: 'up' }).ok);
@@ -29,4 +29,16 @@ test('złe wiadomości są odrzucane z opisem', () => {
 test('klient waliduje wiadomości serwera', () => {
   assert.ok(PhoneServerMessageSchema.safeParse({ t: 'buzz', ms: 50 }).success);
   assert.ok(!PhoneServerMessageSchema.safeParse({ t: 'buzz', ms: 'dużo' }).success);
+});
+
+test('komendy admina: liczby w granicach (punkty ±100, prędkość 0,25–20, pozycja całkowita)', () => {
+  const ok = (c: unknown): boolean => AdminCmdSchema.safeParse(c).success;
+  assert.ok(ok({ cmd: 'score', pid: 'a', delta: -100 }));
+  assert.ok(!ok({ cmd: 'score', pid: 'a', delta: 1000 }));
+  assert.ok(!ok({ cmd: 'score', pid: 'a', delta: 1.5 }));
+  assert.ok(ok({ cmd: 'speed', value: 20 }));
+  assert.ok(!ok({ cmd: 'speed', value: 0 }));
+  assert.ok(!ok({ cmd: 'speed', value: 100 }));
+  assert.ok(!ok({ cmd: 'teleport', pid: 'a', x: 1.5, y: 2 }));
+  assert.ok(!ok({ cmd: 'rm -rf' }));
 });

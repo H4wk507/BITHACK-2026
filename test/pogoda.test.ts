@@ -158,3 +158,14 @@ test('pogoda: nowa partia i lobby czyszczą pogodę i przerębel', () => {
   assert.deepEqual(s.g.vars.crackedIce, []);
   for (const t of lakeTiles(LAKE_MAP)) { const [x, y] = t.split(',').map(Number) as [number, number]; assert.equal(s.g.isFree(x, y), true); }
 });
+
+test('pogoda: odwilż nie topi lodu pod elfem, który na nim stoi', () => {
+  const s = scenario(2, LAKE_MAP);
+  const p = s.p(0);
+  p.x = 5; p.y = 9;
+  for (let d = 0; d < 30; d++) {
+    day(s.g, 2 + (d % 3), 'odwilz');
+    assert.ok(!s.g.vars.crackedIce.some(([x, y]) => x === 5 && y === 9), `próba ${d}: pole elfa całe`);
+    assert.equal(s.g.isFree(5, 9, s.tokens[0]), true);
+  }
+});

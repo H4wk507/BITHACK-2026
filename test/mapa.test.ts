@@ -144,3 +144,14 @@ test('B1: gdy żadna z 50 prób się nie uda, generator oddaje mapę zapasową',
   assert.notDeepEqual(checkReachability(thaw(iceOnly)), []);
   assert.equal(generateMap(5, map, () => iceOnly), map);
 });
+
+test('mapa: osiągalność obejmuje dacze (zamurowana dacza = problem)', () => {
+  const dacza = map.objects.find((o) => o.type === 'dacza');
+  assert.ok(dacza);
+  const walled = new Set<string>();
+  for (let dx = -1; dx <= dacza.w; dx++) for (let dy = -1; dy <= dacza.h; dy++) walled.add(`${dacza.x + dx},${dacza.y + dy}`);
+  const ground = map.ground.map((row, y) => [...row].map((c, x) => (walled.has(`${x},${y}`) && !(x >= dacza.x && x < dacza.x + dacza.w && y >= dacza.y && y < dacza.y + dacza.h) ? '#' : c)).join(''));
+  const spawns = map.spawns.filter(([x, y]) => !walled.has(`${x},${y}`));
+  const problems = checkReachability({ ...map, ground, spawns });
+  assert.ok(problems.some((p) => p.includes(dacza.id)), problems.join('; ') || 'brak problemów');
+});
