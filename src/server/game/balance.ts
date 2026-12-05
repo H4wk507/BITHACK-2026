@@ -21,6 +21,9 @@ export const BALANCE = {
   // --- ciepło (kotłownia)
   heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
 
+  // --- utrudnienia (§8)
+  zaspaDigs: 3,                       // AKCJA ×3 (kilku elfów może kopać razem)
+
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,
   chestMinigameLevel: 1,

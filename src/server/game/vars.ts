@@ -55,6 +55,8 @@ export interface GameVars {
   mineClosedUntil: number | null;
   /** Wynik dnia (sukces/porażka/nadwyżka). */
   dayResult: string | null;
+  /** Odkopywanie zaspy: id zaspy → id elfa przy każdej AKCJI (długość = liczba AKCJI, licznik wspólny dla zaspy). */
+  zaspaDigs: Record<string, string[]>;
 }
 
 export function defaultGameVars(): GameVars {
@@ -70,5 +72,6 @@ export function defaultGameVars(): GameVars {
     pakBrokenUntil: null,
     mineClosedUntil: null,
     dayResult: null,
+    zaspaDigs: {},
   };
 }

@@ -29,6 +29,9 @@ export interface GameEvents {
   minigame_done: { pid: string; game: string; ms: number; station: string };
   minigame_cancel: { pid: string; reason: string };
   minigame_rejected: { pid: string; reason: string };
+  // --- NORMA: zaspa (stacja „zaspa”)
+  /** Zaspa odkopana i usunięta z mapy; by = elfowie, którzy przy niej kopali (bez powtórzeń). */
+  zaspa_cleared: { id: string; by: string[] };
   // --- ankieta i debug
   survey: { pid: string; nick: string; answers: Record<string, number> };
   admin: { cmd: string };
