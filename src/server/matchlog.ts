@@ -9,6 +9,8 @@ import { log } from './log.ts';
 
 export interface MatchLogEntry { ms: number; type: string; round: number; phase: string; [k: string]: unknown }
 const QUIET = new Set<string>(['positions']); // do pliku tak, do podglądu /admin nie
+/** Zdarzenia tylko do szyny (np. każdy krok elfa): ani do pliku, ani do /admin. Pozycje i tak zapisuje 'positions' co sekundę. */
+const BUS_ONLY = new Set<string>(['moved']);
 
 export function attachMatchLog(game: Game): { recent: MatchLogEntry[]; file(): string | null } {
   let stream: fs.WriteStream | null = null;
@@ -19,6 +21,7 @@ export function attachMatchLog(game: Game): { recent: MatchLogEntry[]; file(): s
   const close = (): void => { stream?.end(); stream = null; };
 
   game.bus.onAny(<K extends keyof GameEvents>(type: K, data: GameEvents[K]) => {
+    if (BUS_ONLY.has(String(type))) return;
     const t = game.now();
     if (type === 'match_start') {
       close();
