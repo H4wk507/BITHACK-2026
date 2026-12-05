@@ -170,6 +170,14 @@
       ],
       "label": "STOS MIKOŁAJA"
     },
+    "stos": {
+      "file": "objects/stos_0.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
     "kotlownia_piec": {
       "file": "objects/kotlownia_piec.png",
       "anchor": [
