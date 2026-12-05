@@ -2,7 +2,7 @@
 // Domyślny bot: idzie do losowej stacji, wciska AKCJA, „gra” w minigierkę (odczekuje), wybiera losową opcję na ekranach 'choice'.
 // Mądrzejsze zachowanie dla konkretnej gry: dopisz strategię w BOT_BRAINS i ustaw p.botBrain.
 import { COLOR_IDS, DIRS, type Dir } from '../../shared/constants.ts';
-import type { MapObject } from '../../shared/map.ts';
+import { BLOCKING_GROUND, type MapObject } from '../../shared/map.ts';
 import type { Game } from './game.ts';
 import { isStationType } from './ids.ts';
 import type { Player } from './types.ts';
@@ -112,6 +112,6 @@ function isPlayerOnly(g: Game, x: number, y: number, self: Player): boolean {
   const obj = g.objectAt(x, y);
   if (obj?.blocking) return false;
   const ground = g.map.ground[y]?.[x];
-  if (ground === '~' || ground === '#') return false;
+  if (ground !== undefined && BLOCKING_GROUND.has(ground)) return false;
   return g.elves().some((o) => o.id !== self.id && o.x === x && o.y === y);
 }
