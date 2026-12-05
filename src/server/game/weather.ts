@@ -27,10 +27,10 @@ const num = (x: number): string => String(Math.round(x * 100) / 100).replace('.'
 const pct = (mult: number): number => Math.round(Math.abs(1 - mult) * 100);
 
 export const WEATHER: Record<WeatherId, WeatherDef> = {
-  mroz: { name: 'MRÓZ', icon: '🥶', fx: 'frost', desc: (g) => `ciepło spada ${num(g.balance.mrozHeatDecayMult)}× szybciej` },
-  zamiec: { name: 'ZAMIEĆ', icon: '🌨️', fx: 'blizzard', desc: (g) => `elfy chodzą o ${pct(g.balance.zamiecMoveCooldownMult)}% wolniej` },
+  mroz: { name: 'MRÓZ', icon: '[[pogoda_mroz]]', fx: 'frost', desc: (g) => `ciepło spada ${num(g.balance.mrozHeatDecayMult)}× szybciej` },
+  zamiec: { name: 'ZAMIEĆ', icon: '[[pogoda_zamiec]]', fx: 'blizzard', desc: (g) => `elfy chodzą o ${pct(g.balance.zamiecMoveCooldownMult)}% wolniej` },
   odwilz: {
-    name: 'ODWILŻ', icon: '💧', fx: 'thaw',
+    name: 'ODWILŻ', icon: '[[pogoda_odwilz]]', fx: 'thaw',
     desc: (g) => `ciepło spada o ${pct(g.balance.odwilzHeatDecayMult)}% wolniej, ale lód na jeziorze pęka`,
   },
 };

@@ -169,3 +169,13 @@ test('pogoda: odwilż nie topi lodu pod elfem, który na nim stoi', () => {
     assert.equal(s.g.isFree(5, 9, s.tokens[0]), true);
   }
 });
+
+test('ikony: teksty pogody i utrudnień używają znaczników [[id]] zamiast emoji', async () => {
+  const src = (await import('node:fs')).readFileSync;
+  const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  for (const f of ['src/server/game/weather.ts', 'src/server/game/hazards.ts']) {
+    const text = src(f, 'utf8');
+    assert.ok(!emoji.test(text), `${f} nie ma emoji`);
+    assert.match(text, /\[\[[a-z_]+\]\]/, `${f} ma znaczniki ikon`);
+  }
+});
