@@ -16,7 +16,7 @@ Wszystko tutaj to **proste grafiki zastępcze**. Przemalowujecie je w LibreSprit
 | Co | Pliki | Płótno | anchor |
 |---|---|---|---|
 | podłoga (romb) | `tiles/*.png` (śnieg ×2, droga, lód, skała, przerębel, ślizgawica) | 32×16 | 16,8 |
-| budynek 2×2 pola | `objects/kopalnia, kotlownia, pakowalnia, stos_0…3` + wersje `_piec`, `_tasma`, `_awaria`, `_kilof` | 64×72 | 32,56 |
+| budynek 2×2 pola | `objects/kopalnia, kotlownia, pakowalnia, stos_0…3` (sprite `stos` = `stos_0`) + wersje `_piec`, `_tasma`, `_awaria`, `_kilof` | 64×72 | 32,56 |
 | drzewo | `objects/tree.png` | 32×48 | 16,44 |
 | dacza (dach magenta) | `objects/dacza.png` | 32×40 | 16,32 |
 | zaspa | `objects/zaspa.png` | 32×24 | 16,16 |
