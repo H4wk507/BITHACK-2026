@@ -20,8 +20,14 @@ const NIGHT = '18, 28, 48';
  * i zaspy (z przodu), ile rzędów dorysować pod dolną krawędzią ekranu (wysokie sprite'y wchodzą w kadr).
  */
 const SURROUND = { treeFrom: 2, treePct: 14, driftFrom: 3, driftPct: 6, below: 4 } as const;
-/** Krycie nocy nad polem `dist` pól od mapy: schodkami (pikselowo), pierwsze pole wyraźnie ciemniejsze od mapy. */
-const fog = (dist: number): number => Math.min(0.84, 0.46 + 0.07 * (dist - 1));
+/**
+ * Noc nad terenem poza mapą: stałe przyciemnienie (`dim`) i płynna mgła rosnąca od brzegu mapy na zewnątrz
+ * (elipsa 2:1 jak izometria) – od `fogFrom` do `fogTo` połowy szerokości mapy, aż do krycia `fogMax`.
+ * Płynnie, bo schodki co pole na kaflach bez obrysu wyglądały jak poziomice.
+ */
+const NIGHT_FOG = { dim: 0.42, fogFrom: 0.72, fogTo: 1.9, fogMax: 0.62 } as const;
+/** Kolor zamiast magenty w daczy bez właściciela (szary dach = wolna dacza), zamiast „brakującej tekstury”. */
+const UNOWNED_TINT = '#6B6F78';
 /** Stały „los” pola (ten sam przy każdym rysowaniu): 0..2^31. */
 function hash2(x: number, y: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
@@ -221,7 +227,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   }
 
   /**
-   * Teren poza mapą: śnieg ciemniejący schodkami w noc, las za mapą, zaspy przed nią. Plansza stoi na ziemi
+   * Teren poza mapą: przyciemniony śnieg z płynną mgłą w głąb nocy, las za mapą, zaspy przed nią. Plansza stoi na ziemi
    * (oświetlona polana), a nie wisi w pustce. Rysowane raz na ground (zmiana rozmiaru / mapy), nie w takcie klatki.
    * Drzewa tylko z tyłu (x < 0 albo y < 0): rosną w górę ekranu, więc nigdy nie zasłaniają pól mapy.
    */
@@ -234,7 +240,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
       x0 = Math.min(x0, (a + b) / 2); x1 = Math.max(x1, (a + b) / 2);
       y0 = Math.min(y0, (b - a) / 2); y1 = Math.max(y1, (b - a) / 2);
     }
-    const props: { d: number; name: string; dist: number; x: number; y: number }[] = [];
+    const props: { d: number; name: string; x: number; y: number }[] = [];
     // Od tyłu do przodu (x + y rośnie), żeby kafle z przodu nachodziły na tylne jak na mapie.
     const fx = Math.floor(x0) - 1, tx = Math.ceil(x1) + 1, fy = Math.floor(y0) - 1, ty = Math.ceil(y1) + 1;
     for (let d = fx + fy; d <= tx + ty; d++) for (let x = fx; x <= tx; x++) {
@@ -242,20 +248,32 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
       if (y < fy || y > ty || (x >= 0 && x < m.w && y >= 0 && y < m.h)) continue;
       const dist = Math.max(0, -x, x - m.w + 1, -y, y - m.h + 1);
       const h = hash2(x, y);
-      const t = dimSprite(h % 3 ? 'ground.snow_a' : 'ground.snow_b', fog(dist));
+      const t = dimSprite(h % 3 ? 'ground.snow_a' : 'ground.snow_b', NIGHT_FOG.dim);
       const [cx, cy] = lay.at(x, y);
       if (t) gctx.drawImage(t.c, Math.round(cx - t.s.anchor[0] * lay.k), Math.round(cy - t.s.anchor[1] * lay.k), t.s.w * lay.k, t.s.h * lay.k);
       else diamond(gctx, cx, cy, `rgb(${NIGHT})`);
       const back = x < 0 || y < 0;
-      if (back && dist >= SURROUND.treeFrom && h % 100 < SURROUND.treePct) props.push({ d, name: 'tree', dist, x, y });
-      else if (!back && dist >= SURROUND.driftFrom && h % 100 < SURROUND.driftPct) props.push({ d, name: 'zaspa', dist, x, y });
+      if (back && dist >= SURROUND.treeFrom && h % 100 < SURROUND.treePct) props.push({ d, name: 'tree', x, y });
+      else if (!back && dist >= SURROUND.driftFrom && h % 100 < SURROUND.driftPct) props.push({ d, name: 'zaspa', x, y });
     }
     for (const p of props) {
-      const t = dimSprite(p.name, fog(p.dist));
+      const t = dimSprite(p.name, NIGHT_FOG.dim);
       if (!t) continue;
       const [cx, cy] = lay.at(p.x, p.y);
       gctx.drawImage(t.c, Math.round(cx - t.s.anchor[0] * lay.k), Math.round(cy - t.s.anchor[1] * lay.k), t.s.w * lay.k, t.s.h * lay.k);
     }
+    // Mgła: elipsa 2:1 wokół środka mapy (mapę rysujemy potem na wierzchu, więc ciemnieje tylko teren).
+    const [mx, my] = lay.at((m.w - 1) / 2, (m.h - 1) / 2);
+    const half = ((m.w + m.h) / 2) * (lay.tw / 2);
+    gctx.save();
+    gctx.translate(mx, my);
+    gctx.scale(1, 0.5);
+    const g = gctx.createRadialGradient(0, 0, half * NIGHT_FOG.fogFrom, 0, 0, half * NIGHT_FOG.fogTo);
+    g.addColorStop(0, `rgba(${NIGHT}, 0)`);
+    g.addColorStop(1, `rgba(${NIGHT}, ${NIGHT_FOG.fogMax})`);
+    gctx.fillStyle = g;
+    gctx.fillRect(-ground.width * 2, -ground.height * 4, ground.width * 4, ground.height * 8);
+    gctx.restore();
   }
 
   function drawGround(m: MapData): void {
@@ -282,7 +300,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   function drawObject(o: MapObject, ov: ObjectOverlay | undefined, owner: PlayerView | undefined): void {
     if (!L || ov?.hidden) return;
     const name = ov?.sprite ?? o.type;
-    const s = sprite(name, owner ? COLORS[owner.color].hex : undefined);
+    const s = sprite(name, owner ? COLORS[owner.color].hex : UNOWNED_TINT);
     const [cx, cy] = centerOf(o);
     blit(ctx, s, cx, cy);
     const k = L.k;

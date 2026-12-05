@@ -618,7 +618,7 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
 
-test('plansza stoi na ziemi: wokół mapy ciemniejący teren (śnieg, las), a nie jednolita pustka; tokeny ikon w komunikatach', async ({ page, request }, testInfo) => {
+test('plansza stoi na ziemi: wokół mapy ciemniejący teren (śnieg, las), a nie jednolita pustka; wolne dacze bez magenty; tokeny ikon w komunikatach', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
   await page.emulateMedia({ reducedMotion: 'reduce' }); // bez spadającego śniegu – tło nieruchome
@@ -667,6 +667,15 @@ test('plansza stoi na ziemi: wokół mapy ciemniejący teren (śnieg, las), a ni
   expect(side.colors, 'wokół mapy jest teren, a nie jednolite tło').toBeGreaterThan(6);
   expect(side.avg, 'teren przyciemniony nocą, nie jaskrawy jak mapa').toBeLessThan(330);
   expect(side.avg, 'teren jaśniejszy od pustego tła').toBeGreaterThan(110);
+  // Dacze bez właściciela (poczekalnia bez graczy): szary dach, a nie surowa magenta jak brakująca tekstura.
+  const magenta = await page.evaluate(() => {
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 1]! < 20 && Math.abs(d[i]! - d[i + 2]!) < 20 && d[i]! > 150) n++;
+    return n;
+  });
+  expect(magenta, 'piksele magenty na planszy (dacza bez właściciela)').toBe(0);
   await shot(page, testInfo, 'ekran-teren-wokol-mapy');
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
