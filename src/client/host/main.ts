@@ -6,6 +6,7 @@ import type { Hud, Panel, Toast } from '../../shared/screens.ts';
 import { $, createClient } from '../common/net.ts';
 import { loadAssets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
+import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 
 const canvas = $<HTMLCanvasElement>('c');
 let state: HostState | null = null;
@@ -56,26 +57,10 @@ function renderHud(hud: Hud, s: HostState): void {
   const sig = JSON.stringify(hud.meters);
   if (sig === sigs.hud) return;
   sigs.hud = sig;
-  $('meters').replaceChildren(...hud.meters.map((m) => {
-    const box = document.createElement('div');
-    box.className = 'box meter';
-    const lbl = document.createElement('div');
-    lbl.className = 'lbl';
-    const name = document.createElement('span'); name.textContent = m.label;
-    const val = document.createElement('b'); val.textContent = m.text;
-    lbl.append(name, val);
-    const track = document.createElement('div'); track.className = 'track';
-    const fill = document.createElement('div'); fill.className = `fill ${m.tone}`; fill.style.width = `${Math.min(100, (m.value / m.max) * 100)}%`;
-    track.append(fill);
-    for (const mk of m.marks) {
-      const line = document.createElement('div'); line.className = 'mark'; line.style.left = `${Math.min(100, (mk.at / m.max) * 100)}%`; line.title = mk.label;
-      const t = document.createElement('span'); t.textContent = mk.label; line.append(t);
-      track.append(line);
-    }
-    box.append(lbl, track);
-    return box;
-  }));
+  $('meters').replaceChildren(...hud.meters.map(buildMeter));
+  layoutMarks($('meters'));
 }
+window.addEventListener('resize', () => layoutMarks($('meters')));
 
 function tickClock(): void {
   if (!state) return;
@@ -94,6 +79,8 @@ function renderPanel(p: Panel | null): void {
   if (!p) { layoutToasts(); return; }
   const box = $('centerBox');
   const h = document.createElement('h2'); h.textContent = p.title;
+  const table = panelTable(p);
+  if (table) { box.replaceChildren(...panelWithTable(h, p, table)); layoutToasts(); return; }
   const lines = p.lines.map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
   const rows = p.rows.map((r) => {
     const d = document.createElement('div'); d.className = 'rank';
@@ -106,6 +93,13 @@ function renderPanel(p: Panel | null): void {
   const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
   box.replaceChildren(h, ...lines, ...rows, ...(p.footer ? [foot] : []));
   layoutToasts();
+}
+
+/** Panel z tabelą (Wigilia): linie bez nagłówka kolumn, tabela, stopka. */
+function panelWithTable(h: HTMLElement, p: Panel, t: PanelTable): HTMLElement[] {
+  const lines = p.lines.filter((_, i) => i !== t.header).map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
+  const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
+  return [h, ...lines, buildTable(p, t), ...(p.footer ? [foot] : [])];
 }
 
 // Komunikaty radia: czytelne z 3 m. Element na id (nowe wjeżdżają z boku, stare zjeżdżają), najwyżej TOAST_MAX
