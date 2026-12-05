@@ -46,6 +46,8 @@ export interface GameVars {
   stack: number;
   /** Liczba prezentów w kupce przy pakowalni. */
   pile: number;
+  /** Pakowalnia: ms pracy taśmy od ostatniego prezentu (prezent co packIntervalMs). */
+  packTimerMs: number;
   /** Aktywne ulepszenia (mapa ulepszenie → poziom). */
   upgrades: Record<string, number>;
   /** Kolejka ulepszeń do odblokowania (pierwsze = następne). */
@@ -71,6 +73,7 @@ export function defaultGameVars(): GameVars {
     verdict: null,
     stack: 0,
     pile: 0,
+    packTimerMs: 0,
     upgrades: {},
     upgradeQueue: ['piec', 'tasma', 'kilof'], // kolejność z PROJEKT.md §5.2
     weather: null,
