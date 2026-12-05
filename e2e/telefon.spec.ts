@@ -155,3 +155,27 @@ test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mign
   await ctx.close();
   await admin(request, { cmd: 'reset' });
 });
+
+test('telefon: iPhone nie powiększa strony (szczypanie, dwa palce, podwójne tapnięcie)', async ({ browser }) => {
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const page = await ctx.newPage();
+  await page.goto('/join');
+  await page.waitForSelector('#nick');
+  // Podwójne tapnięcie: touch-action:manipulation na całej stronie (iOS ignoruje user-scalable=no).
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('manipulation');
+  // Szczypanie (zdarzenia gesture* z Safari) i ruch dwoma palcami są blokowane.
+  const blocked = await page.evaluate(() => {
+    const ge = new Event('gesturestart', { cancelable: true });
+    document.dispatchEvent(ge);
+    const tm = new TouchEvent('touchmove', { cancelable: true, touches: [
+      new Touch({ identifier: 1, target: document.body, clientX: 10, clientY: 10 }),
+      new Touch({ identifier: 2, target: document.body, clientX: 60, clientY: 60 }),
+    ] });
+    document.dispatchEvent(tm);
+    const one = new TouchEvent('touchmove', { cancelable: true, touches: [new Touch({ identifier: 3, target: document.body, clientX: 5, clientY: 5 })] });
+    document.dispatchEvent(one);
+    return { gesture: ge.defaultPrevented, twoFingers: tm.defaultPrevented, oneFinger: one.defaultPrevented };
+  });
+  expect(blocked).toEqual({ gesture: true, twoFingers: true, oneFinger: false });
+  await ctx.close();
+});

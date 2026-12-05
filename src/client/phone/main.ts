@@ -144,7 +144,10 @@ $('goLud').addEventListener('click', () => join('lud'));
 
 // ------------------------------------------------------------------ blokady gestów i klawiatura (test na laptopie)
 document.addEventListener('touchmove', (e) => { if ((e.target as HTMLElement).closest('#s-game')) e.preventDefault(); }, { passive: false });
-document.addEventListener('gesturestart', (e) => e.preventDefault());
+// iPhone Safari ignoruje user-scalable=no (od iOS 10), więc blokujemy powiększanie sami:
+// gesty szczypania (gesture*) i dotyk dwoma palcami; podwójne tapnięcie wyłącza touch-action:manipulation w join.html.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', (e) => { if ((e.target as HTMLElement).closest('#s-game')) e.preventDefault(); });
 window.addEventListener('keydown', (e) => {
   if (!$('s-game').classList.contains('on')) return;

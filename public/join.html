@@ -64,7 +64,7 @@
   @keyframes mgOk { 0% { opacity:0; } 15% { opacity:1; } 100% { opacity:1; } }
   @keyframes mgOkPop { 0% { transform:scale(.3); } 100% { transform:scale(1); } }
   /* Gra: nic nie przewija się ani nie powiększa (obrót ekranu, iOS powiększa tekst po obrocie). */
-  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; } /* bez powiększania podwójnym tapnięciem (iOS) */
   html:has(#s-game.on), html:has(#s-game.on) body { overflow:hidden; touch-action:none; }
   /* Telefon w poziomie: niski ekran – ciaśniejsza belka i nagłówek, żeby minigierka zachowała sensowną wysokość. */
   @media (orientation:landscape) and (max-height:520px) {
