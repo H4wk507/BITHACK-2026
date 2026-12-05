@@ -1,0 +1,38 @@
+{
+  "_opis": "Mapa PoC. ground: '.' śnieg, '=' droga. objects: stacje i dekoracje (type = moduł stacji albo dekoracja, w/h = rozmiar w polach). dacza: slot = numer gracza (0-3). spawns: pola startowe.",
+  "w": 14,
+  "h": 14,
+  "ground": [
+    "..............",
+    "..............",
+    "......==......",
+    "......==......",
+    "...========...",
+    "...=......=...",
+    "...=......=...",
+    "...=......=...",
+    "...=......=...",
+    "...========...",
+    "......==......",
+    "......==......",
+    "..............",
+    ".............."
+  ],
+  "objects": [
+    { "id": "kopalnia",   "type": "kopalnia",   "x": 1,  "y": 6,  "w": 2, "h": 2 },
+    { "id": "kotlownia",  "type": "kotlownia",  "x": 6,  "y": 0,  "w": 2, "h": 2 },
+    { "id": "pakowalnia", "type": "pakowalnia", "x": 11, "y": 6,  "w": 2, "h": 2 },
+    { "id": "magazyn",    "type": "magazyn",    "x": 6,  "y": 12, "w": 2, "h": 2 },
+    { "id": "dacza0", "type": "dacza", "slot": 0, "x": 0,  "y": 0,  "w": 1, "h": 1 },
+    { "id": "dacza1", "type": "dacza", "slot": 1, "x": 13, "y": 0,  "w": 1, "h": 1 },
+    { "id": "dacza2", "type": "dacza", "slot": 2, "x": 0,  "y": 13, "w": 1, "h": 1 },
+    { "id": "dacza3", "type": "dacza", "slot": 3, "x": 13, "y": 13, "w": 1, "h": 1 },
+    { "id": "t1", "type": "tree", "x": 3,  "y": 1,  "w": 1, "h": 1 },
+    { "id": "t2", "type": "tree", "x": 10, "y": 1,  "w": 1, "h": 1 },
+    { "id": "t3", "type": "tree", "x": 6,  "y": 6,  "w": 1, "h": 1 },
+    { "id": "t4", "type": "tree", "x": 7,  "y": 7,  "w": 1, "h": 1 },
+    { "id": "t5", "type": "tree", "x": 3,  "y": 12, "w": 1, "h": 1 },
+    { "id": "t6", "type": "tree", "x": 10, "y": 12, "w": 1, "h": 1 }
+  ],
+  "spawns": [[5, 5], [8, 5], [5, 8], [8, 8], [6, 4], [7, 9], [4, 6], [9, 7]]
+}
