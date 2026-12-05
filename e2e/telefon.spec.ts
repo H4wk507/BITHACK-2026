@@ -432,3 +432,36 @@ test('telefon: styl pikselowy na każdym ekranie (profil, joystick, wybór, kart
   await ctx.close();
   await admin(request, { cmd: 'reset' });
 });
+
+test('telefon: wyrzucony z lobby wraca do profilu z komunikatem i może dołączyć ponownie', async ({ browser, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const phone = await ctx.newPage();
+  collectErrors(phone, 'telefon', errors);
+  await phone.goto('/join');
+  await phone.locator('#nick').fill('WYRZ');
+  await phone.locator('#colors button:not([disabled])').first().click();
+  await phone.locator('#go').click();
+  await expect(phone.locator('#act')).toBeVisible();
+
+  const me = (await adminState(request)).game.players.find((p) => p.nick === 'WYRZ');
+  if (!me) throw new Error('brak gracza WYRZ');
+  await admin(request, { cmd: 'kick', pid: me.id });
+  await expect(phone.locator('#s-profile')).toBeVisible();
+  await expect(phone.locator('#err')).toHaveText('Prowadzący usunął cię z gry.');
+  await shot(phone, testInfo, 'telefon-wyrzucony');
+  expect((await adminState(request)).game.players.some((p) => p.nick === 'WYRZ'), 'gracz usunięty').toBe(false);
+
+  // Ponowne dołączenie z tego samego telefonu.
+  await phone.locator('#colors button:not([disabled])').first().click();
+  await phone.locator('#go').click();
+  await expect(phone.locator('#act')).toBeVisible();
+  expect((await adminState(request)).game.players.some((p) => p.nick === 'WYRZ'), 'gracz wrócił').toBe(true);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await ctx.close();
+  await admin(request, { cmd: 'reset' });
+});
