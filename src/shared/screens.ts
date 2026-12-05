@@ -15,6 +15,8 @@ export const PhoneHeaderSchema = z.object({
   info: z.string(),
   /** Pozostały czas fazy w ms (null = bez limitu). Telefon odlicza lokalnie. */
   remainingMs: z.number().nullable(),
+  /** Gra w pauzie: telefon zatrzymuje odliczanie. */
+  paused: z.boolean().default(false),
   nick: z.string(),
   color,
 });

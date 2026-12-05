@@ -14,6 +14,8 @@ export interface MinigameAttempt {
   seed: number;
   stationId: string;
   startedAt: number;
+  /** Wynik przyszedł w czasie pauzy: zaliczamy go po wznowieniu. */
+  doneWhilePaused?: boolean;
 }
 
 /** Statystyki gracza do podsumowania partii. Klucze dowolne (np. 'coalMined'), wartości liczbowe. */

@@ -1,5 +1,5 @@
 // Telefon: profil (nick, kolor, elf albo Lud) i ekrany przysyłane przez serwer.
-import { COLORS, NICK_MAX, type ColorId, type Role } from '../../shared/constants.ts';
+import { COLOR_IDS, COLORS, NICK_MAX, type ColorId, type Role } from '../../shared/constants.ts';
 import { PhoneServerMessageSchema, type PhoneServerMessage } from '../../shared/protocol.ts';
 import type { PhoneScreen } from '../../shared/screens.ts';
 import { $, createClient, deviceToken } from '../common/net.ts';
@@ -11,8 +11,13 @@ import { renderMinigame, unmountMinigame } from './screens/minigame.ts';
 const token = deviceToken();
 (document.getElementById('nick') as HTMLInputElement).value = sessionStorage.getItem('norma_nick') ?? '';
 
-const st: { colors: { id: ColorId; hex: string; name: string }[]; taken: ColorId[]; selColor: ColorId | null; joined: boolean; screen: PhoneScreen | null; endsAt: number | null } = {
-  colors: [], taken: [], selColor: (sessionStorage.getItem('norma_color') as ColorId | null) ?? null, joined: false, screen: null, endsAt: null,
+/** Kolor zapamiętany w przeglądarce (sprawdzony, a nie rzutowany: mogą tam być stare dane). */
+function savedColor(): ColorId | null {
+  const c = sessionStorage.getItem('norma_color');
+  return COLOR_IDS.find((id) => id === c) ?? null;
+}
+const st: { colors: { id: ColorId; hex: string; name: string }[]; taken: ColorId[]; selColor: ColorId | null; joined: boolean; screen: PhoneScreen | null; endsAt: number | null; pausedMs: number | null } = {
+  colors: [], taken: [], selColor: savedColor(), joined: false, screen: null, endsAt: null, pausedMs: null,
 };
 
 const buzz = (p: number | number[]): void => { try { navigator.vibrate?.(p); } catch { /* brak wibracji */ } };
@@ -80,6 +85,7 @@ function renderScreen(s: PhoneScreen): void {
   $('hPhase').textContent = h.title;
   $('hInfo').textContent = h.info;
   st.endsAt = h.remainingMs === null ? null : performance.now() + h.remainingMs;
+  st.pausedMs = h.paused ? h.remainingMs : null; // pauza: zegar stoi
   tickTimer();
   for (const k of ['dpad', 'choice', 'card', 'minigame'] as const) $(`c-${k}`).style.display = k === s.body.kind ? (k === 'dpad' ? 'contents' : 'flex') : 'none';
   if (s.body.kind !== 'minigame') unmountMinigame();
@@ -93,6 +99,7 @@ function renderScreen(s: PhoneScreen): void {
 }
 
 function tickTimer(): void {
+  if (st.pausedMs !== null) { $('hTime').textContent = `⏸ ${Math.ceil(st.pausedMs / 1000)}`; return; }
   $('hTime').textContent = st.endsAt === null ? '' : `${Math.max(0, Math.ceil((st.endsAt - performance.now()) / 1000))}`;
 }
 setInterval(tickTimer, 250);

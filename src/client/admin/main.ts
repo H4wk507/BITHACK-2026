@@ -1,23 +1,15 @@
 // Panel admina (tylko z tego komputera): podgląd stanu na żywo i komendy debug (POST /admin/cmd, walidowane na serwerze).
-import { COLORS, type ColorId } from '../../shared/constants.ts';
-import type { AdminCmd, CmdResult } from '../../shared/protocol.ts';
+import { COLORS } from '../../shared/constants.ts';
+import { AdminStateSchema, CmdResultSchema, type AdminCmd, type AdminState } from '../../shared/protocol.ts';
 
 const $ = (id: string): HTMLElement => { const el = document.getElementById(id); if (!el) throw new Error(`#${id}`); return el; };
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
-interface AdminPlayer { id: string; nick: string; color: ColorId; role: string; x: number; y: number; carry: string | null; score: number; connected: boolean; isBot: boolean; rtt: number | null; minigame: string | null; idleS: number; stats: Record<string, number>; vars: unknown }
-interface AdminState {
-  game: { matchId: string | null; seed: number; speed: number; paused: boolean; round: number; phase: { id: string; remainingMs: number | null }; vars: unknown; players: AdminPlayer[] };
-  net: { conns: number; hosts: number; stats: { msgsIn: number; msgsOut: number; badMsgs: number; tooFast: number; tickMsMax: number }; qr: { url: string; tunnel: string; lanUrl: string } | null };
-  recent: { ms: number; type: string; round: number; phase: string; [k: string]: unknown }[];
-  problems: { ts: string; level: string; src: string; msg: string }[];
-  matchFile: string | null; logFile: string; hostKey: string;
-}
-
 async function cmd(body: AdminCmd): Promise<void> {
   try {
     const r = await fetch('/admin/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = (await r.json()) as CmdResult;
+    const parsed = CmdResultSchema.safeParse(await r.json());
+    const j = parsed.success ? parsed.data : { ok: false as const, error: `zła odpowiedź serwera (HTTP ${r.status})` };
     $('msg').className = j.ok ? '' : 'bad';
     $('msg').textContent = j.ok ? `✔ ${body.cmd}` : `✖ ${j.error}`;
   } catch (err) { $('msg').className = 'bad'; $('msg').textContent = `✖ ${String(err)}`; }
@@ -49,8 +41,11 @@ $('players').addEventListener('click', (e) => {
 let failures = 0;
 async function refresh(): Promise<void> {
   let s: AdminState;
-  try { s = (await (await fetch('/admin/state', { cache: 'no-store' })).json()) as AdminState; failures = 0; }
-  catch { $('hdr').innerHTML = `<span class="bad">serwer nie odpowiada (${++failures})</span>`; return; }
+  try {
+    const parsed = AdminStateSchema.safeParse(await (await fetch('/admin/state', { cache: 'no-store' })).json());
+    if (!parsed.success) { $('hdr').innerHTML = `<span class="bad">stan niezgodny ze schematem: ${esc(parsed.error.issues[0]?.path.join('.'))}</span>`; return; }
+    s = parsed.data; failures = 0;
+  } catch { $('hdr').innerHTML = `<span class="bad">serwer nie odpowiada (${++failures})</span>`; return; }
   const g = s.game;
   const rem = g.phase.remainingMs === null ? '∞' : `${Math.ceil(g.phase.remainingMs / 1000)} s`;
   $('hdr').innerHTML = `faza <b>${esc(g.phase.id)}</b> ${g.paused ? '<span class="bad">PAUZA</span>' : ''} · runda ${g.round} · zostało ${rem} · mecz ${esc(g.matchId ?? '–')} · seed ${g.seed} · speed ${g.speed}`;

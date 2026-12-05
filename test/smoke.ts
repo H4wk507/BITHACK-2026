@@ -148,6 +148,17 @@ try {
   const after = (await (await fetch(`${BASE}/admin/state`)).json()) as { game: { players: { x: number }[] } };
   ok(after.game.players.length === 5 && after.game.players.every((p) => Number.isInteger(p.x)), 'telefon nie zresetował gry, pozycje poprawne');
 
+  // Lud naciska strzałkę: zostaje widzem, nie wraca do ekranu profilu (code review).
+  lud.inbox.length = 0;
+  lud.send({ t: 'move', dir: 'up' });
+  ok(!(await lud.wait('lobby', 500)), 'Lud po ruchu nie dostaje ekranu profilu');
+
+  // Zalew logów z jednego telefonu: limit na połączenie (code review).
+  for (let i = 0; i < 200; i++) p1.send({ t: 'log', level: 'info', msg: `flood ${i}` });
+  await sleep(400);
+  const flood = fs.readFileSync(st.logFile, 'utf8').split('\n').filter((l) => l.includes('flood ')).length;
+  ok(flood > 0 && flood <= 40, `limit logów od telefonu (${flood}/200 zapisanych)`);
+
   console.log(failures ? `\n\x1b[31m${failures} sprawdzeń nie przeszło\x1b[0m` : `\n\x1b[32mSMOKE OK\x1b[0m (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   finish(failures ? 1 : 0);
 } catch (e) {

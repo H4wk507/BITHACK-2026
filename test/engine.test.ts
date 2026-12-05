@@ -141,3 +141,67 @@ test('nick: czyszczenie i limit', () => {
   assert.equal(sanitizeNick('  <b>Wasia</b>\n '), 'bWasia/b');
   assert.equal(sanitizeNick('x'.repeat(40)).length, 12);
 });
+
+// ---------------------------------------------------------------- poprawki z code review
+
+test('pauza: wynik minigierki z czasu pauzy czeka i zostaje zaliczony po wznowieniu', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  g.action(tokens[0]!);
+  const att = p(0).minigame!.attempt;
+  clock.t += BALANCE.minigameMinMs + 10;
+  g.setPaused(true);
+  assert.equal(g.minigameDone(tokens[0]!, att), 'pending');
+  assert.ok(p(0).minigame, 'praca nie przepada');
+  assert.equal(p(0).score, 0);
+  assert.equal(g.phoneScreen(p(0)).header.paused, true, 'telefon wie o pauzie');
+  clock.t += 30_000;
+  g.setPaused(false);
+  assert.equal(p(0).minigame, null);
+  assert.equal(p(0).score, BALANCE.chestPoints, 'zaliczona po wznowieniu');
+});
+
+test('pauza: czas pauzy nie liczy się do minimalnego czasu minigierki', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  g.action(tokens[0]!);
+  g.setPaused(true);
+  clock.t += 60_000;
+  g.setPaused(false);
+  assert.equal(g.minigameDone(tokens[0]!, p(0).minigame!.attempt), 'rejected', 'za szybko mimo długiej pauzy');
+});
+
+test('powrót do lobby i nowa partia czyszczą stan poprzedniej (runda, pola, komunikaty, mecz)', () => {
+  const { g } = setup(2);
+  g.start();
+  g.skip();
+  g.blockTile(5, 5, 'zaspa');
+  g.toast('stary komunikat');
+  assert.ok(g.round > 0 && g.matchId);
+  g.toLobby();
+  assert.equal(g.round, 0);
+  assert.equal(g.matchId, null);
+  assert.equal(g.isDynamicBlocked(5, 5), false);
+  assert.equal(g.hostState({ conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 }).hud.subtitle, 'czekamy na graczy');
+  g.start();
+  g.blockTile(6, 6, 'zaspa');
+  g.skip(); g.skip(); g.skip();
+  // nowa partia bez przejścia przez lobby (start z lobby i tak czyści)
+  g.toLobby(); g.start();
+  assert.equal(g.isDynamicBlocked(6, 6), false);
+});
+
+test('prędkość: zmiana przelicza pozostały czas fazy', () => {
+  const { g, clock } = setup(2);
+  g.start();
+  const before = g.phaseView().remainingMs!;
+  g.setSpeed(10);
+  const after = g.phaseView().remainingMs!;
+  assert.ok(Math.abs(after - before / 10) < 2, `${before} → ${after}`);
+  const round = g.round;
+  clock.t += after + 5;
+  g.tick();
+  assert.ok(g.round !== round || g.phase.id !== 'runda', 'faza skończyła się w przeliczonym czasie');
+});
