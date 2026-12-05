@@ -147,3 +147,82 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+
+  // Jeden elf na stałym polu (spawn z mapy), bez śniegu: na planszy rusza się wtedy tylko plakietka nad głową.
+  let busy = false;
+  let spawn: [number, number] = [0, 0];
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { spawns?: [number, number][] }; state?: Record<string, unknown> };
+      if (msg.t === 'world' && msg.map?.spawns?.length) spawn = msg.map.spawns.at(-1) ?? spawn;
+      if (msg.t === 'state' && msg.state) {
+        msg.state.weatherFx = 'thaw';
+        msg.state.players = [{
+          id: 'kopacz', nick: 'Kopacz', color: 'red', role: 'elf', slot: 0, x: spawn[0], y: spawn[1], facing: 'down',
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: busy ? '⛏️' : null, progress: null, lastActionAt: 0, lastBumpAt: 0,
+        }];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' }); // panel poczekalni zasłania elfa na zrzucie
+
+  // Zdjęcia canvasa trzymane w przeglądarce; porównanie liczy ramkę zmienionych pikseli (w pikselach CSS).
+  await page.evaluate(() => {
+    const w = window as unknown as { snaps: Record<string, ImageData> };
+    w.snaps = {};
+  });
+  const snap = (name: string) => page.evaluate((n) => {
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    const w = window as unknown as { snaps: Record<string, ImageData> };
+    w.snaps[n] = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+  }, name);
+  const diff = (a: string, b: string) => page.evaluate(([na, nb]) => {
+    const w = window as unknown as { snaps: Record<string, ImageData> };
+    const A = w.snaps[na!]!, B = w.snaps[nb!]!;
+    const dpr = A.width / (document.getElementById('c') as HTMLCanvasElement).getBoundingClientRect().width;
+    let n = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+    for (let i = 0; i < A.data.length; i += 4) {
+      if (Math.abs(A.data[i]! - B.data[i]!) + Math.abs(A.data[i + 1]! - B.data[i + 1]!) + Math.abs(A.data[i + 2]! - B.data[i + 2]!) < 30) continue;
+      const px = (i / 4) % A.width, py = Math.floor(i / 4 / A.width);
+      n++; x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+    }
+    return { n, w: n ? (x1 - x0 + 1) / dpr : 0, h: n ? (y1 - y0 + 1) / dpr : 0 };
+  }, [a, b] as const);
+
+  await page.waitForTimeout(500);
+  await snap('idle');
+  busy = true;
+  await page.waitForTimeout(500);
+  await snap('busy1');
+  await shot(page, testInfo, 'ekran-kopiacy-elf');
+  await page.waitForTimeout(110); // ~1/4 zamachu kilofa
+  await snap('busy2');
+
+  const big = await diff('idle', 'busy1');
+  expect(big.n, 'plakietka w ogóle się narysowała').toBeGreaterThan(200);
+  expect(big.w, 'szerokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
+  expect(big.h, 'wysokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
+
+  const moving = await diff('busy1', 'busy2');
+  expect(moving.n, 'plakietka się rusza (kilof macha, poświata pulsuje)').toBeGreaterThan(50);
+
+  // Koniec minigierki: plakietka znika, plansza wraca do stanu sprzed.
+  busy = false;
+  await page.waitForTimeout(500);
+  await snap('after');
+  expect((await diff('idle', 'after')).n, 'po minigierce nic nie zostaje nad głową').toBeLessThan(20);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
