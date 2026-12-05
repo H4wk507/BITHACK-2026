@@ -60,6 +60,8 @@ export interface GameEvents {
   // --- NORMA: pogoda i utrudnienia (id z WEATHER_IDS / HAZARD_IDS w ids.ts)
   /** Pogoda ustalona na dzień (null = spokojnie; by: kto wybrał; cracked: ile pól jeziora pękło przy odwilży, weather.ts). */
   weather_set: { day: number; weather: string | null; by: 'lud' | 'los'; cracked: number };
+  /** Głos Ludu wieczorem na pogodę jutra (id z WEATHER_IDS). */
+  weather_vote: { pid: string; weather: string };
   hazard_start: { hazard: string; until: number | null; tiles: [number, number][] };
   hazard_end: { hazard: string };
   // --- ruch (dla ślizgawicy); tylko szyna, NIE trafia do dziennika meczu (BUS_ONLY w src/server/matchlog.ts)

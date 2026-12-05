@@ -19,6 +19,8 @@ export interface PlayerVars {
   vote: string | null;
   /** Czy elf oddał głos tego wieczoru (vote = null + voted = NIKOGO); zeruje faza „wieczor” na wejściu. */
   voted: boolean;
+  /** Głos Ludu na pogodę jutra (id z g.vars.weatherCards, null = brak głosu); zeruje faza „wieczor” na wejściu. */
+  weatherVote: string | null;
   /** Ankieta po grze: id pytania → ocena 1–5. */
   survey: Record<string, number>;
   /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
@@ -37,6 +39,7 @@ export function defaultPlayerVars(): PlayerVars {
     coalMined: 0,
     vote: null,
     voted: false,
+    weatherVote: null,
     survey: {},
     lastMinigame: null,
     przodownikBonus: 0,
@@ -65,6 +68,8 @@ export interface GameVars {
   weather: string | null;
   /** Pogoda wybrana przez Lud na jutro. */
   nextWeather: string | null;
+  /** Karty pogody na jutro pokazane Ludowi tego wieczoru ([] = brak wyboru); ustawia faza „wieczor”. */
+  weatherCards: string[];
   /** Czas (timestamp), do którego pakowalnia jest zepsuta. */
   pakBrokenUntil: number | null;
   /** Czas (timestamp), do którego kopalnia jest zablokowana. */
@@ -93,6 +98,7 @@ export function defaultGameVars(): GameVars {
     eveningUpgrade: null,
     weather: null,
     nextWeather: null,
+    weatherCards: [],
     pakBrokenUntil: null,
     mineClosedUntil: null,
     dayResult: null,
