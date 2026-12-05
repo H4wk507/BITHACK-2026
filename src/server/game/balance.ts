@@ -19,6 +19,10 @@ export const BALANCE = {
   // --- boty (rdzeń)
   botStepMs: 320,           // tempo bota zbliżone do człowieka z telefonem
   botMinigameMs: [2500, 4500] as const,
+  botStashChance: 0.25 as number, // NORMA: szansa, że bot z prezentem niesie go do własnej daczy zamiast na stos
+  botHeatLowFrac: 0.4,      // NORMA: ciepło poniżej tej części heatMax = bot z pustymi rękami idzie po węgiel
+  botAvoidMs: 15000,        // NORMA: stacja nic nie zrobiła (zaślepka / zawał / brak drogi) = bot tyle czasu ją omija
+  botWanderMs: 3000,        // NORMA: nie ma dokąd iść = bot tyle czasu błąka się jak dawniej, potem znów planuje
 
   // --- ciepło (kotłownia)
   heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
@@ -50,8 +54,8 @@ export const BALANCE = {
   // --- minigierki w kopalni (§6): poziom wg dnia (dni 3–4 = poziom 3), minimum 1
   minigameLevelByDay: [1, 2, 3, 3] as const,
   // Minigierki, które kopalnia losuje: TYLKO te, które są już w rejestrze telefonu (src/client/phone/minigames/index.ts),
-  // inaczej telefon pokaże „Brak minigierki”. Po merge'u lampy / wagonik / skala dopisz id tutaj.
-  mineMinigames: ['szyb'] as readonly MineMinigameId[],
+  // inaczej telefon pokaże „Brak minigierki”. Skala to zapasowa (BACKUP_MINIGAME) – nie losujemy jej.
+  mineMinigames: ['szyb', 'lampy', 'wagonik'] as readonly MineMinigameId[],
 
   // --- pogoda (§7): od dnia 2, Lud wybiera z 2 kart
   weatherFromDay: 2,
@@ -75,6 +79,9 @@ export const BALANCE = {
   wrongVotePenalty: 1,                // głos na kogoś, kto dziś nic nie schował
   przodownikPoints: 5,                // najwięcej wykopanego węgla (remis: wszyscy z remisu)
   premiaPoints: 2,                    // dzień 4 do górnej kreski: każdy elf
+
+  // --- stos Mikołaja: od ilu prezentów kolejny etap sprite'a (stos_1, stos_2, stos_3); 0 prezentów = stos_0
+  stackStageFrom: [1, 5, 10] as const,
 
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,

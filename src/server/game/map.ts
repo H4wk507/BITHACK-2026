@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import { MapDataSchema, BLOCKING_GROUND, type MapData } from '../../shared/map.ts';
 import { DIRS } from '../../shared/constants.ts';
 import { isStationType } from './ids.ts';
-import { tileKey } from './util.ts';
+import { createRng, tileKey, type Rng } from './util.ts';
+import { tryGenerateMap } from './mapgen.ts';
+
+/** Ile prób generatora, zanim oddamy mapę zapasową. */
+export const MAX_GEN_ATTEMPTS = 50;
 
 export function loadMapFile(file: string): MapData {
   const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -46,9 +50,17 @@ export function checkReachability(map: MapData): string[] {
 }
 
 /**
- * Generator losowej mapy (zadanie zespołu, docs/PLAN-PRACY.md).
- * Na razie zwraca mapę zapasową. Kontrakt: ten sam seed = ta sama mapa; wynik musi przejść checkReachability.
+ * Losowa mapa partii (generator w mapgen.ts). Ten sam seed = ta sama mapa. Każdy kandydat musi przejść schemat zod
+ * i checkReachability – także po odwilży (cały lód jeziora jako przerębel). Po MAX_GEN_ATTEMPTS nieudanych próbach
+ * zwraca mapę zapasową. `attempt` podmieniają tylko testy.
  */
-export function generateMap(_seed: number, fallback: MapData): MapData {
+export function generateMap(seed: number, fallback: MapData, attempt: (rng: Rng) => unknown = tryGenerateMap): MapData {
+  const rng = createRng(seed);
+  for (let i = 0; i < MAX_GEN_ATTEMPTS; i++) {
+    const r = MapDataSchema.safeParse(attempt(rng));
+    if (!r.success) continue;
+    const thawed = { ...r.data, ground: r.data.ground.map((row) => row.replaceAll('_', '~')) };
+    if (checkReachability(r.data).length === 0 && checkReachability(thawed).length === 0) return r.data;
+  }
   return fallback;
 }

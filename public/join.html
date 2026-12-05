@@ -56,6 +56,28 @@
   #mgRoot { flex:1; position:relative; background:#1f150b; border-radius:14px; overflow:hidden; touch-action:none; }
   .mg-target { position:absolute; width:96px; height:96px; font-size:52px; border:0; border-radius:16px; background:var(--me); touch-action:none; }
   .mg-info { position:absolute; left:0; right:0; top:10px; text-align:center; font-size:18px; color:var(--dim); }
+  /* Sukces minigierki: krótki błysk „✔ GOTOWE!” nad minigierką, zanim telefon wróci do krzyżaka. */
+  #mgOk { position:absolute; inset:0; z-index:5; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:14px; background:var(--me); color:#140D06; text-align:center; pointer-events:auto; }
+  #mgOk.on { display:flex; animation:mgOk .45s ease-out both; }
+  #mgOk .ic { font-size:clamp(64px, 22vmin, 140px); line-height:1; font-weight:bold; animation:mgOkPop .3s cubic-bezier(.3,1.6,.5,1) both; }
+  #mgOk .tx { font-size:clamp(30px, 9vmin, 52px); font-weight:bold; letter-spacing:3px; }
+  @keyframes mgOk { 0% { opacity:0; } 15% { opacity:1; } 100% { opacity:1; } }
+  @keyframes mgOkPop { 0% { transform:scale(.3); } 100% { transform:scale(1); } }
+  /* Gra: nic nie przewija się ani nie powiększa (obrót ekranu, iOS powiększa tekst po obrocie). */
+  html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html:has(#s-game.on), html:has(#s-game.on) body { overflow:hidden; touch-action:none; }
+  /* Telefon w poziomie: niski ekran – ciaśniejsza belka i nagłówek, żeby minigierka zachowała sensowną wysokość. */
+  @media (orientation:landscape) and (max-height:520px) {
+    .bar { padding:3px 12px; }
+    #s-game { padding:6px 10px; gap:6px; }
+    #head { padding:3px 10px; }
+    #head .ph { font-size:16px; }
+    #head .inv { font-size:12px; }
+    #head .tm { font-size:20px; }
+    #c-minigame { gap:6px !important; }
+    #mgTitle { font-size:18px; }
+    #mgCancel { padding:4px 14px !important; min-height:44px; }
+  }
   #debug { display:none; position:fixed; left:0; right:0; bottom:0; max-height:40%; overflow:auto; background:rgba(0,0,0,.85); color:#9fe870; font-size:11px; padding:6px; white-space:pre-wrap; z-index:10; }
 </style>
 </head>
@@ -90,9 +112,10 @@
   </div>
   <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
   <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><h1 id="cardTitle"></h1><div id="cardText"></div></div>
-  <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0">
+  <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0; position:relative">
     <div style="display:flex; align-items:center; gap:10px"><h2 id="mgTitle" style="flex:1"></h2><button id="mgCancel" class="big alt" style="padding:8px 14px">✕</button></div>
     <div id="mgRoot"></div>
+    <div id="mgOk" role="status" aria-live="polite"><span class="ic">✔</span><span class="tx">GOTOWE!</span></div>
   </div>
 </section>
 

@@ -21,6 +21,8 @@ export interface GameOptions {
   now?: () => number;
   seed?: number | null;
   speed?: number;
+  /** Mapa na nową partię z jej seeda (B2). Brak = cały czas ta sama mapa (testy, MAP=fallback). */
+  mapForMatch?: (seed: number) => MapData;
   onError?: (err: unknown, where: string) => void;
 }
 
@@ -61,6 +63,9 @@ export class Game {
   paused = false;
 
   private readonly fixedSeed: number | null;
+  private readonly mapForMatch: ((seed: number) => MapData) | null;
+  /** Admin wybrał mapę w lobby (new_map): najbliższa partia gra na niej zamiast losować nową. */
+  private mapChosen = false;
   private readonly onError: (err: unknown, where: string) => void;
   private pausedAt = 0;
   private lastTick: number;
@@ -79,6 +84,7 @@ export class Game {
     this.now = opts.now ?? Date.now;
     this.speed = opts.speed ?? 1;
     this.fixedSeed = opts.seed ?? null;
+    this.mapForMatch = opts.mapForMatch ?? null;
     this.seed = this.fixedSeed ?? 1;
     this.rng = createRng(this.seed);
     this.onError = opts.onError ?? (() => {});
@@ -115,6 +121,12 @@ export class Game {
   currentPhase(): PhaseDef { return PHASES[this.phase.id]; }
 
   // ================================================================ mapa
+
+  /** Mapa wybrana przez admina w lobby: zostaje na najbliższą partię (start nie losuje nowej). */
+  chooseMap(map: MapData): void {
+    this.setMap(map);
+    this.mapChosen = true;
+  }
 
   setMap(map: MapData): void {
     this.baseMap = map;
@@ -437,6 +449,7 @@ export class Game {
     this.rng = createRng(this.seed);
     this.matchId = `${new Date(this.now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-s${this.seed}`;
     this.clearMatchState();
+    this.newMatchMap();
     const spawns = [...this.map.spawns];
     for (const p of this.players.values()) {
       p.score = 0;
@@ -483,6 +496,18 @@ export class Game {
   }
 
   toLobby(): void { this.go('lobby'); }
+
+  /** Nowa mapa z seeda partii (przed rozstawieniem elfów na punktach startu). */
+  private newMatchMap(): void {
+    const chosen = this.mapChosen;
+    this.mapChosen = false;
+    if (!this.mapForMatch || chosen) return;
+    let map: MapData;
+    try { map = this.mapForMatch(this.seed); } catch (err) { this.onError(err, 'generator mapy'); return; }
+    // Za mało punktów startu dla elfów z lobby: zostajemy na obecnej mapie (nikt nie wyląduje w ścianie).
+    if (map.spawns.length < this.elves().length) { this.onError(new Error(`mapa z seeda ${this.seed} ma za mało startów`), 'generator mapy'); return; }
+    this.setMap(map);
+  }
 
   /** Stan jednej partii: czyszczony na starcie partii i po powrocie do lobby. */
   private clearMatchState(): void {

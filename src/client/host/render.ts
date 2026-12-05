@@ -9,12 +9,14 @@ import type { Assets, Sprite } from './assets.ts';
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
 const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
+const BADGE_SWING_MS = 450; // jeden zamach kilofa nad kopiącym elfem
 const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
 const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
 interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
 interface Flake { x: number; y: number; s: number; v: number }
+interface Badge { badge: string; cx: number; bottom: number; alpha: number }
 
 export interface Renderer {
   setWorld(map: MapData): void;
@@ -28,6 +30,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   const gctx = ground.getContext('2d')!;
   const anim = new Map<string, Anim>();
   const missing = new Set<string>();
+  const badges: Badge[] = []; // plakietki nad głowami z bieżącej klatki – rysowane na końcu, nad obiektami
   let map: MapData | null = null;
   let blocked = new Set<string>();
   let groundKey = '';
@@ -146,10 +149,39 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     let top = cy0 - hop - (s ? s.anchor[1] : 24) * k;
     if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top - k); top -= (it ? it.h : 8) * k + 2 * k; }
     if (p.progress !== null) { bar(cx - 10 * k, top - 4 * k, 20 * k, 3 * k, p.progress, '#c9b18f'); top -= 6 * k; }
-    if (p.badge) { text(p.badge, cx + 12 * k, top + 2 * k, { size: 7, bg: null }); }
     const ly = Math.max(20, top - 4);
     text(p.nick, cx, ly, { size: 6.5 });
     ctx.fillStyle = hex; ctx.fillRect(cx - 12 * k, ly + 3, 24 * k, 2);
+    if (p.badge) badges.push({ badge: p.badge, cx, bottom: ly - 6.5 * Math.max(k, 1.6) - 4, alpha: ctx.globalAlpha });
+    ctx.globalAlpha = 1;
+  }
+
+  // Plakietka nad głową (⛏️ = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): duża, na pulsującym
+  // bursztynowym kółku, z kilofem machającym jak przy kopaniu – ma być widać z drugiego końca pokoju.
+  // Nad nickiem (nie zasłania rzeczy w rękach), rysowana po wszystkich obiektach (budynek z przodu jej nie zakryje).
+  // Tylko arytmetyka, jedno kółko i jeden fillText na elfa – tanie na klatkę.
+  function drawBusyBadge(b: Badge, now: number): void {
+    if (!L) return;
+    const k = L.k;
+    const fs = Math.max(34, Math.round(17 * k));          // emoji wyższe od elfa w skali planszy
+    const ph = (now % BADGE_SWING_MS) / BADGE_SWING_MS;    // faza zamachu 0..1
+    const hit = Math.sin(ph * Math.PI * 2);
+    const cy = b.bottom - fs * 0.62 - Math.max(0, hit) * 2 * k; // przy zamachu kółko lekko podskakuje
+    const r = fs * 0.62 * (1 + 0.08 * Math.sin(ph * Math.PI * 4));
+    ctx.globalAlpha = b.alpha;
+    ctx.fillStyle = '#FFB000';
+    ctx.strokeStyle = '#140D06';
+    ctx.lineWidth = Math.max(2, k);
+    ctx.beginPath(); ctx.arc(b.cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.translate(b.cx, cy + fs * 0.33);                  // oś obrotu przy dole kilofa – „uderzenie” w dół
+    ctx.rotate(hit * 0.5);
+    ctx.font = `${fs}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ui-monospace, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#140D06';
+    ctx.fillText(b.badge, 0, 0);
+    ctx.restore();
     ctx.globalAlpha = 1;
   }
 
@@ -222,7 +254,9 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     }
     for (const p of state.players) { const a = anim.get(p.id)!; items.push({ d: a.rx + a.ry + 0.01, f: () => drawPlayer(p, a, now) }); }
     items.sort((a, b) => a.d - b.d);
+    badges.length = 0;
     for (const it of items) it.f();
+    for (const b of badges) drawBusyBadge(b, now);
 
     drawWeather(state.weatherFx, dt, now);
     if (debug) drawDebug(state);
