@@ -172,7 +172,9 @@ try {
   ok(!!st.matchFile && fs.existsSync(st.matchFile), 'dziennik meczu zapisany');
   const lines = fs.readFileSync(st.matchFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { type: string });
   const types = new Set(lines.map((l) => l.type));
-  ok(['match_start', 'phase', 'positions', 'minigame_start', 'minigame_done', 'chest_opened', 'match_end'].every((t) => types.has(t)), `dziennik ma kluczowe zdarzenia (${types.size} typów)`);
+  ok(['match_start', 'phase', 'positions', 'minigame_start', 'minigame_done', 'match_end'].every((t) => types.has(t)), `dziennik ma kluczowe zdarzenia (${types.size} typów)`);
+  // Nagroda za minigierkę: skrzynka (przykład) albo węgiel z kopalni (NORMA). Boty z działającą kotłownią nie chodzą już do skrzynek.
+  ok(types.has('chest_opened') || types.has('coal_mined'), 'minigierka daje nagrodę w dzienniku (chest_opened albo coal_mined)');
   ok(types.has('survey'), 'ankieta z telefonu w dzienniku');
   ok(fs.existsSync(path.join(path.dirname(st.matchFile), `summary-${st.game.matchId}.json`)), 'podsumowanie partii zapisane');
   ok(host.invalid + phones.reduce((a, p) => a + p.invalid, 0) === 0, 'wszystkie wiadomości serwera zgodne ze schematami');
