@@ -1,6 +1,7 @@
 // E2E telefonu: minigierka przy prawdziwym serwerze. Obrót ekranu w trakcie (minigierka ma sensowny rozmiar, strona się
 // nie przewija), a po sukcesie krótki błysk „✔ GOTOWE!”, potem krzyżak – nigdy oba naraz i bez mignięcia minigierki
-// ani krzyżaka pomiędzy. Zrzuty: test-results/zrzuty/telefon-minigierka-*.png
+// ani krzyżaka pomiędzy. Na końcu joystick (ruch przy trzymaniu, martwa strefa, AKCJA drugim kciukiem, bez powiększania).
+// Zrzuty: test-results/zrzuty/telefon-*.png
 import { test, expect, devices, type Page } from '@playwright/test';
 import { BLOCKING_GROUND, type MapObject } from '../src/shared/map.ts';
 import { loadMapFile } from '../src/server/game/map.ts';
@@ -179,3 +180,197 @@ test('telefon: iPhone nie powiększa strony (szczypanie, dwa palce, podwójne ta
   expect(blocked).toEqual({ gesture: true, twoFingers: true, oneFinger: false });
   await ctx.close();
 });
+
+// ------------------------------------------------------------------ joystick
+// Joystick zamiast krzyżaka: przeciągnięcie gałki wysyła `move` od razu i powtarza je, dopóki palec trzyma; puszczenie = stop.
+// Mapowanie na planszę izometryczną: skos w dół-w prawo = 'right', w górę-w prawo = 'up' (tak idzie elf na ekranie gry).
+// Wiadomości liczymy, przechwytując WebSocket telefonu (page.routeWebSocket), a ruch elfa sprawdzamy w /admin/state.
+type Sent = { at: number; t: string; dir?: string };
+type Pt = { x: number; y: number };
+
+/** Wolny pas pól w prawo (x…x+len) bez obiektów, wody, skał i innych graczy. */
+function freeRunRight(len: number, taken: Set<string>): [number, number] | null {
+  for (let y = 0; y < MAP.h; y++) for (let x = 0; x + len < MAP.w; x++) {
+    let ok = true;
+    for (let i = 0; i <= len && ok; i++) {
+      const tx = x + i;
+      if (BLOCKING_GROUND.has(MAP.ground[y]?.[tx] ?? '#') || taken.has(`${tx},${y}`)) ok = false;
+      if (MAP.objects.some((b) => tx >= b.x && tx < b.x + b.w && y >= b.y && y < b.y + b.h)) ok = false;
+    }
+    if (ok) return [x, y];
+  }
+  return null;
+}
+
+for (const device of ['Pixel 7', 'iPhone 13'] as const) {
+  const slug = device === 'Pixel 7' ? 'pixel7' : 'iphone13';
+  test(`telefon (${device}): joystick – ruch przy trzymaniu, martwa strefa, AKCJA drugim kciukiem, bez powiększania`, async ({ browser, request }, testInfo) => {
+    const since = Date.now();
+    const errors: string[] = [];
+    const nick = device === 'Pixel 7' ? 'JOYP' : 'JOYI';
+    await admin(request, { cmd: 'reset' });
+    await admin(request, { cmd: 'add_bot' });
+
+    const ctx = await browser.newContext({ ...devices[device] });
+    const phone = await ctx.newPage();
+    collectErrors(phone, 'telefon', errors);
+    const sent: Sent[] = [];
+    await phone.routeWebSocket(/\/ws$/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        try {
+          const j = JSON.parse(String(m)) as { t?: unknown; dir?: unknown };
+          if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(typeof j.dir === 'string' ? { dir: j.dir } : {}) });
+        } catch { /* nie-JSON: tylko przekazujemy */ }
+        server.send(m);
+      });
+    });
+    const moves = (): Sent[] => sent.filter((m) => m.t === 'move');
+
+    await phone.goto('/join');
+    await phone.locator('#nick').fill(nick);
+    await phone.locator('#colors button:not([disabled])').first().click();
+    await phone.locator('#go').click();
+    await expect(phone.locator('#dpad')).toBeVisible();
+    await admin(request, { cmd: 'start' });
+    await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+
+    const me = async () => {
+      const p = (await adminState(request)).game.players.find((x) => x.nick === nick);
+      if (!p) throw new Error(`brak gracza ${nick}`);
+      return p;
+    };
+    const st = await adminState(request);
+    const taken = new Set(st.game.players.filter((p) => p.nick !== nick).map((p) => `${p.x},${p.y}`));
+    const run = freeRunRight(5, taken);
+    if (!run) throw new Error('brak wolnego pasa na mapie');
+    await admin(request, { cmd: 'teleport', pid: (await me()).id, x: run[0], y: run[1] });
+    await expect.poll(async () => (await me()).x).toBe(run[0]);
+
+    // Dotyk przez CDP: kilka palców naraz (joystick + AKCJA), jak na prawdziwym telefonie.
+    const cdp = await ctx.newCDPSession(phone);
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: (Pt & { id: number })[]): Promise<void> => {
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
+    };
+    const geo = async (): Promise<{ c: Pt; reach: number; act: Pt }> => {
+      const b = await phone.locator('#dpad').boundingBox();
+      const a = await phone.locator('#act').boundingBox();
+      if (!b || !a) throw new Error('brak joysticka albo AKCJI');
+      return { c: { x: b.x + b.width / 2, y: b.y + b.height / 2 }, reach: b.width * 0.32, act: { x: a.x + a.width / 2, y: a.y + a.height / 2 } };
+    };
+    /** Przeciągnij palec ze środka podstawy w kierunku (ux, uy) na `frac` zasięgu gałki (płynnie, kilka kroków). */
+    const drag = async (ux: number, uy: number, frac: number): Promise<Pt> => {
+      const { c, reach } = await geo();
+      const n = Math.hypot(ux, uy);
+      await touch('touchStart', [{ ...c, id: 1 }]);
+      let p = c;
+      for (let i = 1; i <= 4; i++) {
+        p = { x: c.x + (ux / n) * reach * frac * i / 4, y: c.y + (uy / n) * reach * frac * i / 4 };
+        await touch('touchMove', [{ ...p, id: 1 }]);
+      }
+      return p;
+    };
+
+    // 1) Martwa strefa: małe wychylenie (15% zasięgu) nic nie wysyła.
+    sent.length = 0;
+    await drag(1, 1, 0.15);
+    await phone.waitForTimeout(500);
+    await touch('touchEnd', []);
+    expect(moves(), 'martwa strefa nie wysyła ruchu').toEqual([]);
+
+    // 2) Skos w dół-w prawo = 'right' (na ekranie gry elf idzie w dół-w prawo): ruch od razu i powtarzany przy trzymaniu.
+    sent.length = 0;
+    const x0 = (await me()).x;
+    const t0 = Date.now();
+    await drag(1, 1, 1.4); // poza zasięg – gałka zostaje na brzegu podstawy
+    await expect.poll(() => moves().length, { timeout: 2000 }).toBeGreaterThanOrEqual(1);
+    expect((moves()[0]?.at ?? Infinity) - t0, 'pierwszy ruch od razu').toBeLessThan(400);
+    await phone.waitForTimeout(250);
+    await shot(phone, testInfo, `telefon-joystick-${slug}-pion`);
+    await phone.waitForTimeout(650);
+    await touch('touchEnd', []);
+    const held = moves();
+    expect(held.every((m) => m.dir === 'right'), `same 'right': ${JSON.stringify(held)}`).toBe(true);
+    expect(held.length, 'kilka ruchów przy trzymaniu ~1 s').toBeGreaterThanOrEqual(4);
+    expect(held.length, 'bez zalewania serwera').toBeLessThanOrEqual(9);
+    const gaps = held.slice(1).map((m, i) => m.at - (held[i]?.at ?? 0));
+    expect(Math.min(...gaps), 'odstęp między ruchami ≥ czasu odnowienia serwera').toBeGreaterThanOrEqual(80);
+    await expect.poll(async () => (await me()).x - x0, { timeout: 2000 }).toBeGreaterThanOrEqual(3);
+    await phone.waitForTimeout(400);
+    expect(moves().length, 'puszczenie = stop').toBe(held.length);
+
+    // 3) Skos w górę-w prawo = 'up'.
+    sent.length = 0;
+    await drag(1, -1, 1);
+    await phone.waitForTimeout(450);
+    await touch('touchEnd', []);
+    expect(moves().length).toBeGreaterThanOrEqual(2);
+    expect(moves().every((m) => m.dir === 'up'), `same 'up': ${JSON.stringify(moves())}`).toBe(true);
+
+    // 4) AKCJA drugim kciukiem w trakcie trzymania joysticka: akcja idzie, a ruch trwa dalej.
+    sent.length = 0;
+    const g = await geo();
+    const p1 = await drag(-1, 1, 1); // w dół-w lewo = 'down'
+    await phone.waitForTimeout(200);
+    const beforeAct = sent.length;
+    await touch('touchStart', [{ ...p1, id: 1 }, { ...g.act, id: 2 }]);
+    await expect(phone.locator('#act')).toHaveClass(/down-pressed/);
+    await phone.waitForTimeout(450);
+    await touch('touchEnd', []);
+    expect(sent.filter((m) => m.t === 'action').length, 'AKCJA przy trzymanym joysticku').toBe(1);
+    expect(sent.slice(beforeAct).filter((m) => m.t === 'move' && m.dir === 'down').length, 'ruch trwa z wciśniętą AKCJĄ').toBeGreaterThanOrEqual(2);
+    expect(moves().every((m) => m.dir === 'down')).toBe(true);
+    await expect(phone.locator('#act')).not.toHaveClass(/down-pressed/);
+
+    // 5) Bez powiększania i przewijania: touch-action none na ekranie gry, dblclick zablokowany, skala 1, (0, 0).
+    const z = await phone.evaluate(() => {
+      const ta = (sel: string): string => { const el = document.querySelector(sel); return el ? getComputedStyle(el).touchAction : '?'; };
+      const dbl = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+      document.getElementById('act')?.dispatchEvent(dbl);
+      return { game: ta('#s-game'), stick: ta('#stickZone'), act: ta('#act'), head: ta('#head'), dbl: dbl.defaultPrevented,
+        scale: window.visualViewport?.scale ?? 1, sx: scrollX, sy: scrollY };
+    });
+    expect(z).toEqual({ game: 'none', stick: 'none', act: 'none', head: 'none', dbl: true, scale: 1, sx: 0, sy: 0 });
+    expect(await overflow(phone), 'strona nie przewija się (pion)').toEqual({ x: 0, y: 0 });
+    const inputFont = await phone.evaluate(() => parseFloat(getComputedStyle(document.getElementById('nick') as HTMLElement).fontSize));
+    expect(inputFont, 'pole nicku ≥ 16 px (iOS nie powiększa przy fokusie)').toBeGreaterThanOrEqual(16);
+
+    // 6) Układ: pion i poziom – joystick po lewej, AKCJA po prawej, duże, mieszczą się, nie nachodzą na siebie.
+    const vp = phone.viewportSize();
+    if (!vp) throw new Error('brak rozmiaru okna');
+    for (const [name, w, h] of [['pion', vp.width, vp.height], ['poziom', vp.height, vp.width]] as const) {
+      await phone.setViewportSize({ width: w, height: h });
+      await phone.waitForTimeout(300);
+      const b = await phone.locator('#dpad').boundingBox();
+      const a = await phone.locator('#act').boundingBox();
+      if (!b || !a) throw new Error(`brak kontrolek (${name})`);
+      expect(b.width, `joystick duży (${name})`).toBeGreaterThanOrEqual(150);
+      expect(a.width, `AKCJA szeroka (${name})`).toBeGreaterThanOrEqual(110);
+      expect(a.height, `AKCJA wysoka (${name})`).toBeGreaterThanOrEqual(90);
+      expect(b.x + b.width, `joystick na lewo od AKCJI (${name})`).toBeLessThanOrEqual(a.x);
+      for (const r of [a, b]) expect(r.y + r.height + 4, `kontrolka mieści się na ekranie (${name})`).toBeLessThanOrEqual(h);
+      expect(await overflow(phone), `strona nie przewija się (${name})`).toEqual({ x: 0, y: 0 });
+      if (name === 'poziom') {
+        const p = await drag(1, -1, 1);
+        await phone.waitForTimeout(200);
+        await touch('touchStart', [{ ...p, id: 1 }, { ...(await geo()).act, id: 2 }]);
+        await phone.waitForTimeout(60);
+        await shot(phone, testInfo, `telefon-joystick-${slug}-poziom`);
+        await touch('touchEnd', []);
+      }
+    }
+    await phone.setViewportSize(vp);
+
+    // Tapnięcie strzałki na podstawie = jeden krok (krótkie pchnięcie).
+    await phone.waitForTimeout(300);
+    sent.length = 0;
+    await phone.locator('#dpad [data-dir="left"]').tap();
+    await phone.waitForTimeout(400);
+    expect(moves().map((m) => m.dir)).toEqual(['left']);
+
+    expect(errors, 'błędy w przeglądarce').toEqual([]);
+    expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+    await ctx.close();
+    await admin(request, { cmd: 'reset' });
+  });
+}
