@@ -4,6 +4,8 @@ import { COLORS } from '../../shared/constants.ts';
 import { HostServerMessageSchema, type HostServerMessage, type HostState, type Problem, type QrInfo } from '../../shared/protocol.ts';
 import type { Hud, Panel, Toast } from '../../shared/screens.ts';
 import { $, createClient } from '../common/net.ts';
+import { iconEl, setIconText } from '../common/icons.ts';
+import type { IconId } from '../../shared/icons.ts';
 import { loadAssets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
@@ -66,8 +68,8 @@ const fmt = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${
 
 // ------------------------------------------------------------------ HUD
 function renderHud(hud: Hud, s: HostState): void {
-  $('hPhase').textContent = s.phase.title;
-  $('hSub').textContent = hud.subtitle;
+  setIconText($('hPhase'), s.phase.title);
+  setIconText($('hSub'), hud.subtitle);
   $('pause').style.display = s.phase.paused ? 'block' : 'none';
   const sig = JSON.stringify(hud.meters);
   if (sig === sigs.hud) return;
@@ -94,34 +96,34 @@ function renderPanel(p: Panel | null): void {
   $('center').style.display = p ? 'block' : 'none';
   if (!p) { layoutToasts(); return; }
   const box = $('centerBox');
-  const h = document.createElement('h2'); h.textContent = p.title;
+  const h = document.createElement('h2'); setIconText(h, p.title);
   const table = panelTable(p);
   if (table) { box.replaceChildren(...panelWithTable(h, p, table)); layoutToasts(); return; }
-  const lines = p.lines.map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
+  const lines = p.lines.map((l) => { const d = document.createElement('div'); d.className = 'line'; setIconText(d, l); return d; });
   const rows = p.rows.map((r) => {
     const d = document.createElement('div'); d.className = 'rank';
     if (r.color) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[r.color].hex; d.append(sw); }
-    const a = document.createElement('span'); a.className = 'lab'; a.textContent = r.label;
-    const b = document.createElement('b'); b.textContent = r.value;
+    const a = document.createElement('span'); a.className = 'lab'; setIconText(a, r.label);
+    const b = document.createElement('b'); setIconText(b, r.value);
     d.append(a, b);
     return d;
   });
-  const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
+  const foot = document.createElement('div'); foot.className = 'line muted'; setIconText(foot, p.footer);
   box.replaceChildren(h, ...lines, ...rows, ...(p.footer ? [foot] : []));
   layoutToasts();
 }
 
 /** Panel z tabelą (Wigilia): linie bez nagłówka kolumn, tabela, stopka. */
 function panelWithTable(h: HTMLElement, p: Panel, t: PanelTable): HTMLElement[] {
-  const lines = p.lines.filter((_, i) => i !== t.header).map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
-  const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
+  const lines = p.lines.filter((_, i) => i !== t.header).map((l) => { const d = document.createElement('div'); d.className = 'line'; setIconText(d, l); return d; });
+  const foot = document.createElement('div'); foot.className = 'line muted'; setIconText(foot, p.footer);
   return [h, ...lines, buildTable(p, t), ...(p.footer ? [foot] : [])];
 }
 
 // Komunikaty radia: czytelne z 3 m. Element na id (nowe wjeżdżają z boku, stare zjeżdżają), najwyżej TOAST_MAX
 // naraz, a gdy brak miejsca między HUD-em / panelem fazy a dołem ekranu – chowamy najstarsze (najnowszy zostaje zawsze).
 const TOAST_MAX = 3;
-const TOAST_ICON: Record<Toast['tone'], string> = { info: '📻', warn: '⚠️', good: '✅' };
+const TOAST_ICON: Record<Toast['tone'], IconId> = { info: 'radio', warn: 'uwaga', good: 'ok' };
 const toastEls = new Map<number, HTMLElement>();
 
 function renderToasts(list: Toast[]): void {
@@ -136,8 +138,8 @@ function renderToasts(list: Toast[]): void {
     const d = document.createElement('div');
     d.className = `toast ${t.tone}`;
     d.dataset.id = String(t.id);
-    const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = TOAST_ICON[t.tone];
-    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = t.text;
+    const ico = document.createElement('span'); ico.className = 'ico'; ico.append(iconEl(TOAST_ICON[t.tone]));
+    const txt = document.createElement('span'); txt.className = 'txt'; setIconText(txt, t.text);
     d.append(ico, txt);
     // Starszy komunikat, który wrócił do limitu, wstawiamy przed nowszymi (najnowszy zawsze na dole).
     const newer = shown.slice(i + 1).map((x) => toastEls.get(x.id)).find((el) => el !== undefined);

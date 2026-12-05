@@ -2,6 +2,7 @@
 // Tylko rysowanie tego, co przysłał serwer – bez zasad gry.
 import { COLORS } from '../../shared/constants.ts';
 import type { HudMeter, Panel } from '../../shared/screens.ts';
+import { appendIconText, iconEl, setIconText } from '../common/icons.ts';
 
 const SEP = ' · ';
 
@@ -30,9 +31,9 @@ export function buildMeter(m: HudMeter): HTMLElement {
   lbl.className = 'lbl';
   // „CEL DNIA · górna kreska: Drugi wagonik” → dwie linie obok dużej liczby (nic nie ucinamy w połowie zdania).
   const [head = '', ...rest] = m.label.split(SEP);
-  const name = document.createElement('span'); name.className = 'name'; name.textContent = head;
-  if (rest.length) { const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = rest.join(SEP); name.append(sub); }
-  const val = document.createElement('b'); val.className = 'val'; val.textContent = m.text;
+  const name = document.createElement('span'); name.className = 'name'; setIconText(name, head);
+  if (rest.length) { const sub = document.createElement('span'); sub.className = 'sub'; setIconText(sub, rest.join(SEP)); name.append(sub); }
+  const val = document.createElement('b'); val.className = 'val'; setIconText(val, m.text);
   lbl.append(name, val);
   const track = document.createElement('div'); track.className = 'track';
   const fill = document.createElement('div'); fill.className = `fill ${m.tone}`; fill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
@@ -47,7 +48,9 @@ export function buildMeter(m: HudMeter): HTMLElement {
     const line = document.createElement('div');
     line.className = `mark${m.value >= mk.at ? ' hit' : ''}`;
     line.style.left = `${Math.max(0, Math.min(100, (mk.at / m.max) * 100))}%`;
-    const t = document.createElement('span'); t.className = 'mlbl'; t.textContent = m.value >= mk.at ? `✓ ${mk.label}` : mk.label;
+    const t = document.createElement('span'); t.className = 'mlbl';
+    if (m.value >= mk.at) t.append(iconEl('ok'), ' ');
+    appendIconText(t, mk.label);
     line.append(t);
     track.append(line);
   }
@@ -107,7 +110,7 @@ export function buildTable(p: Panel, t: PanelTable): HTMLTableElement {
   const head = document.createElement('tr');
   const corner = document.createElement('th'); corner.className = 'who';
   head.append(corner, ...t.cols.map((c, i) => {
-    const th = document.createElement('th'); th.className = `num${i === t.cols.length - 1 ? ' tot' : ''}`; th.textContent = c; return th;
+    const th = document.createElement('th'); th.className = `num${i === t.cols.length - 1 ? ' tot' : ''}`; setIconText(th, c); return th;
   }));
   const thead = document.createElement('thead'); thead.append(head);
   const tbody = document.createElement('tbody');
@@ -117,13 +120,13 @@ export function buildTable(p: Panel, t: PanelTable): HTMLTableElement {
     const td = document.createElement('td'); td.className = 'who';
     const who = document.createElement('div'); td.append(who);
     if (r.color) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[r.color].hex; who.append(sw); }
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.label; who.append(nm);
-    if (ri === 0) { const cr = document.createElement('span'); cr.className = 'crown'; cr.textContent = '★'; who.append(cr); }
+    const nm = document.createElement('span'); nm.className = 'nm'; setIconText(nm, r.label); who.append(nm);
+    if (ri === 0) { const cr = document.createElement('span'); cr.className = 'crown'; cr.append(iconEl('gwiazda')); who.append(cr); }
     const cells = r.value.split(SEP).map((v, i, all) => {
       const td = document.createElement('td');
       const nil = !NUMERIC.test(v);
       td.className = `num${i === all.length - 1 ? ' tot' : ''}${nil ? ' nil' : ''}`;
-      td.textContent = v;
+      setIconText(td, v);
       return td;
     });
     tr.append(td, ...cells);
