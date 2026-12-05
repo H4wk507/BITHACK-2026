@@ -3,6 +3,7 @@
 // Koniec dnia: rzeczy w rękach przepadają („zabiera Komisarz”), kupka przy pakowalni zostaje.
 // Ocena dnia (plan / ulepszenie / Premia) jest w fazie „wieczor” – czyta g.vars.dayPlan i g.vars.dayUpper.
 import type { Game } from '../game.ts';
+import { installHazards } from '../hazards.ts';
 import type { ItemId } from '../ids.ts';
 import type { PhaseDef } from '../types.ts';
 import { startDayWeather } from '../weather.ts';
@@ -30,6 +31,9 @@ export const dzien = {
   durationMs: (g) => g.balance.daySec * 1000,
   next: () => 'wieczor',
   enter(g) {
+    // Utrudnienia dnia (B5): podpięcie raz na grę (idempotentne); plan dnia robi hazards.ts po zdarzeniu „phase”.
+    installHazards(g);
+
     g.round++;
     // Pogoda dnia (B3): dzień 1 spokojny, potem wybór Ludu (g.vars.nextWeather) albo losowo.
     startDayWeather(g);
