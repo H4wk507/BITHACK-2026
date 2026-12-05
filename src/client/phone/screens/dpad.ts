@@ -6,6 +6,7 @@
 // Trzymanie: `move` od razu po wejściu w kierunek, potem co REPEAT_MS; puszczenie = stop. Grafika: piksele na <canvas>.
 import type { DpadScreen } from '../../../shared/screens.ts';
 import type { Dir } from '../../../shared/constants.ts';
+import { setIconText } from '../../common/icons.ts';
 import { $, type NetClient } from '../../common/net.ts';
 
 /** Pierwsze powtórzenie trochę później: krótkie pchnięcie = dokładnie jeden krok (ustawianie się przy stacji). */
@@ -220,10 +221,10 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
 
   return {
     render(s) {
-      act.textContent = s.label ?? 'AKCJA';
+      setIconText(act, s.label ?? 'AKCJA');
       act.classList.toggle('off', !s.actionEnabled);
       act.classList.toggle('is-off', !s.actionEnabled); // wygląd z pixel.css
-      $('hint').textContent = s.hint;
+      setIconText($('hint'), s.hint);
       layout();
       if (getComputedStyle(document.documentElement).getPropertyValue('--me').trim() !== me) redraw();
     },

@@ -1,5 +1,5 @@
-// Host minigierek: montuje minigierkę z rejestru, po sukcesie wysyła minigame_done, ✕ = minigame_cancel.
-// Po sukcesie krótka animacja „✔ GOTOWE!” (#mgOk). W tym czasie main.ts wstrzymuje nowe ekrany od serwera
+// Host minigierek: montuje minigierkę z rejestru, po sukcesie wysyła minigame_done, przycisk zamknij = minigame_cancel.
+// Po sukcesie krótka animacja „GOTOWE!” z ikoną ok (#mgOk). W tym czasie main.ts wstrzymuje nowe ekrany od serwera
 // (holdsScreens) i rysuje najnowszy dopiero po animacji – bez mignięcia krzyżaka ani minigierki pomiędzy.
 import type { MinigameScreen } from '../../../shared/screens.ts';
 import { $, type NetClient } from '../../common/net.ts';
@@ -28,7 +28,7 @@ export function holdsScreens(): boolean {
 
 /**
  * @param afterSuccess wołane po animacji sukcesu – main.ts rysuje wtedy najnowszy wstrzymany ekran.
- * Jeśli żaden nie przyszedł, „✔ GOTOWE!” zostaje, aż serwer przyśle następny ekran (np. po zerwanym połączeniu).
+ * Jeśli żaden nie przyszedł, „GOTOWE!” z ikoną ok zostaje, aż serwer przyśle następny ekran (np. po zerwanym połączeniu).
  */
 export function renderMinigame(s: MinigameScreen, client: NetClient, buzz: (ms: number | number[]) => void, afterSuccess: () => void): void {
   if (current?.attempt === s.attempt) {

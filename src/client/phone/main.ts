@@ -2,6 +2,7 @@
 import { COLOR_IDS, COLORS, NICK_MAX, type ColorId, type Role } from '../../shared/constants.ts';
 import { PhoneServerMessageSchema, type PhoneServerMessage } from '../../shared/protocol.ts';
 import type { PhoneScreen } from '../../shared/screens.ts';
+import { iconEl, setIconText } from '../common/icons.ts';
 import { $, createClient, deviceToken } from '../common/net.ts';
 import { renderCard } from './screens/card.ts';
 import { renderChoice } from './screens/choice.ts';
@@ -88,8 +89,8 @@ function renderScreen(s: PhoneScreen): void {
   show('s-game');
   const h = s.header;
   document.documentElement.style.setProperty('--me', COLORS[h.color].hex);
-  $('hPhase').textContent = h.title;
-  $('hInfo').textContent = h.info;
+  setIconText($('hPhase'), h.title);
+  setIconText($('hInfo'), h.info);
   st.endsAt = h.remainingMs === null ? null : performance.now() + h.remainingMs;
   st.pausedMs = h.paused ? h.remainingMs : null; // pauza: zegar stoi
   tickTimer();
@@ -105,7 +106,11 @@ function renderScreen(s: PhoneScreen): void {
 }
 
 function tickTimer(): void {
-  if (st.pausedMs !== null) { $('hTime').textContent = `⏸ ${Math.ceil(st.pausedMs / 1000)}`; return; }
+  if (st.pausedMs !== null) {
+    const txt = ` ${Math.ceil(st.pausedMs / 1000)}`;
+    if ($('hTime').textContent !== txt || !$('hTime').querySelector('.px-ico')) $('hTime').replaceChildren(iconEl('pauza'), txt);
+    return;
+  }
   $('hTime').textContent = st.endsAt === null ? '' : `${Math.max(0, Math.ceil((st.endsAt - performance.now()) / 1000))}`;
 }
 setInterval(tickTimer, 250);
