@@ -8,43 +8,45 @@ kiedy inni kopią węgiel na telefonach.
 
 ## Wymagania
 
-- [Node.js](https://nodejs.org/) **≥ 20**.
+- [Node.js](https://nodejs.org/) **≥ 20.6**. Reszta (TypeScript, esbuild, tsx, zod) instaluje się przez `npm install`.
 - Do gry z dowolnej sieci: [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
   (macOS: `brew install cloudflared`, bez konta). Bez niego działa tryb sieci lokalnej (`npm run lan`).
 - Bash do `tools/verify.sh` (na Windowsie Git Bash).
-- Telefony: dowolna przeglądarka, nic nie instalujemy.
+- Telefony: dowolna współczesna przeglądarka (Safari 15+, Chrome 90+), nic nie instalujemy.
 
 ## Uruchomienie
 
 ```bash
 npm install
-npm start        # serwer + tunel: telefony z dowolnej sieci
+npm start        # buduje klientów + serwer z tunelem: telefony z dowolnej sieci
 npm run lan      # tylko ta sama sieć Wi-Fi
+npm run dev      # praca nad kodem: przebudowa klientów i restart serwera przy zmianie (bez tunelu)
 ```
 
 | Adres | Co |
 |---|---|
 | `http://localhost:8788/host` | ekran gry (TV): plansza, HUD, kod QR |
 | `http://localhost:8788/admin` | panel admina (tylko z tego komputera) |
-| kod QR z ekranu gry | telefony graczy |
+| kod QR z ekranu gry | telefony graczy (elf albo Lud) |
 
 Ekran gry: `S` start / nowa partia, `P` pauza, `D` nakładka debug, `F` pełny ekran, `K` usuń rozłączonych, `R` reset.
 
 ## Struktura
 
-| Folder | Co tam jest | Kto edytuje |
-|---|---|---|
-| `server/` | serwer: `index.js` (HTTP, QR), `hub.js` (WebSocket, protokół), `tunnel.js`, `log.js`, `matchlog.js`, `config.js` | lider |
-| `server/game/` | logika gry bez sieci: `game.js` (rdzeń), `balance.js` (wszystkie liczby), `bots.js` | lider + właściciel obszaru |
-| `server/game/stations/` | stacje (kopalnia, kotłownia, pakowalnia…), jedna stacja = jeden plik | właściciel obszaru |
-| `server/game/phases/` | fazy dnia (lobby, dzień, wieczór…), jedna faza = jeden plik | właściciel obszaru |
-| `public/` | ekran gry (`host.html`, `js/host.js`, `js/render.js`), telefon (`join.html`, `js/phone.js`), panel `admin.html` | właściciel obszaru |
-| `public/assets/` | grafiki PNG + `manifest.json` | grafik |
-| `content/` | dane bez kodu (mapa zapasowa) | każdy |
-| `test/` | `game.test.js` (logika), `smoke.js` (cała gra przez sieć) | każdy |
-| `tools/` | `verify.sh`, `sim.js` (symulacja botów), `make-placeholders.js` | lider |
-| `docs/` | zasady gry, technika, plan pracy, protokół, grafiki | każdy |
-| `docs/decisions/` | zapis decyzji: dlaczego coś działa tak, a nie inaczej | każdy (nowe pliki) |
+```
+src/shared/          typy, stałe i schematy zod wspólne dla serwera i klientów (protokół, ekrany, mapa)
+src/server/          serwer: HTTP, WebSocket, tunel, logi, dziennik meczu
+src/server/game/     rdzeń gry (game.ts) + stacje/ + fazy/ + vars/events/balance/ids + boty + mapa
+src/client/phone/    telefon: profil, ekrany, minigierki/
+src/client/host/     ekran gry: HUD, panele, plansza
+src/client/admin/    panel admina
+public/              strony HTML, grafiki (assets/), zbudowany JS (build/, generowany)
+content/             mapa zapasowa
+test/                testy logiki, protokołu, mapy + smoke test przez sieć
+tools/               verify.sh, build-client.ts, dev.ts, sim.ts, make-placeholders.ts
+```
+
+Szczegóły i API rdzenia: [`docs/TECH.md`](docs/TECH.md). Kto co edytuje: [`AGENTS.md`](AGENTS.md), sekcja „Obszary”.
 
 ## Dokumentacja
 
@@ -52,17 +54,17 @@ Ekran gry: `S` start / nowa partia, `P` pauza, `D` nakładka debug, `F` pełny e
 |---|---|
 | [`docs/KONCEPCJA.md`](docs/KONCEPCJA.md) | gra w 2 minuty |
 | [`docs/PROJEKT.md`](docs/PROJEKT.md) | pełne zasady gry (GDD) |
-| [`docs/TECH.md`](docs/TECH.md) | architektura, zmiany w kodzie, generator mapy, testy |
-| [`docs/PLAN-PRACY.md`](docs/PLAN-PRACY.md) | zadania dla zespołu |
+| [`docs/TECH.md`](docs/TECH.md) | stack, struktura, API rdzenia, mapowanie gry na kod |
+| [`docs/PLAN-PRACY.md`](docs/PLAN-PRACY.md) | granularne zadania dla zespołu (etapy, kamienie milowe) |
 | [`docs/protocol.md`](docs/protocol.md) | wiadomości WebSocket i API `/admin` |
-| [`docs/rozbudowa.md`](docs/rozbudowa.md) | jak dodać stację, fazę, zdarzenie |
+| [`docs/rozbudowa.md`](docs/rozbudowa.md) | jak dodać stację, fazę, minigierkę, zdarzenie |
 | [`docs/assets.md`](docs/assets.md) | jak podmienić grafiki |
 | [`docs/DODATKI.md`](docs/DODATKI.md) | rozszerzenia na później |
 
 ## Weryfikacja (przed każdym commitem)
 
 ```bash
-tools/verify.sh      # składnia JS + testy logiki + smoke test całej gry przez sieć
+tools/verify.sh      # typy (serwer i klient) + testy logiki + smoke test całej gry przez sieć
 npm run sim -- 200   # balans: 200 partii samych botów
 ```
 

@@ -1,0 +1,154 @@
+// Protokół WebSocket (/ws): wszystkie wiadomości jako schematy zod.
+// Serwer waliduje KAŻDĄ wiadomość od klienta (parseClientMessage); klienci walidują wiadomości od serwera.
+// Nowa wiadomość = schemat tutaj + obsługa w server/hub.ts + wpis w docs/protocol.md.
+import { z } from 'zod';
+import { COLOR_IDS, DIR_NAMES, LOG_LEVELS, NICK_MAX, ROLES, TOKEN_RE } from './constants.ts';
+import { HudSchema, ObjectOverlaySchema, PanelSchema, PhoneScreenSchema, ToastSchema } from './screens.ts';
+import { MapDataSchema } from './map.ts';
+
+const color = z.enum(COLOR_IDS);
+
+// ================================================================== klient → serwer
+
+export const HelloMsg = z.object({
+  t: z.literal('hello'),
+  role: z.enum(['player', 'host']),
+  token: z.string().regex(TOKEN_RE).optional(),
+  key: z.string().max(64).optional(),
+  ua: z.string().max(300).default(''),
+});
+export const ProfileMsg = z.object({
+  t: z.literal('profile'),
+  nick: z.string().max(NICK_MAX * 3),
+  color,
+  role: z.enum(ROLES).default('elf'),
+});
+export const MoveMsg = z.object({ t: z.literal('move'), dir: z.enum(DIR_NAMES) });
+export const ActionMsg = z.object({ t: z.literal('action') });
+export const ChooseMsg = z.object({ t: z.literal('choose'), id: z.string().max(40) });
+export const MinigameDoneMsg = z.object({ t: z.literal('minigame_done'), attempt: z.string().max(40) });
+export const MinigameCancelMsg = z.object({ t: z.literal('minigame_cancel'), attempt: z.string().max(40) });
+export const PongMsg = z.object({ t: z.literal('pong'), ts: z.number() });
+export const LogMsg = z.object({ t: z.literal('log'), level: z.enum(LOG_LEVELS), msg: z.string().max(2000), data: z.unknown().optional() });
+export const HOST_CMDS = ['next', 'pause', 'resume', 'kick_disconnected', 'reset'] as const;
+export const HostCmdMsg = z.object({ t: z.literal('host_cmd'), cmd: z.enum(HOST_CMDS) });
+export const ShotMsg = z.object({ t: z.literal('shot'), data: z.string().max(6_000_000) });
+
+export const ClientMessageSchema = z.discriminatedUnion('t', [
+  HelloMsg, ProfileMsg, MoveMsg, ActionMsg, ChooseMsg, MinigameDoneMsg, MinigameCancelMsg, PongMsg, LogMsg, HostCmdMsg, ShotMsg,
+]);
+export type ClientMessage = z.infer<typeof ClientMessageSchema>;
+export type ClientMessageType = ClientMessage['t'];
+/** Wiadomości, które wolno wysłać telefonowi (reszta tylko ekranowi gry). */
+export const PLAYER_MESSAGE_TYPES: ReadonlySet<ClientMessageType> = new Set(['hello', 'profile', 'move', 'action', 'choose', 'minigame_done', 'minigame_cancel', 'pong', 'log']);
+
+// ================================================================== serwer → telefon
+
+export const ColorInfoSchema = z.object({ id: color, name: z.string(), hex: z.string() });
+
+export const PhoneServerMessageSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('lobby'), colors: z.array(ColorInfoSchema), taken: z.array(color), elves: z.number().int(), maxElves: z.number().int(), phase: z.string(), canJoinAsElf: z.boolean() }),
+  z.object({ t: z.literal('joined'), nick: z.string(), color, role: z.enum(ROLES) }),
+  z.object({ t: z.literal('screen'), screen: PhoneScreenSchema }),
+  z.object({ t: z.literal('bump'), reason: z.string() }),
+  z.object({ t: z.literal('buzz'), ms: z.number().int().min(0).max(1000) }),
+  z.object({ t: z.literal('error'), code: z.string(), msg: z.string() }),
+  z.object({ t: z.literal('full'), maxElves: z.number().int() }),
+  z.object({ t: z.literal('reset') }),
+  z.object({ t: z.literal('ping'), ts: z.number(), rtt: z.number().nullable() }),
+]);
+export type PhoneServerMessage = z.infer<typeof PhoneServerMessageSchema>;
+
+// ================================================================== serwer → ekran gry (TV)
+
+export const PlayerViewSchema = z.object({
+  id: z.string(),
+  nick: z.string(),
+  color,
+  role: z.enum(ROLES),
+  slot: z.number().int().nullable(),
+  x: z.number().int(),
+  y: z.number().int(),
+  facing: z.enum(DIR_NAMES),
+  connected: z.boolean(),
+  isBot: z.boolean(),
+  rtt: z.number().nullable(),
+  /** Nazwa sprite'a rzeczy nad głową (np. „item.coal”) albo null. */
+  carrySprite: z.string().nullable(),
+  /** Mała ikonka nad głową (np. „⛏️” w trakcie minigierki). */
+  badge: z.string().nullable(),
+  /** Pasek postępu nad głową (0..1) albo null. */
+  progress: z.number().min(0).max(1).nullable(),
+  lastActionAt: z.number(),
+  lastBumpAt: z.number(),
+});
+export type PlayerView = z.infer<typeof PlayerViewSchema>;
+
+export const PhaseViewSchema = z.object({ id: z.string(), title: z.string(), remainingMs: z.number().nullable(), paused: z.boolean() });
+export type PhaseView = z.infer<typeof PhaseViewSchema>;
+
+export const NetStatsSchema = z.object({
+  conns: z.number().int(), msgsIn: z.number().int(), msgsOut: z.number().int(), badMsgs: z.number().int(),
+  tooFast: z.number().int(), tickMsMax: z.number(), uptimeS: z.number().int(),
+});
+
+export const HostStateSchema = z.object({
+  phase: PhaseViewSchema,
+  hud: HudSchema,
+  panel: PanelSchema.nullable(),
+  players: z.array(PlayerViewSchema),
+  spectators: z.number().int(),
+  overlays: z.array(ObjectOverlaySchema),
+  /** Pola zablokowane dodatkowo w trakcie gry (np. zaspy, pęknięty lód): [x, y, sprite]. */
+  dynamicTiles: z.array(z.tuple([z.number().int(), z.number().int(), z.string()])),
+  toasts: z.array(ToastSchema),
+  /** Efekt pogody na całym ekranie (renderer rysuje go po swojemu). */
+  weatherFx: z.enum(['none', 'snow', 'blizzard', 'thaw']),
+  stats: NetStatsSchema,
+});
+export type HostState = z.infer<typeof HostStateSchema>;
+
+export const QrInfoSchema = z.object({ url: z.string(), svg: z.string(), lanUrl: z.string(), tunnel: z.enum(['off', 'starting', 'online', 'error']) });
+export type QrInfo = z.infer<typeof QrInfoSchema>;
+
+export const ProblemSchema = z.object({ ts: z.string(), level: z.enum(LOG_LEVELS), src: z.string(), msg: z.string() });
+export type Problem = z.infer<typeof ProblemSchema>;
+
+export const HostServerMessageSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('world'), map: MapDataSchema, maxElves: z.number().int(), seed: z.number().int() }),
+  z.object({ t: z.literal('state'), state: HostStateSchema }),
+  z.object({ t: z.literal('qr'), qr: QrInfoSchema }),
+  z.object({ t: z.literal('problems'), list: z.array(ProblemSchema) }),
+  z.object({ t: z.literal('problem'), entry: ProblemSchema }),
+  z.object({ t: z.literal('snap') }),
+  z.object({ t: z.literal('error'), code: z.string(), msg: z.string() }),
+  z.object({ t: z.literal('ping'), ts: z.number(), rtt: z.number().nullable() }),
+]);
+export type HostServerMessage = z.infer<typeof HostServerMessageSchema>;
+
+// ================================================================== panel /admin (HTTP POST /admin/cmd)
+
+export const AdminCmdSchema = z.discriminatedUnion('cmd', [
+  z.object({ cmd: z.literal('start') }),
+  z.object({ cmd: z.literal('skip') }),
+  z.object({ cmd: z.literal('pause') }),
+  z.object({ cmd: z.literal('resume') }),
+  z.object({ cmd: z.literal('lobby') }),
+  z.object({ cmd: z.literal('reset') }),
+  z.object({ cmd: z.literal('kick_disconnected') }),
+  z.object({ cmd: z.literal('add_bot') }),
+  z.object({ cmd: z.literal('remove_bots') }),
+  z.object({ cmd: z.literal('new_map'), seed: z.number().int().optional() }),
+  z.object({ cmd: z.literal('teleport'), pid: z.string(), x: z.number().int(), y: z.number().int() }),
+  z.object({ cmd: z.literal('score'), pid: z.string(), delta: z.number().int().min(-100).max(100) }),
+  z.object({ cmd: z.literal('speed'), value: z.number().min(0.25).max(20) }),
+]);
+export type AdminCmd = z.infer<typeof AdminCmdSchema>;
+export type CmdResult = { ok: true } | { ok: false; error: string };
+
+/** Walidacja wiadomości od klienta: zwraca wiadomość albo opis błędu (do logów). */
+export function parseClientMessage(raw: unknown): { ok: true; msg: ClientMessage } | { ok: false; error: string } {
+  const r = ClientMessageSchema.safeParse(raw);
+  if (r.success) return { ok: true, msg: r.data };
+  return { ok: false, error: r.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ') };
+}

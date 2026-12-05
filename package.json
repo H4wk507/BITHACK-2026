@@ -5,20 +5,32 @@
   "description": "NORMA: gra imprezowa w przeglądarce, telefony jako kontrolery (BITHACK 2026)",
   "type": "module",
   "scripts": {
-    "start": "node server/index.js",
-    "lan": "TUNNEL=0 node server/index.js",
-    "test": "node --test test/*.test.js",
-    "smoke": "node test/smoke.js",
-    "check": "npm test && npm run smoke",
-    "sim": "node tools/sim.js",
-    "placeholders": "node tools/make-placeholders.js",
-    "verify": "bash tools/verify.sh"
+    "build": "tsx tools/build-client.ts",
+    "start": "npm run build && tsx src/server/main.ts",
+    "lan": "npm run build && tsx src/server/main.ts --lan",
+    "dev": "tsx tools/dev.ts",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.client.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "smoke": "npm run build && tsx test/smoke.ts",
+    "check": "npm run typecheck && npm test && npm run smoke",
+    "verify": "bash tools/verify.sh",
+    "sim": "tsx tools/sim.ts",
+    "placeholders": "tsx tools/make-placeholders.ts"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.6"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
-    "ws": "^8.18.0"
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

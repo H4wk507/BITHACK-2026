@@ -1,145 +1,118 @@
-# NORMA: specyfikacja techniczna
+# NORMA: technika (rdzeń w TypeScript)
 
-Zasady gry: [`PROJEKT.md`](PROJEKT.md). Plan pracy: [`PLAN-PRACY.md`](PLAN-PRACY.md).
-Budujemy na istniejącym kodzie w katalogu głównym repo (działa: telefony przez QR, tunel, ruch, stacje, fazy, logi, `/admin`, testy).
+Zasady gry: [`PROJEKT.md`](PROJEKT.md) · zadania: [`PLAN-PRACY.md`](PLAN-PRACY.md) · protokół: [`protocol.md`](protocol.md) · jak dodać mechanikę: [`rozbudowa.md`](rozbudowa.md).
 
-## 1. Technologie (bez zmian)
+Repo zawiera **rdzeń** (silnik, sieć, telefon, ekran gry, panel admina, logi, testy) i **jeden przykład** (stacja „skrzynka” + minigierka „klik”
++ faza „runda”). Mechaniki NORMY budujemy na tym rdzeniu według `PLAN-PRACY.md`; przykład usuwamy, gdy powstaną prawdziwe stacje.
+
+## 1. Stack
 
 | Warstwa | Technologia |
 |---|---|
-| Serwer | Node.js ≥ 20, `ws` (WebSocket), `qrcode`; jeden proces, HTTP + WebSocket na jednym porcie (8788) |
-| Dostęp z dowolnej sieci | `cloudflared` (tunel trycloudflare, TCP/HTTP2, IPv4) |
-| Ekran gry (TV) | przeglądarka, czysty JS (moduły ES), `<canvas>` (izometria, pixel art) + HTML/CSS na HUD |
-| Telefon | przeglądarka, czysty JS, HTML/CSS, Pointer Events; bez instalacji |
-| Grafiki | PNG w `public/assets/` + `manifest.json` (magenta = kolor gracza) |
-| Testy | `node:test` (logika), smoke test przez sieć, symulator botów |
+| Język | **TypeScript** (tryb `strict`, `noUncheckedIndexedAccess`), moduły ES, importy z rozszerzeniem `.ts` |
+| Walidacja danych | **zod**: każda wiadomość od klienta, wiadomości od serwera (w klientach), mapa, manifest grafik, komendy admina |
+| Serwer | Node.js ≥ 20.6 uruchamiany przez **tsx** (bez kompilacji), `ws`, `qrcode` |
+| Klienci | **esbuild** buduje `src/client/*` → `public/build/*.js`; `<canvas>` (plansza) + HTML/CSS (HUD, telefon) |
+| Sprawdzanie typów | `tsc` (TypeScript 7), osobno serwer (`tsconfig.server.json`, typy Node) i klient (`tsconfig.client.json`, typy DOM) |
+| Testy | `node:test` przez tsx, smoke test przez sieć, symulator botów |
+| Dostęp z dowolnej sieci | `cloudflared` (tunel trycloudflare, HTTP/2 po TCP, IPv4) |
 
-Zasada: **serwer jest autorytatywny**, telefon wysyła tylko intencje, a serwer mówi mu, jaki ekran pokazać.
-
-## 2. Architektura
+## 2. Struktura plików
 
 ```
-telefony (join.html, js/phone.js, js/minigames/*)        ekran gry (host.html, js/host.js, js/render.js)
-            │  WebSocket /ws (JSON)                                   │
-            └──────────────────────┬──────────────────────────────────┘
-                              server/hub.js        ← routing wiadomości, ekrany telefonów, komendy
-                                   │
-                         server/game/game.js       ← rdzeń: gracze, ruch, AKCJA, silnik faz, widoki
-                ┌──────────┬───────┴───────┬──────────────┬──────────────┐
-            stations/   phases/        mapgen.js     weather.js     hazards.js
-                                   │
-                         server/matchlog.js        ← dziennik meczu + podsumowanie
+src/
+  shared/                 kod wspólny serwera i klientów (TYLKO typy, stałe, schematy zod)
+    constants.ts          kolory, kierunki, role, poziomy logów
+    protocol.ts           wszystkie wiadomości WebSocket + komendy admina (schematy zod → typy)
+    screens.ts            ekrany telefonu (dpad / choice / card / minigame), HUD, panel, nakładki, komunikaty
+    map.ts                format mapy (schemat zod)
+  server/
+    main.ts               start: gra + HTTP + WebSocket + tunel + QR
+    http.ts               strony, /health, /log, /admin (tylko lokalnie), /debug
+    hub.ts                WebSocket: walidacja, routing, rozsyłanie stanu i ekranów, komendy
+    config.ts log.ts tunnel.ts matchlog.ts
+    game/
+      game.ts             RDZEŃ: klasa Game (gracze, ruch, AKCJA, minigierki, fazy, widoki)
+      types.ts            kontrakty: Player, PhaseDef, StationDef
+      ids.ts              listy id: PHASE_IDS, STATION_TYPES, ITEM_IDS (kompilator pilnuje rejestrów)
+      vars.ts             stan gry z typami: PlayerVars, GameVars + wartości domyślne
+      events.ts           mapa zdarzeń gry z typami (wszystkie trafiają do dziennika meczu)
+      balance.ts          WSZYSTKIE liczby
+      map.ts              wczytanie mapy, sprawdzenie osiągalności, generateMap (do zrobienia)
+      bots.ts             boty + BFS (nextStep)
+      util.ts             RNG z seedem, szyna zdarzeń, plural()
+      phases/             fazy: lobby, runda (przykład), koniec + _template.ts + index.ts (rejestr)
+      stations/           stacje: skrzynka (przykład) + _template.ts + index.ts (rejestr)
+  client/
+    common/net.ts         połączenie z powrotem, walidacja wiadomości, przechwytywanie błędów, token
+    host/                 ekran gry: main.ts (HUD, panel, komunikaty, klawisze, debug), render.ts (plansza), assets.ts
+    phone/                telefon: main.ts (profil, routing ekranów), screens/*, minigames/* (+ _template.ts, index.ts)
+    admin/main.ts         panel admina
+public/                   host.html, join.html, admin.html, assets/ (PNG + manifest.json), build/ (generowane)
+content/map.json          mapa zapasowa
+test/                     engine.test.ts, protocol.test.ts, map.test.ts, smoke.ts, helpers.ts
+tools/                    build-client.ts, dev.ts, sim.ts, make-placeholders.ts, verify.sh
 ```
 
-## 3. Zmiany w kodzie względem obecnego PoC (pliki w katalogu głównym)
+## 3. Rdzeń: najważniejsze API (`src/server/game/game.ts`)
 
-### 3.1 Logika (`server/game/`)
+Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 
-| Plik | Zmiana |
+| Co | API |
 |---|---|
-| `balance.js` | nowe klucze z tabeli w sekcji 6; usunięte klucze poszlak i inspekcji |
-| `game.js` | obiekty dynamiczne (utrudnienia) zmieniające `blocked`; stan minigierki gracza `p.minigame = { type, level, startedAt }`; `g.day` + cel dnia; `g.upgrades` (zbiór), `g.upgradeQueue`; `g.weather`; licznik węgla na gracza (Przodownik); rola gracza `p.role = 'elf' \| 'lud'` |
-| `stations/kopalnia.js` | AKCJA nie daje węgla od razu: startuje minigierkę (`g.startMinigame(p)`); węgiel dopiero po `minigame_done` |
-| `stations/pakowalnia.js` | **automat**: `tick` co `packIntervalMs` (gdy ciepło > 0, brak awarii) dodaje prezent do `g.eco.pile` (maks. `pileMax`); AKCJA = podnieś z kupki |
-| `stations/stos.js` (nowy, zamiast `magazyn.js`) | AKCJA z prezentem: `g.eco.stack++` |
-| `stations/zaspa.js` (nowy) | obiekt dynamiczny; AKCJA ×3 usuwa zaspę i odblokowuje pola |
-| `stations/kotlownia.js` | spadek ciepła × mnożnik pogody × mnożnik pieca |
-| `stations/dacza.js` | bez zmian (bez świadków) |
-| `phases/dzien.js` (zamiast `praca.js`) | 90 s; tick stacji, pogody i utrudnień; na koniec: rzeczy z rąk przepadają, przerwanie minigierek |
-| `phases/wieczor.js` (zamiast `inspekcja.js`) | ocena celu dnia (porażka → `koniec`), przyznanie ulepszenia; głosowanie elfów (`choice`); głosowanie Ludu na pogodę (`choice`) |
-| `phases/werdykt.js` (zamiast `wynik.js`) | 4 s, wynik głosowania, ustawienie pogody na jutro |
-| `phases/koniec.js` | Przodownik, Premia, ranking z ujawnieniem worków; wariant „Lista niegrzecznych”; ankieta |
-| `clues.js` | **usunięty** |
-| `mapgen.js` (nowy) | generator mapy (sekcja 4) |
-| `weather.js` (nowy) | definicje pogód: mnożniki, losowanie kart, efekt odwilży (pęknięte pola) |
-| `hazards.js` (nowy) | harmonogram utrudnień na dzień (liczba wg dnia, losowe chwile 20–70 s), start i koniec każdego |
-| `bots.js` | kopanie: zamiast minigierki odczekanie 3–5 s; noszenie na stos; złodziej czasem do daczy; Lud-bot do testów |
+| czas, losowanie, liczby | `g.now()`, `g.rng.int(n)` / `.chance(p)` / `.pick(arr)` / `.shuffle(arr)`, `g.balance.<klucz>` |
+| stan gry (z typami) | `g.vars.<pole>` (GameVars), `p.vars.<pole>` (PlayerVars), `g.round` (numer dnia) |
+| gracze | `g.elves()`, `g.spectators()`, `g.byId(id)`, `g.get(token)`; pola: `p.carry`, `p.score`, `p.slot`, `p.x/y`, `p.progress`, `p.role` |
+| punkty i statystyki | `g.addScore(p, delta, powód)`, `g.stat(p, 'klucz', ile)` (trafiają do podsumowania partii) |
+| zdarzenia | `g.emit('nazwa', dane)` (typ z `events.ts`), `g.bus.on('nazwa', fn)` |
+| mapa | `g.objectById(id)`, `g.objectsOfType(typ)`, `g.objectAt(x, y)`, `g.isFree(x, y)`, `g.isAdjacent(p, obj)`, `g.blockTile(x, y, sprite)`, `g.unblockTile(x, y)` |
+| minigierka | `g.startMinigame(p, obj, 'id', poziom)` → po weryfikacji serwera `station.minigameDone(g, p, obj)` |
+| komunikat na TV | `g.toast('tekst', 'info' \| 'warn' \| 'good')` |
+| fazy | `g.go('id')`, `g.skip()`, `g.currentPhase()`, `g.phase.id` |
+| ekran telefonu | `g.defaultDpad(p, podpowiedź)` (krzyżak z podpisem AKCJI ze stacji obok) |
 
-### 3.2 Sieć (`server/hub.js`) i protokół
+**Weryfikacja minigierki przez serwer:** zgodny `attempt`, faza z akcją, brak pauzy, czas ≥ `balance.minigameMinMs`, gracz nadal obok stacji.
+Ruch krzyżakiem i koniec fazy przerywają minigierkę.
 
-Nowe wiadomości (pełna lista: [`protocol.md`](protocol.md), do aktualizacji):
+## 4. Kontrakty
 
-| Kierunek | `t` | Pola | Znaczenie |
-|---|---|---|---|
-| serwer → telefon | `screen` z `kind: 'minigame'` | `game` (`lampy` \| `szyb` \| `wagonik` \| `skala`), `level`, `seed` | pokaż minigierkę |
-| telefon → serwer | `minigame_done` | `game`, `ms` | ukończona; serwer sprawdza: faza = dzień, gracz nadal przy kopalni, czas ≥ `minigameMinMs`, typ zgodny |
-| telefon → serwer | `minigame_cancel` | | gracz przerwał (albo ruszył krzyżakiem: serwer przerywa sam) |
-| telefon → serwer | `profile` | `+ role: 'elf' \| 'lud'` | dołączenie jako Lud |
-| serwer → TV | `state` | `+ goal: { stack, plan, upper, reward }`, `weather`, `hazards`, `upgrades`, `pile`, `players[].mining` | nowe dane HUD i mapy |
-| serwer → TV | `world` | mapa z generatora (zamiast stałego `content/map.json`) | po każdym starcie partii wysyłane ponownie |
+**Faza** (`PhaseDef`, szablon `phases/_template.ts`): `id`, `title`, `allowMove`, `allowAction`, `durationMs(g)`, `next(g)`,
+opcjonalnie `enter`, `tick(g, dtMs)`, `exit`, `choose(g, p, id)`, `phone(g, p)` (ekran elfa), `ludPhone(g, p)` (ekran Ludu),
+`phoneInfo(g, p)` (druga linia nagłówka telefonu), `hud(g)` (paski na TV), `panel(g)` (panel na środku TV).
 
-### 3.3 Telefon (`public/`)
+**Stacja** (`StationDef`, szablon `stations/_template.ts`): `type`, `label(g, p, obj)` (podpis AKCJI albo `null`), `action(g, p, obj)`,
+opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g, obj)` (pasek, plakietka, kupka, inny sprite na TV).
 
-| Plik | Zmiana |
+**Minigierka** (telefon, `MinigameDef`, szablon `client/phone/minigames/_template.ts`): `id`, `title`, `mount(root, ctx)` → funkcja sprzątająca.
+`ctx.level`, `ctx.rng()` (seed od serwera), `ctx.done()`, `ctx.buzz(ms)`.
+
+**Ekrany sterowane przez serwer:** telefon dostaje `PhoneScreen` (`header` + `body`), ekran gry `HostState` (`hud`, `panel`, `overlays`,
+`dynamicTiles`, `toasts`, `weatherFx`, `players`). Nowa mechanika zwykle zmienia tylko serwer.
+
+## 5. Jak NORMA (PROJEKT.md) mapuje się na rdzeń
+
+| Element gry | Gdzie w kodzie |
 |---|---|
-| `js/phone.js` | obsługa `kind: 'minigame'` (pełny ekran, przycisk ✕ = przerwij), przycisk „DOŁĄCZ JAKO LUD”, nagłówek z celem dnia |
-| `js/minigames/lampy.js`, `szyb.js`, `wagonik.js`, `skala.js` (nowe) | każda: `start(container, { level, seed }, onDone)`; czysty DOM/CSS albo `<canvas>`, Pointer Events, bez bibliotek |
-| `join.html` | kontener minigierki, styl kart pogody |
+| Kopalnia (minigierka), Kotłownia (ciepło), Pakowalnia (automat), Stos, Dacza | `stations/*.ts` (nowe pliki) |
+| Dzień, Wieczór, Werdykt, Wigilia | `phases/*.ts` (zamiast przykładowej „runda” i „koniec”) |
+| Cel dnia z kreskami | `phases/dzien.ts` → `hud()` (`marks: [{at: plan}, {at: górna}]`), ocena w `phases/wieczor.ts` |
+| Ciepło, stos, kupka, ulepszenia, pogoda | `GameVars` w `vars.ts` |
+| Worek, wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |
+| Minigierki lampy / szyb / wagonik / skała | `client/phone/minigames/*.ts` |
+| Losowa mapa | `map.ts` → `generateMap(seed, fallback)` |
+| Pogoda, utrudnienia | `src/server/game/weather.ts`, `src/server/game/hazards.ts` (nowe) + wpięcie w fazę „dzien” |
+| Lud wybiera pogodę | `phases/wieczor.ts` → `ludPhone()` + `choose()` z `p.role === 'lud'` |
+| Grafiki i podpisy budynków | `public/assets/` + `manifest.json` (`label`) |
 
-Interfejs minigierki (wspólny dla wszystkich):
+## 6. Zasady techniczne
 
-```js
-// public/js/minigames/<nazwa>.js
-export default {
-  id: 'lampy',
-  title: 'PODŁĄCZ LAMPY',
-  start(root, { level, seed }, done) { /* rysuje w root, woła done() po sukcesie */ return () => {/* sprzątanie */}; },
-};
-```
+- Każde wejście z zewnątrz (WebSocket, HTTP, plik mapy, manifest) przechodzi przez schemat zod. Nie ma `any`.
+- Liczby w `balance.ts`, stan w `vars.ts`, zdarzenia w `events.ts`, id w `ids.ts`. Kompilator wymusza spójność rejestrów.
+- Logika gry tylko na serwerze; telefon i TV rysują to, co dostaną.
+- Rdzeń (`game.ts`, `types.ts`, `hub.ts`, `shared/*`) zmienia lider; reszta zespołu dodaje pliki stacji, faz i minigierek.
 
-### 3.4 Ekran gry (`public/js/`)
+## 7. Debugowanie
 
-| Plik | Zmiana |
-|---|---|
-| `render.js` | ikona ⛏️ nad kopiącymi; kupka prezentów przy pakowalni; stos rosnący w 4 etapach; zaspy, pęknięte pola, ślizgawica; efekt zamieci (cząsteczki + przyciemnienie części mapy); ulepszone budynki |
-| `host.js` / `host.html` | pasek celu z kreskami PLAN i ULEPSZENIE; ikona pogody; komunikaty radia (utrudnienia, ulepszenia); panele wieczoru, werdyktu, Wigilii (ujawnienie worków), „Lista niegrzecznych”; licznik Ludu w panelu bocznym |
-
-## 4. Generator mapy (`mapgen.js`)
-
-1. Siatka 14×14 śniegu, seed z partii (`createRng`).
-2. **Jezioro**: prostokąt 2×3–3×4 w losowym miejscu z dala od krawędzi.
-3. **Budynki 2×2** w strefach (ćwiartki i środek), z ograniczeniami: kopalnia–kotłownia ≥ 6 pól, pakowalnia–stos ≥ 4, stos blisko środka.
-4. **Dacze 1×1** w rogach (po jednej na elfa).
-5. **Drogi** (`=`): najkrótsze ścieżki BFS między budynkami (tylko grafika, chodzić można wszędzie).
-6. **Przeszkody**: 6–10 drzew i skał na wolnych polach, nie na drogach.
-7. **Walidacja**: BFS z każdego punktu startu do pola obok każdego budynku i każdej daczy. Porażka = losuj ponownie (maks. 50 prób, potem mapa zapasowa `content/map.json`).
-8. Test: 200 seedów → 200 poprawnych map, generacja < 20 ms.
-
-Format wyniku: taki sam jak `content/map.json` (`w`, `h`, `ground`, `objects`, `spawns`), więc renderer i silnik się nie zmieniają.
-
-## 5. Dziennik meczu i debugowanie
-
-Zostaje wszystko z PoC (`logs/game-*.log`, `logs/match-*.jsonl`, `logs/summary-*.json`, `/admin`, `D` na TV, `SEED`, `SPEED`).
-Nowe zdarzenia w dzienniku:
-
-`map_generated` (seed, próby), `weather_set`, `hazard_start` / `hazard_end`, `minigame_start` / `minigame_done` (typ, poziom, czas) / `minigame_cancel` / `minigame_rejected` (za szybko, za daleko),
-`coal_mined`, `coal_delivered`, `gift_spawned`, `gift_picked`, `gift_stacked`, `gift_stashed`, `day_result` (stos, plan, górna kreska, ulepszenie), `upgrade_unlocked`,
-`vote`, `verdict`, `lud_vote`, `match_end`, `survey`.
-
-Podsumowanie partii (nowe pola): czas minigierek na gracza (średni), procent czasu „w telefonie”, węgiel, kradzieże, wpadki, nadwyżka na stosie w każdym dniu.
-
-Panel `/admin` (nowe przyciski): ustaw pogodę, wywołaj utrudnienie, daj ulepszenie, nowa mapa (seed), dodaj Lud-bota.
-
-## 6. Nowe klucze `balance.js`
-
-```js
-days: 4, daySec: 90, eveningSec: 15, verdictSec: 4,
-goals: [ { plan: 6, upper: 8 }, { plan: 9, upper: 12 }, { plan: 12, upper: 15 }, { plan: 15, upper: 18 } ], // dla 4 elfów
-goalScale: { 2: 0.5, 3: 0.75, 4: 1 },
-upgradeQueue: ['piec', 'tasma', 'kilof'], finalReward: 'premia', premiaPoints: 2,
-heatStart: 70, heatMax: 100, heatDecayPerSec: 1.0, heatPerCoal: 20, piecDecayMult: 0.75,
-packIntervalMs: 4000, tasmaIntervalMs: 3000, pileMax: 6,
-minigameMinMs: 1500, minigameLevels: { lampy: [3, 4, 5], szyb: [6, 8, 10], wagonik: [1, 2, 3], skala: [8, 10, 12] },
-weather: { mroz: { heatMult: 1.5 }, zamiec: { moveMult: 1.4 }, odwilz: { heatMult: 0.6, crackTiles: [3, 5] } },
-hazardsPerDay: [0, 1, 2, 2], hazardWindowSec: [20, 70],
-hazards: { zaspa: { actions: 3 }, awaria: { sec: 15 }, zawal: { sec: 10 }, slizgawica: { tiles: 3, slide: 2 } },
-przodownikPoints: 5, wrongVotePenalty: 1,
-```
-
-## 7. Testy
-
-| Rodzaj | Co sprawdza |
-|---|---|
-| `npm test` (jednostkowe) | minigierka: start, odrzucenie za szybkiego wyniku, przerwanie ruchem; automat pakowalni (kupka, maks., stop bez ciepła, awaria); stos i cel dnia (porażka, ulepszenie, Premia); głosowanie (większość, kara, brak większości); pogoda (mnożniki, pęknięcia); utrudnienia (zaspa ×3); generator (200 seedów, osiągalność); Przodownik (remis); pełna partia na udawanym zegarze |
-| `npm run smoke` | serwer, strony, grafiki, TV + 2 telefony (w tym minigierka przez `minigame_done`) + Lud + 2 boty: pełna partia, dziennik, brak błędów |
-| `npm run sim -- 200` | boty z różnymi rolami: % partii z wykonanym planem (cel: 50–75%), średnia nadwyżka, ulepszenia na partię, kradzieże |
+Logi: konsola + `logs/game-*.log` (serwer, TV, telefony; wiadomości niezgodne z protokołem też). Dziennik partii: `logs/match-*.jsonl`,
+podsumowanie: `logs/summary-*.json`. `/admin`: stan na żywo, boty, pomijanie faz, teleport, punkty, prędkość, nowa mapa, zrzut ekranu.
+`D` na TV: współrzędne i zablokowane pola. `SEED=123`, `SPEED=10`, `DEBUG=1`, `/join?debug`.

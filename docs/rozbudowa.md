@@ -1,35 +1,53 @@
-# Jak dodać własną mechanikę
+# Jak dodać mechanikę (TypeScript)
 
-Gra składa się z **stacji** (co robi AKCJA przy budynku) i **faz** (etapy dnia). Wszystko inne (sieć, telefon, logi) działa samo.
+Gra = **stacje** (co robi AKCJA przy budynku), **fazy** (etapy dnia) i **minigierki** (telefon). Sieć, ekrany, logi i testy działają same.
+API rdzenia: [`TECH.md`](TECH.md) §3–4. Po każdej zmianie: `tools/verify.sh`.
 
-## Nowa stacja (np. Sortownia listów)
+## Nowa stacja (np. `kotlownia`)
 
-1. Skopiuj `server/game/stations/_template.js` jako `sortownia.js`, ustaw `type: 'sortownia'`.
-2. Napisz `label` (podpis przycisku AKCJA na telefonie) i `action` (co się dzieje). Liczby dopisz do `balance.js`.
-3. Dopisz import w `server/game/stations/index.js`.
-4. Postaw budynek w `content/map.json`: `{ "id": "sortownia", "type": "sortownia", "x": 9, "y": 10, "w": 2, "h": 2 }`.
-5. Grafika: `public/assets/objects/sortownia.png` + wpis w `manifest.json` (na start może być kopia innej).
-6. Test w `test/game.test.js` (wzór: test kopalni). `npm run check`.
+1. `src/server/game/ids.ts`: dopisz `'kotlownia'` do `STATION_TYPES`.
+2. Skopiuj `src/server/game/stations/_template.ts` jako `kotlownia.ts`, zmień eksport na `export const kotlownia = { type: 'kotlownia', … } satisfies StationDef`.
+3. `stations/index.ts`: import + wpis w `STATIONS` (kompilator przypomni, jeśli zapomnisz).
+4. Stan w `vars.ts` (np. `GameVars.heat` + wartość domyślna), liczby w `balance.ts`, zdarzenia w `events.ts`.
+5. Postaw obiekt na mapie (`content/map.json`): `{ "id": "kotlownia", "type": "kotlownia", "x": 6, "y": 0, "w": 2, "h": 2 }`.
+6. Grafika: `public/assets/objects/kotlownia.png` + wpis w `manifest.json` (`"label": "KOTŁOWNIA"` = podpis na mapie).
+7. Test w `test/<obszar>.test.ts` (wzór: `test/engine.test.ts`, pomocnicy `setup()` i `standNextTo()` z `test/helpers.ts`).
 
-W `action` masz do dyspozycji:
+```ts
+export const kotlownia = {
+  type: 'kotlownia',
+  label: (_g, p) => (p.carry === 'coal' ? 'DORZUĆ WĘGIEL' : null),
+  action(g, p) {
+    if (p.carry !== 'coal') return g.emit('blocked', { pid: p.id, reason: 'brak węgla' });
+    p.carry = null;
+    g.vars.heat = Math.min(g.balance.heatMax, g.vars.heat + g.balance.heatPerCoal);
+    g.emit('coal_delivered', { pid: p.id, heat: g.vars.heat });
+  },
+  tick(g, _obj, dtMs) { g.vars.heat = Math.max(0, g.vars.heat - (g.balance.heatDecayPerSec * dtMs) / 1000); },
+  overlay: (g) => ({ bar: { value: g.vars.heat, max: g.balance.heatMax, color: '#ffb347' } }),
+} satisfies StationDef;
+```
 
-| Co | Jak |
-|---|---|
-| gracz | `p.carry`, `p.sack`, `p.x`, `p.y`, `p.slot`, `p.stats` |
-| wspólne zasoby | `g.eco` (`heat`, `stored`, `produced`…) |
-| liczby | `g.balance.mojaLiczba` |
-| statystyka gracza | `g.stat(p, 'sortowane')` (trafia do podsumowania partii) |
-| zdarzenie | `g.emit('sorted', { pid: p.id })` (trafia do dziennika meczu, wibracja: dopisz w `hub.js`) |
-| odmowa | `g.emit('blocked', { pid: p.id, reason: '…' })` (telefon drga) |
+## Stacja z minigierką
 
-## Nowa faza (np. Zdarzenie dnia)
+W `action` wołasz `g.startMinigame(p, obj, '<id minigierki>', poziom)`. Telefon pokazuje minigierkę, serwer weryfikuje wynik
+(czas, odległość, faza) i woła `minigameDone(g, p, obj)` w Twojej stacji. Wzór: `stations/skrzynka.ts`.
 
-1. Skopiuj `server/game/phases/_template.js`, ustaw `id`, `title`, `durationMs`, `next`.
-2. Dopisz w `server/game/phases/index.js`, a w fazie przed nią zmień `next`, żeby prowadziła do nowej.
-3. Telefon: `phone()` zwraca `{ kind: 'card' | 'choice' | 'dpad', … }`. Wybór z telefonu trafia do `choose()`.
-4. TV: `hostView()` zwraca dane, a w `public/js/host.js` w `renderCenter` dopisz, jak je pokazać.
+## Nowa minigierka (telefon)
 
-## Losowe zdarzenia
+1. Skopiuj `src/client/phone/minigames/_template.ts` jako `<id>.ts` (`id`, `title`, `mount(root, ctx)`).
+2. Dopisz w `minigames/index.ts`.
+3. Testuj na telefonie: `npm run dev` (przebudowa przy zmianie), w `/admin` dodaj bota i wystartuj, podejdź do stacji, która ją uruchamia.
 
-Najprościej: faza `zdarzenie` przed `praca`, która losuje z listy (`g.rng.pick`) i ustawia flagę w `g.eco`,
-np. `g.eco.zamiec = true`, a kotłownia w `tick` mnoży spadek ciepła, gdy flaga jest ustawiona. Seed partii daje powtarzalność.
+Zasady: 3–5 s, jeden gest, duże elementy, Pointer Events, losowość tylko z `ctx.rng()`, sprzątanie timerów w funkcji zwrotnej.
+
+## Nowa faza (np. `wieczor`)
+
+1. `ids.ts`: dopisz do `PHASE_IDS`. 2. Skopiuj `phases/_template.ts`. 3. Wpis w `phases/index.ts`. 4. Ustaw `next` fazy poprzedniej.
+- Telefon: `phone(g, p)` zwraca `{ kind: 'dpad' | 'choice' | 'card', … }`; Lud: `ludPhone`; wybory trafiają do `choose(g, p, id)`.
+- TV: `hud(g)` (paski z kreskami) i `panel(g)` (tytuł, linie, wiersze tabeli) – bez zmian w kodzie ekranu gry.
+
+## Losowe zdarzenia i pogoda
+
+Moduł w `src/server/game/` (np. `weather.ts`) z funkcjami wołanymi z fazy (`enter`/`tick`). Losuj przez `g.rng` (seed partii = powtarzalność),
+efekty zapisuj w `g.vars`, komunikat przez `g.toast(…)`, zdarzenie przez `g.emit(…)`.

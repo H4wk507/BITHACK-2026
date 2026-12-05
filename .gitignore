@@ -18,3 +18,6 @@ Thumbs.db
 
 # Claude Code – lokalne ustawienia (skille w .claude/skills/ commitujemy)
 .claude/settings.local.json
+
+# Zbudowany klient (npm run build)
+public/build/

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NORMA · ekran gry</title>
 <style>
-  :root { --bg:#0E1626; --panel:#140D06; --ink:#F3E6C8; --dim:#A67C4E; --amber:#FFB000; --red:#C8372D; }
+  :root { --bg:#0E1626; --panel:#140D06; --ink:#F3E6C8; --dim:#A67C4E; --amber:#FFB000; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font:16px/1.35 ui-monospace, Menlo, Consolas, monospace; }
   #app { display:flex; height:100%; }
@@ -18,42 +18,40 @@
   #qr { background:#FFF6E5; padding:8px; border-radius:8px; }
   #qr svg { display:block; width:100%; height:auto; }
   #url { font-size:14px; color:var(--amber); word-break:break-all; }
-  .p { display:flex; align-items:center; gap:10px; padding:7px; border:2px solid #2a1c0e; border-radius:6px; }
+  .p { display:flex; align-items:center; gap:10px; padding:7px; border:2px solid #2a1c0e; border-radius:6px; margin-bottom:6px; }
   .p .sw { width:20px; height:20px; border-radius:4px; flex:none; }
   .p .n { flex:1; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .p .s { font-size:12px; color:var(--dim); text-align:right; }
-  .p.off { opacity:.45; } .p.empty { color:#5a4630; border-style:dashed; }
+  .p .s { font-size:12px; color:var(--dim); }
+  .p.off { opacity:.45; }
   kbd { background:#2a1c0e; padding:1px 5px; border-radius:3px; color:var(--ink); }
-
-  /* HUD */
   #hud { position:absolute; left:16px; right:16px; top:14px; display:flex; gap:14px; align-items:stretch; pointer-events:none; }
   .box { background:rgba(20,13,6,.88); border:2px solid #3a2a18; border-radius:10px; padding:8px 14px; }
   #hPhase { font-size:24px; font-weight:bold; color:var(--amber); letter-spacing:2px; }
-  #hDay { font-size:13px; color:var(--dim); }
+  #hSub { font-size:13px; color:var(--dim); }
   #hTime { font-size:34px; font-weight:bold; min-width:3.2ch; text-align:center; }
   #hTime.hurry { color:#ff7b72; }
+  #meters { flex:1; display:flex; gap:14px; }
   .meter { flex:1; display:flex; flex-direction:column; justify-content:center; gap:5px; }
   .meter .lbl { font-size:13px; color:var(--dim); display:flex; justify-content:space-between; }
   .meter .lbl b { color:var(--ink); }
-  .track { height:14px; background:#2a1c0e; border-radius:7px; overflow:hidden; position:relative; }
-  .fill { height:100%; width:0; transition:width .3s; }
-  #planFill { background:linear-gradient(90deg, #46a758, #8fd16a); }
-  #heatFill { background:linear-gradient(90deg, #f76b15, #ffd34d); }
-  #heatFill.cold { background:#3e8ed0; }
-
-  /* panel fazy na środku */
+  .track { height:14px; background:#2a1c0e; border-radius:7px; position:relative; }
+  .fill { height:100%; border-radius:7px; }
+  .fill.good { background:linear-gradient(90deg, #46a758, #8fd16a); } .fill.warm { background:linear-gradient(90deg, #f76b15, #ffd34d); }
+  .fill.cold { background:#3e8ed0; } .fill.neutral { background:#a67c4e; }
+  .mark { position:absolute; top:-4px; bottom:-4px; width:3px; background:#F3E6C8; }
+  .mark span { position:absolute; top:-15px; left:-12px; font-size:10px; color:#F3E6C8; white-space:nowrap; }
   #center { position:absolute; left:50%; top:54%; transform:translate(-50%, -50%); width:min(760px, 86%); display:none; pointer-events:none; }
   #center .box { padding:22px 26px; border-color:var(--amber); }
   #center h2 { margin:0 0 10px; color:var(--amber); font-size:30px; letter-spacing:2px; }
-  #center .line { font-size:20px; margin:8px 0; animation:in .4s both; }
-  #center .line.sus { color:#ffd34d; }
+  #center .line { font-size:20px; margin:8px 0; }
   #center .rank { display:flex; gap:12px; align-items:center; font-size:22px; margin:6px 0; }
-  #center .rank .sw { width:22px; height:22px; border-radius:5px; }
-  @keyframes in { from { opacity:0; transform:translateY(8px); } }
+  #center .rank .lab { flex:1; } #center .rank .sw { width:22px; height:22px; border-radius:5px; }
+  #toasts { position:absolute; left:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+  .toast { background:rgba(20,13,6,.9); border-left:4px solid var(--amber); padding:8px 12px; font-size:18px; border-radius:6px; }
+  .toast.warn { border-color:#ff7b72; } .toast.good { border-color:#46a758; }
   #pause { position:absolute; left:50%; top:16%; transform:translateX(-50%); display:none; font-size:40px; font-weight:bold; color:#ff7b72; }
   #banner { position:absolute; bottom:14px; left:50%; transform:translateX(-50%); background:#e5484d; color:#fff; padding:8px 14px; border-radius:6px; display:none; font-weight:bold; }
-  #debug { display:none; position:absolute; left:12px; bottom:12px; width:min(760px, 70%); max-height:46%; overflow:auto;
-    background:rgba(5,8,14,.9); border:1px solid #334; color:#9fe870; font-size:12px; padding:10px; white-space:pre-wrap; }
+  #debug { display:none; position:absolute; right:12px; bottom:12px; width:min(760px, 60%); max-height:46%; overflow:auto; background:rgba(5,8,14,.9); border:1px solid #334; color:#9fe870; font-size:12px; padding:10px; white-space:pre-wrap; }
   #debug .w { color:#f5c518; } #debug .e { color:#ff7b72; }
 </style>
 </head>
@@ -62,12 +60,12 @@
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="hud">
-      <div class="box"><div id="hPhase">…</div><div id="hDay"></div></div>
+      <div class="box"><div id="hPhase">…</div><div id="hSub"></div></div>
       <div class="box"><div id="hTime"></div></div>
-      <div class="box meter"><div class="lbl"><span>PLAN MIKOŁAJA (magazyn)</span><b id="planTxt"></b></div><div class="track"><div class="fill" id="planFill"></div></div></div>
-      <div class="box meter"><div class="lbl"><span>CIEPŁO KOTŁOWNI</span><b id="heatTxt"></b></div><div class="track"><div class="fill" id="heatFill"></div></div></div>
+      <div id="meters"></div>
     </div>
     <div id="center"><div class="box" id="centerBox"></div></div>
+    <div id="toasts"></div>
     <div id="pause">PAUZA</div>
     <div id="banner"></div>
     <pre id="debug"></pre>
@@ -80,13 +78,10 @@
     <div id="net" class="muted"></div>
     <div id="lan" class="muted"></div>
     <div id="players"></div>
-    <div class="muted">
-      <kbd>S</kbd> start / nowa partia · <kbd>D</kbd> debug · <kbd>F</kbd> pełny ekran<br>
-      <kbd>P</kbd> pauza · <kbd>K</kbd> usuń rozłączonych · <kbd>R</kbd> reset<br>
-      Panel admina: <span id="adminUrl">/admin</span>
-    </div>
+    <div id="lud" class="muted"></div>
+    <div class="muted"><kbd>S</kbd> start / nowa partia · <kbd>P</kbd> pauza · <kbd>D</kbd> debug<br><kbd>F</kbd> pełny ekran · <kbd>K</kbd> usuń rozłączonych · <kbd>R</kbd> reset<br>Panel admina: <span id="adminUrl">/admin</span></div>
   </aside>
 </div>
-<script type="module" src="js/host.js"></script>
+<script type="module" src="build/host.js"></script>
 </body>
 </html>
