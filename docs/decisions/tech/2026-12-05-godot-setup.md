@@ -1,7 +1,7 @@
 # Godot 4.7.2, GDScript, renderer Compatibility, 1280×720
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona przez tech/2026-12-05-web-stack.md
 Autor: lider
 Dotyczy: project.godot
 

@@ -5,8 +5,8 @@ Czytaj go, zanim coś zmienisz albo „naprawisz” – często dziwne rozwiąza
 
 ## Podfoldery
 
-- `tech/` – decyzje techniczne: architektura, struktura repo, ustawienia Godota, narzędzia,
-  obejścia błędów silnika, kontrakty między modułami (np. „sygnały zamiast referencji”).
+- `tech/` – decyzje techniczne: architektura, struktura repo, ustawienia serwera, narzędzia,
+  obejścia błędów przeglądarki, kontrakty między modułami (np. „sygnały zamiast referencji”).
 - `design/` – decyzje o grze: gameplay, balans, sterowanie i „feel”, zakres (co robimy, a czego
   świadomie nie), wymagania hackathonu/jury (np. „3 życia zamiast paska HP”, „bez multiplayera”).
 
@@ -27,6 +27,6 @@ Nie wiesz, gdzie coś wrzucić? Pytanie „czy gracz by to zauważył?” – ta
 ## Kiedy pisać
 
 Gdy decyzji nie widać z samego kodu, a ktoś (człowiek albo agent) mógłby ją później cofnąć
-w dobrej wierze, np.: wybór podejścia z kilku możliwych, obejście błędu Godota, kontrakt
+w dobrej wierze, np.: wybór podejścia z kilku możliwych, obejście błędu przeglądarki, kontrakt
 między modułami, wartość dobrana przez granie, świadome „nie robimy X”.
 Drobiazgów implementacyjnych nie zapisuj.

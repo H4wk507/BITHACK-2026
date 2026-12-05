@@ -1,94 +1,114 @@
 # AGENTS.md – zasady dla agentów AI (i ludzi)
 
-Gra 2D na hackathon w **Godot 4.7.2-stable** (bez .NET, tylko GDScript), renderer Compatibility.
-Używaj API Godota 4.x. NIE używaj składni z Godota 3 (`KinematicBody2D`, `yield`,
-`export var`, `onready var` bez `@`) – to częsty błąd modeli.
-Priorytet: działająca, grywalna gra. Czystość kodu jest drugorzędna, ALE granice modułów
-są nienaruszalne.
+Gra imprezowa w **przeglądarce**: serwer **Node.js ≥ 20** (`ws`, `qrcode`), klienci w **czystym JavaScripcie**
+(moduły ES, `<canvas>`, HTML/CSS), telefony jako kontrolery. **Bez frameworków, bundlerów i TypeScriptu.**
+Priorytet: działająca, grywalna gra. Czystość kodu jest drugorzędna, ALE granice obszarów są nienaruszalne.
 
-**Przed każdym zadaniem przeczytaj `GAME.md`** – czym jest gra, styl, zakres i lista „NIE robimy”.
+**Przed każdym zadaniem przeczytaj `GAME.md`** (czym jest gra, zakres, „NIE robimy”), a przy logice gry także `docs/PROJEKT.md`.
 
-Lider: @<login> – człowiek, który decyduje o kontraktach (`core/`), `shared/`, `main/`,
-`project.godot`, `GAME.md` i scala moduły w grę. „Zapytaj człowieka” = zapytaj osobę,
+Lider: @<login> – człowiek, który decyduje o rdzeniu (`server/game/game.js`, `server/hub.js`, protokół),
+`GAME.md`, strukturze repo i scala obszary w grę. „Zapytaj człowieka” = zapytaj osobę,
 która dała ci zadanie; sprawy wspólne rozstrzyga lider.
 
 ## Mapa repo
 
 - `GAME.md` – opis gry (stan aktualny). TYLKO DO ODCZYTU.
-- `core/` – kontrakty między modułami: `EventBus` (sygnały), `Groups` (nazwy grup). TYLKO DO ODCZYTU.
-- `shared/` – komponenty, narzędzia i assety używane przez ≥2 moduły.
-- `modules/<moduł>/` – kod, sceny i assety jednego modułu. Karta modułu: `modules/<moduł>/README.md`.
-- `modules/_template/` – wzorzec. Nie edytuj, nie używaj w grze.
-- `main/` – składanie modułów w grę. Edytuje tylko lider.
-- `tools/` – `new_module.sh`, `check_module_boundaries.sh`, `verify.sh`.
+- `docs/PROJEKT.md` – pełne zasady gry; `docs/TECH.md` – architektura; `docs/PLAN-PRACY.md` – zadania.
+- `server/` – serwer: `index.js` (HTTP, QR), `hub.js` (WebSocket, protokół), `tunnel.js`, `log.js`, `matchlog.js`, `config.js`. Obszar lidera.
+- `server/game/game.js` – rdzeń gry (gracze, ruch, AKCJA, silnik faz, widoki). Obszar lidera.
+- `server/game/balance.js` – WSZYSTKIE liczby gry.
+- `server/game/stations/<nazwa>.js` – jedna stacja = jeden plik (szablon `_template.js`), rejestr `index.js`.
+- `server/game/phases/<nazwa>.js` – jedna faza = jeden plik (szablon `_template.js`), rejestr `index.js`.
+- `server/game/bots.js`, `tools/sim.js` – boty i symulacja balansu.
+- `public/js/minigames/<nazwa>.js` – jedna minigierka telefonu = jeden plik (interfejs w `docs/TECH.md`).
+- `public/js/phone.js` + `public/join.html` – telefon; `public/js/render.js` + `host.js` + `host.html` – ekran gry;
+  `public/js/net.js` – połączenie i przechwytywanie błędów (wspólne).
+- `public/assets/` + `manifest.json` – grafiki (zasady: `docs/assets.md`).
+- `content/` – dane bez kodu. `test/` – testy. `tools/` – `verify.sh`, `sim.js`, `make-placeholders.js`.
 - `docs/decisions/` – zapis decyzji: DLACZEGO coś działa tak, a nie inaczej. Jeden plik = jedna decyzja.
   `tech/` – techniczne, `design/` – o grze (gameplay, balans, „feel”, zakres).
 - `.claude/skills/` – skille agentów (sekcja „Skille”). `.agents/skills` to symlink do tego folderu.
 
+## Obszary
+
+Obszar = jednostka pracy i własności (odpowiednik modułu). Nazwa obszaru = etykieta `mod:<obszar>`.
+
+| Obszar | Pliki |
+|---|---|
+| `stacja-<nazwa>` | `server/game/stations/<nazwa>.js` (+ test w `test/game.test.js`) |
+| `faza-<nazwa>` | `server/game/phases/<nazwa>.js` |
+| `minigierka-<nazwa>` | `public/js/minigames/<nazwa>.js` |
+| `mapa` | `server/game/mapgen.js`, `content/` |
+| `pogoda` | `server/game/weather.js`, `server/game/hazards.js` |
+| `boty` | `server/game/bots.js`, `tools/sim.js` |
+| `telefon` | `public/js/phone.js`, `public/join.html` |
+| `ekran` | `public/js/render.js`, `public/js/host.js`, `public/host.html` |
+| `admin` | `public/admin.html`, `public/js/admin.js` |
+| `grafika` | `public/assets/` |
+| `rdzen` (lider) | `server/game/game.js`, `server/game/util.js`, rejestry `index.js`, `server/*.js`, `public/js/net.js` |
+
 ## Twarde zasady (MUST)
 
-1. Pracujesz WYŁĄCZNIE w `modules/<moduł>/` wskazanym w zadaniu. Jeśli zadanie go nie
-   wskazuje – zapytaj, zanim cokolwiek zmienisz. Wyjątek: możesz dodać NOWY plik
-   w `docs/decisions/` (zasada 10).
-2. Nowy moduł tworzysz tylko przez `tools/new_module.sh <nazwa>`, nigdy ręcznie.
-3. NIGDY nie odwołuj się do `res://modules/<inny_moduł>/` (preload, load, ExtResource,
-   instancjonowanie sceny). `tools/check_module_boundaries.sh` to wykrywa.
-4. Komunikacja między modułami tylko przez:
-   - `EventBus` – zdarzenia („coś się stało”) i prośby (`*_requested`),
-   - grupy z `Groups` – znajdowanie węzłów innych modułów w trakcie gry,
-   - `shared/` – wspólny kod i assety.
-5. `core/` jest tylko do odczytu. Jeśli potrzebujesz nowego sygnału albo grupy: ZATRZYMAJ SIĘ,
-   opisz propozycję (nazwa, parametry z typami, kto emituje, kto słucha) i poczekaj na
-   decyzję człowieka.
-6. `shared/`: tylko rzeczy używane przez ≥2 moduły. Zmiany wyłącznie addytywne – nie zmieniaj
-   istniejących sygnatur ani zachowania. Przeniesienie czegoś z modułu do `shared/` to
-   osobny, mały PR.
-7. Nie edytuj `main/`, `core/`, `project.godot` (Input Map, warstwy fizyki, autoloady),
-   `AGENTS.md`, `GAME.md`, chyba że zadanie wprost tego wymaga. Potrzebujesz nowej akcji
-   wejścia albo warstwy fizyki? Zaproponuj ją człowiekowi, tak jak sygnał.
-8. Nie dodawaj addonów ani zależności. Nie commituj `.godot/`. Pliki `*.uid` i `*.import` commituj.
+1. Pracujesz WYŁĄCZNIE w plikach obszaru wskazanego w zadaniu. Jeśli zadanie go nie wskazuje – zapytaj,
+   zanim cokolwiek zmienisz. Wyjątki: nowy plik w `docs/decisions/` (zasada 10), test swojego obszaru
+   w `test/game.test.js`, nowe klucze w `balance.js` (zasada 6).
+2. Nowa stacja / faza / minigierka powstaje przez skopiowanie szablonu (`_template.js` albo wzór z `docs/TECH.md`)
+   i jedną linię w rejestrze `index.js` (rejestr edytujesz tylko o tę linię).
+3. Stacje i fazy NIE importują się nawzajem. Komunikacja wyłącznie przez:
+   - API rdzenia (`g.eco`, `g.stat`, `g.emit`, `g.now`, `g.balance` …),
+   - zdarzenia `g.emit('<nazwa>', {...})` i `g.bus.on(...)`,
+   - dane w `balance.js` i `content/`.
+4. Telefon nie zna zasad gry: pokazuje ekran przysłany przez serwer (`dpad` / `choice` / `card` / `minigame`).
+   Logika gry tylko na serwerze.
+5. Protokół (`server/hub.js`, `docs/protocol.md`) i rdzeń (`server/game/game.js`) są obszarem lidera.
+   Jeśli potrzebujesz nowej wiadomości, pola w stanie albo metody rdzenia: ZATRZYMAJ SIĘ, opisz propozycję
+   (nazwa, pola z typami, kto wysyła, kto odbiera) i poczekaj na decyzję człowieka.
+6. `balance.js`: zmiany wyłącznie addytywne (nowe klucze). Zmiana istniejącej wartości = zmiana balansu:
+   `npm run sim` przed i po, wynik w opisie PR.
+7. Nie edytuj `server/*.js`, `server/game/game.js`, `public/js/net.js`, `package.json`,
+   `AGENTS.md`, `GAME.md`, chyba że zadanie wprost tego wymaga.
+8. Nie dodawaj zależności npm (dziś są tylko `ws` i `qrcode`). Nie commituj `node_modules/` ani `logs/`.
    Nie twórz symlinków – jedyny dozwolony to `.agents/skills`.
 9. Nie refaktoruj niczego poza zakresem zadania.
 10. Decyzje: zanim zmienisz coś w danym obszarze, przejrzyj `docs/decisions/`
-    (`grep -ril "<moduł albo temat>" docs/decisions`) – nie cofaj zapisanych decyzji bez pytania.
+    (`grep -ril "<obszar albo temat>" docs/decisions`) – nie cofaj zapisanych decyzji bez pytania.
     Gdy podejmujesz decyzję techniczną, której nie widać z kodu, a ktoś mógłby ją później
-    „naprawić” (wybór podejścia, obejście błędu Godota, kontrakt), dodaj plik
+    „naprawić” (wybór podejścia, obejście błędu przeglądarki, kontrakt), dodaj plik
     `docs/decisions/tech/RRRR-MM-DD-opis.md` z `docs/decisions/_template.md`.
     Decyzji o grze (`design/`) NIE podejmujesz sam – zapytaj człowieka, a jego odpowiedź
     zapisz w `docs/decisions/design/`. Istniejących plików nie przepisuj: nowa decyzja
     zastępuje starą, a w starej zmieniasz tylko linię `Status`.
 
-## Konwencje GDScript
+## Konwencje JavaScript
 
-- Statyczne typowanie wszędzie (`var speed: float = 200.0`, typy parametrów i zwracane).
-- `snake_case` dla plików, folderów, funkcji, zmiennych; `PascalCase` dla nazw węzłów.
-- `class_name` tylko w `core/` i `shared/`. W modułach unikaj; jeśli konieczne – prefiks
-  modułu (`InventorySlot`, nie `Slot`), bo nazwy klas są globalne.
-- Wartości do strojenia jako `@export`, nie magiczne liczby.
-- Węzeł znaleziony przez grupę może być `null` – zawsze to obsłuż.
-- Sygnały łącz w `_ready`. Nie wykonuj ciężkich operacji co klatkę (np. `get_nodes_in_group`
-  w `_process` → zapamiętaj wynik).
+- Moduły ES (`import`/`export`), `const`/`let`, bez `var`. Node: `"type": "module"`.
+- Nazwy plików `kebab-case` albo jedno słowo małymi literami; funkcje i zmienne `camelCase`.
+- Teksty w grze i komentarze po polsku. Odmiana liczebników przez pomocnika (np. `prezenty(n)`).
+- Wartości do strojenia w `balance.js`, nie magiczne liczby w kodzie.
+- Wejście od klienta jest niezaufane: waliduj typy i zakresy na serwerze (wzór: `hub.js`, `game.move`).
+- Każde ważne zdarzenie gry: `g.emit(...)` (trafia do dziennika meczu `logs/match-*.jsonl`).
+- Pętla rysowania i takt serwera (20 Hz) są gorące: nic ciężkiego w środku (żadnych pełnych przebudów DOM co klatkę).
+- Błędy w przeglądarce nie mogą wywrócić gry: `net.js` przechwytuje je i wysyła do logów serwera.
 
-## Sceny i assety
+## Grafiki
 
-- Edytując `.tscn` jako tekst: zachowaj poprawny format, nie zmieniaj istniejących `uid`
-  ani id zasobów. Po edycji uruchom `tools/verify.sh`.
-- Każdy moduł ma `test/<moduł>_test.tscn`, który działa BEZ innych modułów (zależności
-  zastępuj atrapami). Utrzymuj go w działaniu.
-- Assety modułu tylko w `modules/<moduł>/assets/`; wspólne w `shared/assets/`.
+- PNG pixel art w skali natywnej (kafel 32×16, izometria 2:1), magenta `#FF00FF` / `#B400B4` = kolor gracza.
+- Podmiana = nowy PNG pod tą samą nazwą; nowa grafika = wpis w `public/assets/manifest.json` (`file`, `anchor`).
+- Szczegóły: `docs/assets.md`. Placeholdery: `npm run placeholders`.
 
 ## Weryfikacja – przed każdym commitem
 
     tools/verify.sh
 
+Sprawdza składnię JS, testy logiki (`npm test`) i smoke test całej gry przez sieć (`npm run smoke`).
 Jeśli coś nie przechodzi – napraw, nie obchodź. Zielona weryfikacja ≠ dobra gra: na koniec
-powiedz człowiekowi, co konkretnie ma sprawdzić, grając.
+powiedz człowiekowi, co konkretnie ma sprawdzić, grając (np. „ekran gry + 2 telefony, wejdź do kopalni”).
 
 ## Git
 
-- Branch: `<moduł>/<krótki-opis>`. Nigdy nie commituj na `main`.
-- Małe PR-y, merge co 1–2 h. Tytuł PR: `[<moduł>] <co>`.
-- Commity krótkie, w trybie rozkazującym (`Add dash ability`).
+- Branch: `<obszar>/<krótki-opis>`. Nigdy nie commituj na `main`.
+- Małe PR-y, merge co 1–2 h. Tytuł PR: `[<obszar>] <co>`.
+- Commity krótkie, w trybie rozkazującym (`Add coal minigame`).
 - Konflikty: zachowaj obie zmiany, potem `tools/verify.sh`.
 
 ## GitHub: issues i board
@@ -96,15 +116,14 @@ powiedz człowiekowi, co konkretnie ma sprawdzić, grając.
 Repo `H4wk507/BITHACK-2026`, board „SPRINT 0”: https://github.com/users/H4wk507/projects/4
 (kolumny `TODO → In progress → Review → Done`). Używaj `gh` – repo wykrywa sam z `git remote`.
 
-- **Jedno issue = jeden obszar:** `modules/<moduł>/` albo obszar lidera (`core/`, `main/`,
-  `project.godot`). Pierwsza linia treści: `**Moduł:** modules/<moduł>/`.
-  Funkcja dotykająca kilku modułów to: issue na kontrakt dla lidera (sygnał/grupa w `core/`)
-  + osobne issue na każdy moduł, zablokowane przez kontrakt. Moduł robisz i testujesz na
-  atrapach w swojej scenie testowej – nie czekasz na inne moduły.
+- **Jedno issue = jeden obszar.** Pierwsza linia treści: `**Obszar:** <obszar>` (lista w sekcji „Obszary”).
+  Funkcja dotykająca kilku obszarów to: issue na kontrakt dla lidera (wiadomość w protokole, metoda rdzenia,
+  zdarzenie) + osobne issue na każdy obszar, zablokowane przez kontrakt. Obszar robisz i testujesz na
+  atrapach (test jednostkowy, boty, `/admin`) – nie czekasz na inne obszary.
 - **Treść:** co ma działać z perspektywy gracza + sekcja „Gotowe, gdy:” z checklistą
   (zawsze z punktem `tools/verify.sh przechodzi`).
-- **Etykiety:** `mod:<moduł>`, `tech`, `design`. Brakującą etykietę modułu utwórz:
-  `gh label create "mod:<moduł>" --color 5319E7`.
+- **Etykiety:** `mod:<obszar>`, `tech`, `design`. Brakującą etykietę obszaru utwórz:
+  `gh label create "mod:<obszar>" --color 5319E7`.
 - **Zależności** – natywne relacje GitHuba, nie tekst w treści:
   `gh issue create ... --blocked-by 1,2` albo `gh issue edit 3 --add-blocked-by 1`.
   Otwarte blokady: `gh api 'repos/{owner}/{repo}/issues/<n>' --jq .issue_dependencies_summary.blocked_by`
@@ -128,25 +147,27 @@ te same skille widzą Codex, Gemini CLI, Copilot i Cursor.
 - `/to-tickets` – plan → issues z natywnymi blokadami. Konfiguracja dla tego repo
   (NIE uruchamiaj `/setup-matt-pocock-skills`):
   - tracker: GitHub Issues tego repo, zasady jak w sekcji „GitHub: issues i board”,
-  - etykiety: `mod:<moduł>` / `tech` / `design` zamiast `ready-for-agent`,
+  - etykiety: `mod:<obszar>` / `tech` / `design` zamiast `ready-for-agent`,
   - „pionowy wycinek” = coś grywalnego od początku do końca, ale ticket nie przekracza granicy
-    modułu – funkcję między modułami dziel na kontrakt + tickety modułów (jak wyżej),
-  - słownik i decyzje: `GAME.md` i `docs/decisions/` (nie ma `GLOSSARY.md` ani `docs/adr/`).
+    obszaru – funkcję między obszarami dziel na kontrakt + tickety obszarów (jak wyżej),
+  - słownik i decyzje: `GAME.md`, `docs/PROJEKT.md` i `docs/decisions/` (nie ma `GLOSSARY.md` ani `docs/adr/`),
+  - gotowa lista zadań: `docs/PLAN-PRACY.md`.
 - `/adversarial-review` – po skończeniu zmiany, przed otwarciem PR.
 
 ## Code review (gdy poproszono)
 
 Przejrzyj `git diff main...HEAD` pod kątem:
 
-1. naruszeń granic modułów i zmian w `core/`, `main/`, `shared/`, `project.godot` bez uzgodnienia,
-2. crashy: `null` z grup, nieistniejące ścieżki `$Node`, dzielenie przez zero,
-3. wycieków: węzły bez `queue_free`, sygnały do usuniętych obiektów,
-4. kosztownych operacji w `_process` / `_physics_process`,
-5. składni z Godota 3.
+1. naruszeń granic obszarów i zmian w rdzeniu, protokole, `package.json` bez uzgodnienia,
+2. zaufania do klienta: logika gry w telefonie, brak walidacji wiadomości na serwerze,
+3. crashy: `undefined` z mapy graczy, brak obsługi rozłączenia, dzielenie przez zero,
+4. wycieków: timery i nasłuchiwacze bez sprzątania, rosnące tablice bez limitu,
+5. kosztownych operacji w takcie serwera albo w pętli rysowania,
+6. liczb w kodzie zamiast w `balance.js`.
    Raportuj tylko konkretne problemy z plikiem i linią.
 
 ## Kiedy pytać człowieka
 
-- Zadanie wymaga zmiany w `core/`, `main/`, `project.godot` albo w cudzym module.
+- Zadanie wymaga zmiany w rdzeniu, protokole, `package.json` albo w cudzym obszarze.
 - Nie wiadomo, jak coś ma działać lub „się czuć” w grze.
 - Zmiana wymagałaby usunięcia lub dużej przebudowy istniejącego kodu.

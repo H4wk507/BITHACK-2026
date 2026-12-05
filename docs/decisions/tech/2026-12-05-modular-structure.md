@@ -1,7 +1,7 @@
 # Podział na moduły z twardymi granicami
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona przez tech/2026-12-05-struktura-obszarow.md
 Autor: lider
 Dotyczy: core/, shared/, modules/, main/, tools/
 

@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://d4fbrpbd0naj8"]
-
-[ext_resource type="Script" uid="uid://orfb3kxwlpsv" path="res://modules/_template/_template.gd" id="1_edi1b"]
-
-[node name="Template" type="Node2D" unique_id=1591668204]
-script = ExtResource("1_edi1b")

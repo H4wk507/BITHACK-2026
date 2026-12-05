@@ -1,6 +1,6 @@
 # NORMA: plan pracy
 
-Zasady: [`PROJEKT.md`](PROJEKT.md) · technika: [`TECH.md`](TECH.md). Kod: `poc-mapa/`.
+Zasady: [`PROJEKT.md`](PROJEKT.md) · technika: [`TECH.md`](TECH.md). Kod: katalog główny repo (`server/`, `public/`, `content/`, `test/`, `tools/`).
 
 ## Role
 
@@ -69,7 +69,7 @@ Każde zadanie: **gotowe, gdy** test lub widoczny efekt działa, a `npm run chec
 - Gałąź na zadanie (`z2-kopalnia-minigierka`), merge do `main` po zielonym `npm run check`.
 - Liczby tylko w `balance.js`; zmiana balansu = `npm run sim` przed i po.
 - Nowe zdarzenie gry = `g.emit(...)` (trafia do dziennika) + test.
-- Grafiki: podmiana pliku PNG pod tą samą nazwą (`poc-mapa/docs/assets.md`).
+- Grafiki: podmiana pliku PNG pod tą samą nazwą ([`assets.md`](assets.md)).
 - Problem dłużej niż 30 min = mówisz zespołowi.
 
 ## Playtest: co obserwujemy
