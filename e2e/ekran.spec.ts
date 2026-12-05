@@ -576,3 +576,38 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde cienie bez rozmycia', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  const inject = await hostWithInjected(page, errors);
+  inject.hud = dayHud(9, 40, false);
+  inject.panel = { title: 'WIECZÓR', lines: ['Plan wyrobiony'], rows: [{ label: 'Ala', value: '3', color: 'red' }], footer: 'S = dalej' };
+  await expect(page.locator('#centerBox h2')).toHaveText('WIECZÓR');
+
+  // Fonty pikselowe (pixel.css) wczytane i użyte: tekst – Pixelify Sans, liczby HUD-u – Jersey 10.
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.fonts.check('16px "Pixelify Sans"') && document.fonts.check('16px "Jersey 10"')), 'fonty pikselowe').toBe(true);
+  expect(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Pixelify Sans');
+  expect(await page.locator('#meters .val').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Jersey 10');
+
+  // Ramki „okienek”: zero zaokrągleń, ramka ≥ 3 px, cienie twarde (rozmycie 0).
+  const frames = ['#hud > .box:visible', '#meters .meter', '#meters .track', '#meters .mlbl', '#centerBox', '#qr', '#soundHint'];
+  for (const sel of frames) {
+    for (const el of await page.locator(sel).all()) {
+      const st = await el.evaluate((e) => {
+        const c = getComputedStyle(e);
+        return { r: c.borderTopLeftRadius, bw: parseFloat(c.borderTopWidth), sh: c.boxShadow };
+      });
+      expect(st.r, `${sel}: kwadratowe rogi`).toBe('0px');
+      expect(st.bw, `${sel}: gruba ramka`).toBeGreaterThanOrEqual(3);
+      // Każdy cień to „kolor x y rozmycie [rozrost]” – rozmycie musi być 0.
+      for (const part of st.sh === 'none' ? [] : st.sh.split(/,(?![^(]*\))/)) {
+        const px = (part.match(/-?[\d.]+px/g) ?? []).map(parseFloat);
+        expect(px[2] ?? 0, `${sel}: cień bez rozmycia (${part.trim()})`).toBe(0);
+      }
+    }
+  }
+  await shot(page, testInfo, 'ekran-pikselowy');
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
