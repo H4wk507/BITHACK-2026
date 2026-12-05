@@ -102,8 +102,8 @@ export const HostStateSchema = z.object({
   /** Pola zablokowane dodatkowo w trakcie gry (np. zaspy, pęknięty lód): [x, y, sprite]. */
   dynamicTiles: z.array(z.tuple([z.number().int(), z.number().int(), z.string()])),
   toasts: z.array(ToastSchema),
-  /** Efekt pogody na całym ekranie (renderer rysuje go po swojemu). */
-  weatherFx: z.enum(['none', 'snow', 'blizzard', 'thaw']),
+  /** Efekt pogody na całym ekranie (renderer rysuje go po swojemu): frost = mróz, blizzard = zamieć, thaw = odwilż. */
+  weatherFx: z.enum(['none', 'snow', 'frost', 'blizzard', 'thaw']),
   stats: NetStatsSchema,
 });
 export type HostState = z.infer<typeof HostStateSchema>;

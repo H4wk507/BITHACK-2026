@@ -5,6 +5,7 @@ import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.
 import type { HostState, PlayerView } from '../../shared/protocol.ts';
 import type { ObjectOverlay } from '../../shared/screens.ts';
 import type { Assets, Sprite } from './assets.ts';
+import { createWeatherFx } from './weatherfx.ts';
 
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
@@ -15,7 +16,6 @@ const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894'
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
 interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
-interface Flake { x: number; y: number; s: number; v: number }
 interface Badge { badge: string; cx: number; bottom: number; alpha: number }
 /** Prostokąt napisu / paska / plakietki na canvasie (piksele urządzenia). Ostatnia klatka: window.__normaLabels (testy e2e). */
 export interface LabelRect { kind: 'pasek' | 'budynek' | 'wlasciciel' | 'nick' | 'plakietka'; text: string; x: number; y: number; w: number; h: number }
@@ -57,11 +57,11 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   const labels: Label[] = []; // napisy z bieżącej klatki – rozkładane bez nakładania i rysowane po sprite'ach
   const placed: LabelRect[] = [];
   const objBars: { x: number; y: number; w: number; h: number; frac: number; fill: string }[] = [];
+  const weather = createWeatherFx();
   Object.assign(window, { __normaLabels: placed });
   let map: MapData | null = null;
   let blocked = new Set<string>();
   let groundKey = '';
-  let flakes: Flake[] = [];
   let L: Layout | null = null;
   let dpr = 1;
   let debug = false;
@@ -73,7 +73,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = ground.width = Math.max(1, Math.round(r.width * dpr));
     canvas.height = ground.height = Math.max(1, Math.round(r.height * dpr));
-    flakes = Array.from({ length: 260 }, () => ({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, s: 1 + Math.random() * 2.5, v: 20 + Math.random() * 40 }));
+    weather.resize(canvas.width, canvas.height, dpr);
     groundKey = '';
   }
 
@@ -190,14 +190,17 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     gctx.setTransform(1, 0, 0, 1, 0, 0);
     gctx.imageSmoothingEnabled = false;
     gctx.clearRect(0, 0, ground.width, ground.height);
+    const ice: [number, number][] = [];
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
       const ch = m.ground[y]?.[x] ?? '.';
       const [cx, cy] = L.at(x, y);
+      if (ch === '_') ice.push([cx, cy]);
       const name = GROUND_SPRITE[ch] ?? ((x + y) % 2 ? 'ground.snow_a' : 'ground.snow_b');
       const s = assets.get(name);
       if (s) gctx.drawImage(s.img, Math.round(cx - s.anchor[0] * L.k), Math.round(cy - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
       else diamond(gctx, cx, cy, GROUND_FALLBACK[ch] ?? '#ccc');
     }
+    weather.setIce(ice, L.tw, L.th, L.k);
   }
 
   const centerOf = (o: MapObject): [number, number] => L!.at(o.x + (o.w - 1) / 2, o.y + (o.h - 1) / 2);
@@ -275,21 +278,6 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.globalAlpha = 1;
   }
 
-  function drawWeather(fx: HostState['weatherFx'], dt: number, now: number): void {
-    const count = fx === 'blizzard' ? flakes.length : fx === 'thaw' ? 0 : 110;
-    ctx.fillStyle = 'rgba(255,255,255,.8)';
-    for (let i = 0; i < count; i++) {
-      const f = flakes[i]!;
-      const wind = fx === 'blizzard' ? 120 : 0;
-      f.y += f.v * dt * (canvas.height / 600) * (fx === 'blizzard' ? 2 : 1);
-      f.x += (Math.sin(now / 1000 + f.v) * 0.3) + wind * dt;
-      if (f.y > canvas.height) { f.y = -4; f.x = Math.random() * canvas.width; }
-      if (f.x > canvas.width) f.x = 0;
-      ctx.fillRect(f.x, f.y, f.s, f.s);
-    }
-    if (fx === 'blizzard') { ctx.fillStyle = 'rgba(230,240,250,.18)'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-  }
-
   function drawDebug(state: HostState): void {
     if (!L || !map) return;
     ctx.font = `${Math.max(9, 5 * L.k)}px ${font}`;
@@ -319,6 +307,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     L = layout(map);
     if (L.key !== groundKey) { drawGround(map); groundKey = L.key; }
     ctx.drawImage(ground, 0, 0);
+    weather.drawUnder(ctx, state.weatherFx, now);
 
     const ease = 1 - Math.pow(0.0001, dt);
     const seen = new Set<string>();
@@ -351,7 +340,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     drawLabels();
     for (const b of badges) drawBusyBadge(b, now);
 
-    drawWeather(state.weatherFx, dt, now);
+    weather.drawOver(ctx, state.weatherFx, dt, now);
     if (debug) drawDebug(state);
   }
 

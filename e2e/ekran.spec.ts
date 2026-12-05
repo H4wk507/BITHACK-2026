@@ -153,7 +153,9 @@ test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
 
-  // Jeden elf na stałym polu (spawn z mapy), bez śniegu: na planszy rusza się wtedy tylko plakietka nad głową.
+  // Jeden elf na stałym polu (spawn z mapy), bez pogody i bez spadających cząstek (prefers-reduced-motion):
+  // na planszy rusza się wtedy tylko plakietka nad głową (ona animuje się zawsze – to sygnał w grze, nie ozdoba).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   let busy = false;
   let spawn: [number, number] = [0, 0];
   await page.routeWebSocket('**/ws', (ws) => {
@@ -163,7 +165,7 @@ test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto
       const msg = JSON.parse(m) as { t?: string; map?: { spawns?: [number, number][] }; state?: Record<string, unknown> };
       if (msg.t === 'world' && msg.map?.spawns?.length) spawn = msg.map.spawns.at(-1) ?? spawn;
       if (msg.t === 'state' && msg.state) {
-        msg.state.weatherFx = 'thaw';
+        msg.state.weatherFx = 'none';
         msg.state.players = [{
           id: 'kopacz', nick: 'Kopacz', color: 'red', role: 'elf', slot: 0, x: spawn[0], y: spawn[1], facing: 'down',
           connected: true, isBot: false, rtt: null, carrySprite: null, badge: busy ? '⛏️' : null, progress: null, lastActionAt: 0, lastBumpAt: 0,
@@ -610,4 +612,111 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
   }
   await shot(page, testInfo, 'ekran-pikselowy');
   expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
+
+/** Średni kolor i jasność fragmentu canvasa (piksele urządzenia). */
+type Tone = { r: number; g: number; b: number; sum: number };
+
+test('pogoda na TV: mróz (szron na brzegach), zamieć i odwilż (krople, pęknięty lód) wyglądają inaczej', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+
+  // Bez spadających cząstek klatki są nieruchome i porównywalne piksel w piksel (szron i pęknięcia zostają).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let fx: HostState['weatherFx'] = 'none';
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { ground?: string[] }; state?: HostState };
+      if (msg.t === 'world' && msg.map?.ground) {
+        // Mapa testowa nie ma jeziora: cztery środkowe wiersze stają się lodem (na nim pęknięcia przy odwilży).
+        msg.map.ground = msg.map.ground.map((row, y) => (y >= 9 && y <= 12 ? row.replaceAll('.', '_') : row));
+        ws.send(JSON.stringify(msg));
+      } else if (msg.t === 'state' && msg.state) {
+        msg.state.weatherFx = fx;
+        msg.state.players = [];
+        msg.state.toasts = [];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' }); // panel poczekalni zasłania planszę
+
+  await page.evaluate(() => { (window as unknown as { snaps: Record<string, ImageData> }).snaps = {}; });
+  const snap = async (name: HostState['weatherFx']): Promise<void> => {
+    fx = name;
+    await page.waitForTimeout(400); // kilka stanów z serwera (20/s) i klatek
+    await page.evaluate((n) => {
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      (window as unknown as { snaps: Record<string, ImageData> }).snaps[n] = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    }, name);
+    await shot(page, testInfo, `ekran-pogoda-${name}`);
+  };
+  /** Kolor brzegu (pas 3% krótszego boku) i środka (środkowe 30% × 30%). */
+  const tones = (name: string) => page.evaluate((n) => {
+    const img = (window as unknown as { snaps: Record<string, ImageData> }).snaps[n]!;
+    const band = Math.round(Math.min(img.width, img.height) * 0.03);
+    const acc = () => ({ r: 0, g: 0, b: 0, n: 0 });
+    const edge = acc(), mid = acc();
+    for (let y = 0; y < img.height; y += 2) for (let x = 0; x < img.width; x += 2) {
+      const i = (y * img.width + x) * 4;
+      const isEdge = x < band || y < band || x >= img.width - band || y >= img.height - band;
+      const isMid = Math.abs(x - img.width / 2) < img.width * 0.15 && Math.abs(y - img.height / 2) < img.height * 0.15;
+      const t = isEdge ? edge : isMid ? mid : null;
+      if (!t) continue;
+      t.r += img.data[i]!; t.g += img.data[i + 1]!; t.b += img.data[i + 2]!; t.n++;
+    }
+    const avg = (t: typeof edge) => ({ r: t.r / t.n, g: t.g / t.n, b: t.b / t.n, sum: (t.r + t.g + t.b) / t.n });
+    return { edge: avg(edge), mid: avg(mid) };
+  }, name) as Promise<{ edge: Tone; mid: Tone }>;
+  /** Ile pikseli jest w `b` wyraźnie ciemniejszych niż w `a` (rysy na lodzie). */
+  const darker = (a: string, b: string) => page.evaluate(([na, nb]) => {
+    const w = window as unknown as { snaps: Record<string, ImageData> };
+    const A = w.snaps[na!]!.data, B = w.snaps[nb!]!.data;
+    let n = 0;
+    for (let i = 0; i < A.length; i += 4) if (A[i]! + A[i + 1]! + A[i + 2]! - (B[i]! + B[i + 1]! + B[i + 2]!) > 150) n++;
+    return n;
+  }, [a, b] as const);
+
+  for (const name of ['none', 'frost', 'blizzard', 'thaw'] as const) await snap(name);
+  const none = await tones('none'), frost = await tones('frost'), blizzard = await tones('blizzard'), thaw = await tones('thaw');
+
+  // Mróz: szron jasny przy brzegach, środek planszy prawie bez zmian, ale chłodniejszy.
+  expect(frost.edge.sum - none.edge.sum, 'mróz: brzegi jaśniejsze (szron)').toBeGreaterThan(90);
+  expect((frost.edge.sum - none.edge.sum) - (frost.mid.sum - none.mid.sum), 'mróz: szron na brzegach, nie na środku').toBeGreaterThan(60);
+  expect((frost.mid.b - frost.mid.r) - (none.mid.b - none.mid.r), 'mróz: chłodniejszy odcień').toBeGreaterThan(4);
+  // Zamieć: biała mgiełka na całym ekranie, bez szronu na brzegach.
+  expect(blizzard.mid.sum - none.mid.sum, 'zamieć: mgiełka na środku').toBeGreaterThan(20);
+  expect(frost.edge.sum, 'mróz i zamieć da się odróżnić po brzegach').toBeGreaterThan(blizzard.edge.sum + 40);
+  // Odwilż: cieplejszy odcień i rysy na lodzie.
+  expect((thaw.mid.r - thaw.mid.b) - (none.mid.r - none.mid.b), 'odwilż: cieplejszy odcień').toBeGreaterThan(4);
+  expect(await darker('none', 'thaw'), 'odwilż: pęknięcia na polach lodu').toBeGreaterThan(300);
+  expect(await darker('none', 'frost'), 'bez odwilży lód cały').toBeLessThan(50);
+
+  // Z animacją: krople odwilży spadają (dwie klatki się różnią) – zrzuty do obejrzenia.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await snap('thaw');
+  const moved = await page.evaluate(() => {
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    const a = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    return new Promise<number>((resolve) => setTimeout(() => {
+      const b = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 2]! - b[i + 2]!) > 40) n++;
+      resolve(n);
+    }, 120));
+  });
+  expect(moved, 'odwilż: krople się ruszają').toBeGreaterThan(100);
+  await shot(page, testInfo, 'ekran-pogoda-thaw-krople');
+  fx = 'frost';
+  await page.waitForTimeout(2000); // szron narasta
+  await shot(page, testInfo, 'ekran-pogoda-frost-animacja');
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
 });
