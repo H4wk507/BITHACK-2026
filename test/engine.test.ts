@@ -241,3 +241,14 @@ test('R1: każde id fazy i stacji ma definicję w rejestrze', async () => {
   for (const id of PHASE_IDS) assert.equal(PHASES[id].id, id);
   for (const t of STATION_TYPES) assert.equal(STATIONS[t].type, t);
 });
+
+test('R3: zdarzenia NORMY mają typy i przechodzą przez szynę', () => {
+  const { g } = setup(2);
+  const seen: string[] = [];
+  g.bus.onAny((type) => { seen.push(String(type)); });
+  g.emit('gift_stacked', { pid: 'p1', stack: 3 });
+  g.emit('day_result', { day: 1, stack: 7, plan: 6, upper: 8, result: 'plan' });
+  g.emit('verdict', { target: null, votes: 1, needed: 2, lostSack: 0, penalized: [] });
+  g.emit('moved', { pid: 'p1', x: 1, y: 2 });
+  assert.deepEqual(seen, ['gift_stacked', 'day_result', 'verdict', 'moved']);
+});
