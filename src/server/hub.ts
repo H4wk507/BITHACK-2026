@@ -252,7 +252,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       let r: CmdResult;
       if (msg.cmd === 'next') {
         if (game.phase.id === 'lobby') r = command({ cmd: 'start' });
-        else if (game.phase.id === 'koniec') r = command({ cmd: 'lobby' });
+        else if (game.phase.id === 'wigilia') r = command({ cmd: 'lobby' });
         else r = { ok: false, error: 'partia trwa (pomiń fazę w /admin)' };
       } else r = command({ cmd: msg.cmd });
       if (!r.ok) toHost(ws, { t: 'error', code: 'cmd', msg: r.error });

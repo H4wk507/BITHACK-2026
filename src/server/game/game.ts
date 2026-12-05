@@ -566,7 +566,7 @@ export class Game {
 
   hostState(stats: HostState['stats']): HostState {
     const ph = this.currentPhase();
-    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? `runda ${this.round}` : 'czekamy na graczy', meters: [] };
+    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? `dzień ${this.round}/${this.balance.days}` : 'czekamy na graczy', meters: [] };
     const panel: Panel | null = ph.panel?.(this) ?? null;
     const overlays: ObjectOverlay[] = [];
     for (const o of this.map.objects) {

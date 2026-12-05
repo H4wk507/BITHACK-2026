@@ -178,9 +178,9 @@ test('boty: brak stacji na mapie albo zaślepka = bez błędów, partia dochodzi
     const start = bots.map((b) => `${b.x},${b.y}`);
     run(10_000);
     assert.notDeepEqual(bots.map((b) => `${b.x},${b.y}`), start, 'boty się ruszają (błąkają)');
-    run(30 * 60_000, () => g.phase.id === 'koniec');
+    run(30 * 60_000, () => g.phase.id === 'wigilia');
     assert.deepEqual(errors, []);
-    assert.equal(g.phase.id, 'koniec');
+    assert.equal(g.phase.id, 'wigilia');
   });
 });
 

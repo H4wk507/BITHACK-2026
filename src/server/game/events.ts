@@ -64,8 +64,6 @@ export interface GameEvents {
   hazard_end: { hazard: string };
   // --- ruch (dla ślizgawicy); tylko szyna, NIE trafia do dziennika meczu (BUS_ONLY w src/server/matchlog.ts)
   moved: { pid: string; x: number; y: number };
-  // --- PRZYKŁAD (do usunięcia razem ze stacją „skrzynka”)
-  chest_opened: { pid: string; chest: string };
 }
 
 export type GameEventType = keyof GameEvents;

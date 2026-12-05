@@ -10,7 +10,8 @@ import { loadMapFile } from '../src/server/game/map.ts';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const map = loadMapFile(path.join(ROOT, 'content/map.json'));
 
-export interface SimResult { seed: number; errors: string[]; scores: number[]; durationMs: number; events: number }
+/** days: do którego dnia doszła partia; failed: Wigilia jako „Lista niegrzecznych” (któryś dzień poniżej planu). */
+export interface SimResult { seed: number; errors: string[]; scores: number[]; durationMs: number; events: number; days: number; failed: boolean }
 
 /** onTick: wołane po każdym takcie (testy sprawdzają w nim niezmienniki gry). */
 export function simulate(seed: number, bots = 4, onTick?: (g: Game) => void): SimResult {
@@ -29,8 +30,8 @@ export function simulate(seed: number, bots = 4, onTick?: (g: Game) => void): Si
     if (err) throw new Error(err);
     const t0 = t;
     let guard = 0;
-    while (g.phase.id !== 'koniec' && guard++ < 2_000_000) { t += 50; g.tick(); onTick?.(g); }
-    return { seed, errors, scores: g.elves().map((p) => p.score).sort((a, b) => b - a), durationMs: t - t0, events };
+    while (g.phase.id !== 'wigilia' && guard++ < 2_000_000) { t += 50; g.tick(); onTick?.(g); }
+    return { seed, errors, scores: g.elves().map((p) => p.score).sort((a, b) => b - a), durationMs: t - t0, events, days: g.round, failed: g.vars.dayResult === 'fail' };
   } finally {
     Math.random = orig;
   }
@@ -58,6 +59,7 @@ if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1])))
   }
   console.log(`partie: ${n}, boty: ${bots}`);
   console.log(`śr. punkty zwycięzcy: ${avg((r) => r.scores[0] ?? 0)} · śr. suma punktów: ${avg((r) => r.scores.reduce((a, b) => a + b, 0))} · śr. zdarzeń: ${avg((r) => r.events)}`);
+  console.log(`śr. dni: ${avg((r) => r.days)} · cała partia bez porażki (Wigilia z wynikami): ${results.filter((r) => !r.failed).length}/${n} · śr. czas partii: ${avg((r) => r.durationMs / 1000)} s`);
   console.log(`przykład (seed ${results[0]?.seed}): ${results[0]?.scores.join(' / ')}`);
   console.log(errs.length ? `BŁĘDY (${errs.length}): ${[...new Set(errs)].slice(0, 5).join(' | ')}` : 'błędów: 0');
   process.exit(errs.length ? 1 : 0);

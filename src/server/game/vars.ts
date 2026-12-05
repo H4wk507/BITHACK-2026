@@ -7,8 +7,6 @@
 import { BALANCE } from './balance.ts';
 
 export interface PlayerVars {
-  /** PRZYKŁAD: ile skrzynek otworzył gracz (stacja „skrzynka”). */
-  chests: number;
   /** Worek elfa: prezenty schowane w daczy. */
   sack: number;
   /** Ile prezentów elf schował dziś do daczy (kara za głos na „czystego”, PROJEKT.md §5.3; zeruje faza wieczoru). */
@@ -31,7 +29,6 @@ export interface PlayerVars {
 
 export function defaultPlayerVars(): PlayerVars {
   return {
-    chests: 0,
     sack: 0,
     stashedToday: 0,
     coalMined: 0,
@@ -45,8 +42,6 @@ export function defaultPlayerVars(): PlayerVars {
 }
 
 export interface GameVars {
-  /** PRZYKŁAD: ile skrzynek otwarto w całej partii. */
-  chestsOpened: number;
   /** Aktualne ciepło w kotłowni (0–100). */
   heat: number;
   /** Werdykt ostatniego wieczoru (null = jeszcze nie było); liczy faza „werdykt” na wejściu. losses: id elfa → ile stracił z worka. */
@@ -83,7 +78,6 @@ export interface GameVars {
 
 export function defaultGameVars(): GameVars {
   return {
-    chestsOpened: 0,
     heat: BALANCE.heatStart,
     verdict: null,
     stack: 0,

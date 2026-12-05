@@ -48,21 +48,34 @@ test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mign
   await expect(phone.locator('#act')).toBeVisible();
 
   await admin(request, { cmd: 'start' });
-  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('runda');
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
 
-  // Elf obok skrzynki (minigierka „klik”: tapnij skrzynkę kilka razy).
+  // Elf obok kopalni: AKCJA = losowa minigierka kopalni (nigdy ta sama dwa razy z rzędu). Ten test gra w „szyb”
+  // (tapnij liczby po kolei – da się ją wygrać deterministycznie); inną losowaną anulujemy i kopiemy jeszcze raz.
   const st = await adminState(request);
   const me = st.game.players.find((p) => p.nick === NICK);
   if (!me) throw new Error(`brak gracza ${NICK}`);
-  const chest = MAP.objects.find((o) => o.type === 'skrzynka' && freeTileNextTo(o, new Set()) !== null);
-  if (!chest) throw new Error('brak skrzynki na mapie');
+  const mine = MAP.objects.find((o) => o.type === 'kopalnia' && freeTileNextTo(o, new Set()) !== null);
+  if (!mine) throw new Error('brak kopalni na mapie');
   const taken = new Set(st.game.players.filter((p) => p.id !== me.id).map((p) => `${p.x},${p.y}`));
-  const tile = freeTileNextTo(chest, taken);
-  if (!tile) throw new Error('brak wolnego pola przy skrzynce');
+  const tile = freeTileNextTo(mine, taken);
+  if (!tile) throw new Error('brak wolnego pola przy kopalni');
   await admin(request, { cmd: 'teleport', pid: me.id, x: tile[0], y: tile[1] });
-  await expect(phone.locator('#act')).not.toHaveClass(/\boff\b/);
-  await phone.locator('#act').tap();
-  await expect(phone.locator('#c-minigame')).toBeVisible();
+  const myGame = async (): Promise<string | null> => (await adminState(request)).game.players.find((p) => p.nick === NICK)?.minigame ?? null;
+  let game: string | null = null;
+  for (let i = 0; i < 10 && game !== 'szyb'; i++) {
+    await expect(phone.locator('#act')).not.toHaveClass(/\boff\b/);
+    await phone.locator('#act').tap();
+    await expect(phone.locator('#c-minigame')).toBeVisible();
+    await expect.poll(myGame).not.toBeNull();
+    game = await myGame();
+    if (game !== 'szyb') {
+      await phone.locator('#mgCancel').tap();
+      await expect(phone.locator('#c-minigame')).toBeHidden();
+      await expect.poll(myGame).toBeNull();
+    }
+  }
+  expect(game, 'kopalnia wylosowała „szyb”').toBe('szyb');
   const startedAt = Date.now();
 
   // Obserwator klatek: co widzi gracz w każdej klatce (rAF), od teraz do końca testu.
@@ -100,10 +113,14 @@ test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mign
 
   // Serwer odrzuca minigierki szybsze niż minigameMinMs (1,5 s) – gramy w tempie człowieka.
   await phone.waitForTimeout(Math.max(0, 1800 - (Date.now() - startedAt)));
-  const target = phone.locator('#mgRoot .mg-target');
-  for (let i = 0; i < 30 && !(await phone.locator('#mgOk').isVisible()); i++) {
-    const b = await target.boundingBox().catch(() => null);
-    if (b) await phone.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  // „Szyb”: liczby 1…N po kolei (bez pękniętego wabika).
+  const tiles = phone.locator('#mgRoot button[data-v]:not([data-decoy])');
+  const n = await tiles.count();
+  expect(n, 'kafelki z liczbami').toBeGreaterThanOrEqual(6);
+  for (let v = 1; v <= n; v++) {
+    const b = await phone.locator(`#mgRoot button[data-v="${v}"]:not([data-decoy])`).boundingBox();
+    if (!b) throw new Error(`brak kafelka ${v}`);
+    await phone.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
     await phone.waitForTimeout(60);
   }
   await expect(phone.locator('#mgOk')).toBeVisible();
@@ -129,8 +146,9 @@ test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mign
   const okMs = (frames[firstDpad]?.t ?? 0) - (frames[firstOk]?.t ?? 0);
   expect(okMs, 'animacja sukcesu trwa ok. 0,3–0,5 s').toBeGreaterThanOrEqual(300);
 
-  // Serwer zaliczył minigierkę (skrzynka daje punkty).
-  await expect.poll(async () => (await adminState(request)).game.players.find((p) => p.nick === NICK)?.score ?? 0).toBeGreaterThan(0);
+  // Serwer zaliczył minigierkę: elf ma węgiel w rękach, licznik wykopanego węgla rośnie.
+  await expect.poll(async () => (await adminState(request)).game.players.find((p) => p.nick === NICK)?.carry ?? null).toBe('coal');
+  expect((await adminState(request)).game.players.find((p) => p.nick === NICK)?.stats['coalMined'] ?? 0).toBe(1);
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
