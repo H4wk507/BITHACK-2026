@@ -32,6 +32,11 @@ export interface GameEvents {
   // --- ankieta i debug
   survey: { pid: string; nick: string; answers: Record<string, number> };
   admin: { cmd: string };
+  // --- NORMA: prezenty
+  /** Pakowalnia wyrzuciła prezent na kupkę. */
+  gift_spawned: { pile: number };
+  /** Elf podniósł prezent z kupki. */
+  gift_picked: { pid: string; pile: number };
   // --- PRZYKŁAD (do usunięcia razem ze stacją „skrzynka”)
   chest_opened: { pid: string; chest: string };
 }

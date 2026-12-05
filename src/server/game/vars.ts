@@ -51,6 +51,8 @@ export interface GameVars {
   nextWeather: string | null;
   /** Czas (timestamp), do którego pakowalnia jest zepsuta. */
   pakBrokenUntil: number | null;
+  /** Pakowalnia: ms pracy taśmy od ostatniego prezentu (prezent co packIntervalMs). */
+  packTimerMs: number;
   /** Czas (timestamp), do którego kopalnia jest zablokowana. */
   mineClosedUntil: number | null;
   /** Wynik dnia (sukces/porażka/nadwyżka). */
@@ -68,6 +70,7 @@ export function defaultGameVars(): GameVars {
     weather: null,
     nextWeather: null,
     pakBrokenUntil: null,
+    packTimerMs: 0,
     mineClosedUntil: null,
     dayResult: null,
   };
