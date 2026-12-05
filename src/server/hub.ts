@@ -122,6 +122,8 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
   // Obiekt dodany / usunięty w trakcie gry (zaspa): TV dostaje nową mapę.
   game.bus.on('object_added', () => toHosts(worldMsg()));
   game.bus.on('object_removed', () => toHosts(worldMsg()));
+  // Start partii: nowa mapa (B2) trafia na TV przed pierwszym stanem partii.
+  game.bus.on('match_start', () => toHosts(worldMsg()));
   game.bus.on('phase', () => {
     for (const ws of sockets.values()) toPhone(ws, { t: 'buzz', ms: 120 });
     pushAllScreens(true);
@@ -290,7 +292,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       case 'remove_bots': for (const p of game.playersList()) if (p.isBot) game.remove(p.token); pushLobbyToUnjoined(); return { ok: true };
       case 'new_map':
         if (game.phase.id !== 'lobby') return { ok: false, error: 'nowa mapa tylko w lobby' };
-        game.setMap(generateMap(c.seed ?? Math.floor(Math.random() * 1e9), mapFallback));
+        game.chooseMap(generateMap(c.seed ?? Math.floor(Math.random() * 1e9), mapFallback));
         toHosts(worldMsg());
         return { ok: true };
       case 'teleport': return game.teleport(c.pid, c.x, c.y) ? { ok: true } : { ok: false, error: 'pole zajęte albo zły gracz' };

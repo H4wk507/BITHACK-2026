@@ -7,7 +7,7 @@ import type { QrInfo } from '../shared/protocol.ts';
 import { config } from './config.ts';
 import { log, LOG_FILE, errInfo } from './log.ts';
 import { Game } from './game/game.ts';
-import { loadMapFile } from './game/map.ts';
+import { generateMap, loadMapFile } from './game/map.ts';
 import { createHub, type Hub } from './hub.ts';
 import { createHttpServer } from './http.ts';
 import { attachMatchLog } from './matchlog.ts';
@@ -18,7 +18,11 @@ if (!fs.existsSync(path.join(config.publicDir, 'build', 'host.js'))) {
 }
 
 const map = loadMapFile(config.mapFile);
-const game = new Game({ map, seed: config.seed, speed: config.speed, onError: (e, where) => log('error', 'game', `${where}: ${errInfo(e).message}`, errInfo(e)) });
+const game = new Game({
+  map, seed: config.seed, speed: config.speed,
+  mapForMatch: config.randomMap ? (seed) => generateMap(seed, map) : undefined,
+  onError: (e, where) => log('error', 'game', `${where}: ${errInfo(e).message}`, errInfo(e)),
+});
 const matchLog = attachMatchLog(game);
 let hub: Hub | null = null;
 const server = createHttpServer({ game: () => game, hub: () => hub!, matchLog: () => matchLog });
@@ -53,7 +57,7 @@ server.on('error', (e: NodeJS.ErrnoException) => {
 
 await publishQr(lanJoinUrl);
 server.listen(config.port, '0.0.0.0', () => {
-  log('info', 'server', 'start', { port: config.port, tunnel: config.tunnel, speed: config.speed, seed: config.seed });
+  log('info', 'server', 'start', { port: config.port, tunnel: config.tunnel, speed: config.speed, seed: config.seed, randomMap: config.randomMap });
   console.log(`\n  Ekran gry (TV):  http://localhost:${config.port}/host`);
   console.log(`  Panel admina:    http://localhost:${config.port}/admin`);
   console.log(`  Telefony w LAN:  ${lanJoinUrl}`);

@@ -23,7 +23,7 @@ let failures = 0;
 const ok = (cond: boolean, name: string): boolean => { console.log(`${cond ? '\x1b[32m PASS' : '\x1b[31m FAIL'}\x1b[0m ${name}`); if (!cond) { failures++; failed.push(name); } return cond; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--lan'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), SPEED: '15', SEED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--lan'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), SPEED: '15', SEED: '1', MAP: 'fallback' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverOut = '';
 server.stdout.on('data', (d: Buffer) => { serverOut += d.toString(); });
 server.stderr.on('data', (d: Buffer) => { serverOut += d.toString(); });
