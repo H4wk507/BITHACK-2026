@@ -7,19 +7,66 @@
 export interface PlayerVars {
   /** PRZYKŁAD: ile skrzynek otworzył gracz (stacja „skrzynka”). */
   chests: number;
+  /** Worek elfa: prezenty schowane w daczy. */
+  sack: number;
+  /** Węgiel wykopany w tej sesji (dla Przodownika Pracy). */
+  coalMined: number;
+  /** Głos na wieczornym zebraniu: id wybranego elfa lub null. */
+  vote: string | null;
   /** Ankieta po grze: id pytania → ocena 1–5. */
   survey: Record<string, number>;
+  /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
+  lastMinigame: string | null;
 }
 
 export function defaultPlayerVars(): PlayerVars {
-  return { chests: 0, survey: {} };
+  return {
+    chests: 0,
+    sack: 0,
+    coalMined: 0,
+    vote: null,
+    survey: {},
+    lastMinigame: null,
+  };
 }
 
 export interface GameVars {
   /** PRZYKŁAD: ile skrzynek otwarto w całej partii. */
   chestsOpened: number;
+  /** Aktualne ciepło w kotłowni (0–100). */
+  heat: number;
+  /** Liczba prezentów na stosie (plan). */
+  stack: number;
+  /** Liczba prezentów w kupce przy pakowalni. */
+  pile: number;
+  /** Aktywne ulepszenia (mapa ulepszenie → poziom). */
+  upgrades: Record<string, number>;
+  /** Kolejka ulepszeń do odblokowania. */
+  upgradeQueue: string[];
+  /** Aktualna pogoda (zmienia się z dniem). */
+  weather: string | null;
+  /** Pogoda wybrana przez Lud na jutro. */
+  nextWeather: string | null;
+  /** Czas (timestamp), do którego pakowalnia jest zepsuta. */
+  pakBrokenUntil: number | null;
+  /** Czas (timestamp), do którego kopalnia jest zablokowana. */
+  mineClosedUntil: number | null;
+  /** Wynik dnia (sukces/porażka/nadwyżka). */
+  dayResult: string | null;
 }
 
 export function defaultGameVars(): GameVars {
-  return { chestsOpened: 0 };
+  return {
+    chestsOpened: 0,
+    heat: 70, // Startowa wartość z balansu
+    stack: 0,
+    pile: 0,
+    upgrades: {},
+    upgradeQueue: [],
+    weather: null,
+    nextWeather: null,
+    pakBrokenUntil: null,
+    mineClosedUntil: null,
+    dayResult: null,
+  };
 }
