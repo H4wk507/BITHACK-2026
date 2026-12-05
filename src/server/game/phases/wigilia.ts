@@ -85,6 +85,7 @@ export const wigilia = {
     }
     return { kind: 'card', ...resultCard(g, p) };
   },
+  phoneInfo: (_g, p) => (p.role === 'elf' ? `Wigilia · twój wynik ${p.score}` : 'Lud'),
   ludPhone(g, p) {
     return { kind: 'card', ...resultCard(g, p) };
   },

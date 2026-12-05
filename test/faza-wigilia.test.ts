@@ -116,3 +116,11 @@ test('wigilia: Lud dostaje kartę z wynikiem, bez ankiety', () => {
   if (body.kind === 'card') assert.match(body.text, /Wygrywa G0/);
   assert.equal(s.g.choose('tokenlud0', '5'), 'locked');
 });
+
+test('wigilia: nagłówek telefonu pokazuje wynik, a nie „puste ręce · punkty”', () => {
+  const s = wigilia([{ sack: 7, coal: 3 }, { sack: 2, coal: 0 }], 'plan');
+  const info = s.g.phoneScreen(s.p(0)).header.info;
+  assert.doesNotMatch(info, /puste ręce/);
+  assert.equal(info, `Wigilia · twój wynik ${s.p(0).score}`);
+  assert.equal(s.g.phoneScreen(s.p(0)).header.remainingMs, null, 'Wigilia bez limitu czasu');
+});
