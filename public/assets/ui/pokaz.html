@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORMA · styl pikselowy</title>
+<!-- Wzornik komponentów z pixel.css: otwórz /assets/ui/pokaz.html przy włączonym serwerze. -->
+<link rel="stylesheet" href="pixel.css">
+<style>
+  body { padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0; }
+  .meter { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; }
+</style>
+</head>
+<body class="px-ui">
+  <h1 class="px-title">NORMA · Zażółć gęślą jaźń</h1>
+  <p class="px-head" style="font-size:28px">ZAŻÓŁĆ GĘŚLĄ JAŹŃ 0123456789 · ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ</p>
+  <p>Pixelify Sans: Zażółć gęślą jaźń. Towarzysze elfy, plan 120% na dziś! <b>Pogrubienie: ŻÓŁW, źdźbło.</b></p>
+  <div class="grid">
+    <div class="px-panel">
+      <div class="px-panel__head">Przyciski</div>
+      <div class="row"><button class="px-btn">Dołącz</button><button class="px-btn is-down">Wciśnięty</button><button class="px-btn" disabled>Wyłączony</button></div>
+      <div class="row"><button class="px-btn px-btn--alt">Lud (widz)</button><button class="px-btn px-btn--danger">Reset</button><button class="px-btn px-btn--good">Gotowe</button><button class="px-btn px-btn--sm">mały</button></div>
+      <div class="row" style="--me:#3E7DB8"><button class="px-btn px-btn--me px-btn--block">Akcja (kolor gracza)</button></div>
+    </div>
+    <div class="px-panel px-panel--accent">
+      <div class="px-panel__head">Mierniki</div>
+      <div class="meter"><span class="px-dim">CEL DNIA · 42 / 60</span><div class="px-bar px-bar--good"><div class="px-bar__fill" style="width:70%"></div><div class="px-bar__mark is-hit" style="left:50%"></div><div class="px-bar__mark" style="left:85%"></div></div></div>
+      <div class="meter"><span class="px-dim">CIEPŁO</span><div class="px-bar px-bar--warm"><div class="px-bar__fill" style="width:45%"></div></div></div>
+      <div class="meter"><span class="px-dim">MRÓZ</span><div class="px-bar px-bar--cold"><div class="px-bar__fill" style="width:20%"></div></div></div>
+      <div class="row"><span class="px-badge">przodownik</span><span class="px-badge px-badge--red">awaria</span><span class="px-badge px-badge--good">✓ plan</span><span class="px-badge px-badge--dim">bot</span></div>
+    </div>
+    <div class="px-card px-card--stamp">
+      <h2 class="px-title px-title--sm">Dekret nr 7</h2>
+      <p>Zamieć! Wszyscy do kotłowni, piec gaśnie. Źle się dzieje, towarzyszu.</p>
+    </div>
+    <div class="px-panel">
+      <div class="px-panel__head">Pole i lista</div>
+      <input class="px-input" placeholder="np. Wasia" value="Łucja">
+      <table class="px-table" style="margin-top:12px"><tr><th>gracz</th><th>worek</th><th>razem</th></tr>
+        <tr><td><span class="px-swatch" style="background:#C8372D"></span> Wasia</td><td>12</td><td>40</td></tr>
+        <tr><td><span class="px-swatch" style="background:#2E8B57"></span> Żenia</td><td>9</td><td>31</td></tr></table>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px">
+      <div class="px-toast px-toast--in"><span class="px-toast__ico">📻</span><span>Radio: dostawa węgla w drodze.</span></div>
+      <div class="px-toast px-toast--warn"><span class="px-toast__ico">⚠️</span><span>Pakowalnia stoi – awaria taśmy!</span></div>
+      <div class="px-toast px-toast--good"><span class="px-toast__ico">✅</span><span>Norma wykonana!</span></div>
+    </div>
+    <div class="px-drop"><div class="px-panel px-notch-2" style="box-shadow:none">Schodkowe rogi: <code>.px-notch-2</code> + cień rodzica <code>.px-drop</code></div></div>
+  </div>
+</body>
+</html>
