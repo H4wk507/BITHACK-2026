@@ -52,8 +52,9 @@ export const BALANCE = {
   upgradeTasmaIntervalMs: 3000, // szybsza taśma: prezent co 3 s
   upgradeKilofLevelDelta: -1,   // nowy kilof: minigierki o stopień łatwiejsze
 
-  // --- minigierki w kopalni (§6): poziom wg dnia (dni 3–4 = poziom 3), minimum 1
-  minigameLevelByDay: [1, 2, 3, 3] as const,
+  // --- minigierki w kopalni (§6): poziom wg dnia (dni 1–2 = poziom 1, dni 3–4 = poziom 2), minimum 1.
+  // Łagodniej po playteście (docs/decisions/design/2026-12-06-latwiejsze-dni.md); poziom 3 zostaje w minigierkach (admin/testy).
+  minigameLevelByDay: [1, 1, 2, 2] as const,
   // Minigierki, które kopalnia losuje: TYLKO te, które są już w rejestrze telefonu (src/client/phone/minigames/index.ts),
   // inaczej telefon pokaże „Brak minigierki”. Skala to zapasowa (BACKUP_MINIGAME) – nie losujemy jej.
   mineMinigames: ['szyb', 'lampy', 'wagonik'] as readonly MineMinigameId[],

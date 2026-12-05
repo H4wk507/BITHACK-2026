@@ -125,14 +125,16 @@ test('kopalnia: poziom minigierki rośnie z dniem, nowy kilof go obniża (minimu
     assert.ok(lvl !== undefined);
     return lvl;
   };
+  // Łagodna krzywa (playtest): dni 1–2 = poziom 1, dni 3–4 = poziom 2.
   assert.equal(levelOnDay(1, false), 1);
-  assert.equal(levelOnDay(2, false), 2);
-  assert.equal(levelOnDay(3, false), 3);
-  assert.equal(levelOnDay(4, false), 3);
-  assert.equal(levelOnDay(9, false), 3, 'dzień poza tabelą = ostatni poziom');
+  assert.equal(levelOnDay(2, false), 1);
+  assert.equal(levelOnDay(3, false), 2);
+  assert.equal(levelOnDay(4, false), 2);
+  assert.equal(levelOnDay(9, false), 2, 'dzień poza tabelą = ostatni poziom');
   assert.equal(levelOnDay(1, true), 1, 'kilof nie schodzi poniżej 1');
   assert.equal(levelOnDay(2, true), 1);
-  assert.equal(levelOnDay(3, true), 2);
+  assert.equal(levelOnDay(3, true), 1, 'kilof obniża o stopień');
+  assert.equal(levelOnDay(4, true), 1);
 });
 
 test('kopalnia: ta sama minigierka nie wypada dwa razy z rzędu (gdy jest wybór)', () => {
