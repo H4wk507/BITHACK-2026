@@ -16,9 +16,9 @@ function norma(elves: number) {
 
 // PROJEKT.md §5.2: [plan, górna kreska] dla dni 1–4; inna liczba elfów = × goalScale w górę.
 const EXPECTED: Record<number, [number, number][]> = {
-  2: [[3, 4], [5, 6], [6, 8], [8, 9]],
-  3: [[5, 6], [7, 9], [9, 12], [12, 14]],
-  4: [[6, 8], [9, 12], [12, 15], [15, 18]],
+  2: [[8, 12], [10, 13], [11, 15], [12, 16]],
+  3: [[10, 15], [12, 16], [13, 18], [15, 19]],
+  4: [[10, 15], [12, 16], [13, 18], [15, 20]],
 };
 
 for (const elves of [2, 3, 4]) {
@@ -59,9 +59,9 @@ test('dzień: HUD – podtytuł, pasek celu z kreskami PLAN i ULEPSZENIE, ciepł
   const [goal, heat] = hud.meters;
   assert.ok(goal && heat);
   assert.equal(goal.value, 4);
-  assert.equal(goal.max, 8);
-  assert.equal(goal.text, '4/6');
-  assert.deepEqual(goal.marks, [{ at: 6, label: 'PLAN' }, { at: 8, label: 'ULEPSZENIE' }]);
+  assert.equal(goal.max, 15);
+  assert.equal(goal.text, '4/10');
+  assert.deepEqual(goal.marks, [{ at: 10, label: 'PLAN' }, { at: 15, label: 'ULEPSZENIE' }]);
   assert.equal(heat.label, 'CIEPŁO');
   assert.equal(heat.value, s.g.vars.heat);
   assert.equal(heat.max, s.g.balance.heatMax);
@@ -72,7 +72,7 @@ test('dzień 4: górna kreska to PREMIA', () => {
   for (let i = 0; i < 4; i++) s.phase('dzien');
   const hud = s.g.currentPhase().hud?.(s.g);
   assert.equal(hud?.subtitle, 'DZIEŃ 4/4');
-  assert.deepEqual(hud?.meters[0]?.marks, [{ at: 12, label: 'PLAN' }, { at: 14, label: 'PREMIA' }]);
+  assert.deepEqual(hud?.meters[0]?.marks, [{ at: 15, label: 'PLAN' }, { at: 19, label: 'PREMIA' }]);
 });
 
 test('dzień: nagłówek telefonu – co niesiesz · worek · cel', () => {
@@ -82,8 +82,8 @@ test('dzień: nagłówek telefonu – co niesiesz · worek · cel', () => {
   s.p(0).vars.sack = 3;
   s.g.vars.stack = 2;
   const ph = s.g.currentPhase();
-  assert.equal(ph.phoneInfo?.(s.g, s.p(0)), 'niesiesz: prezent · worek 3 · cel 2/3');
-  assert.equal(ph.phoneInfo?.(s.g, s.p(1)), 'puste ręce · worek 0 · cel 2/3');
+  assert.equal(ph.phoneInfo?.(s.g, s.p(0)), 'niesiesz: prezent · worek 3 · cel 2/8');
+  assert.equal(ph.phoneInfo?.(s.g, s.p(1)), 'puste ręce · worek 0 · cel 2/8');
 });
 
 test('dzień: koniec dnia (po czasie) czyści ręce, kupka zostaje', () => {
