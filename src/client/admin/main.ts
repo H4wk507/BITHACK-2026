@@ -1,0 +1,70 @@
+// Panel admina (tylko z tego komputera): podgląd stanu na żywo i komendy debug (POST /admin/cmd, walidowane na serwerze).
+import { COLORS, type ColorId } from '../../shared/constants.ts';
+import type { AdminCmd, CmdResult } from '../../shared/protocol.ts';
+
+const $ = (id: string): HTMLElement => { const el = document.getElementById(id); if (!el) throw new Error(`#${id}`); return el; };
+const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
+
+interface AdminPlayer { id: string; nick: string; color: ColorId; role: string; x: number; y: number; carry: string | null; score: number; connected: boolean; isBot: boolean; rtt: number | null; minigame: string | null; idleS: number; stats: Record<string, number>; vars: unknown }
+interface AdminState {
+  game: { matchId: string | null; seed: number; speed: number; paused: boolean; round: number; phase: { id: string; remainingMs: number | null }; vars: unknown; players: AdminPlayer[] };
+  net: { conns: number; hosts: number; stats: { msgsIn: number; msgsOut: number; badMsgs: number; tooFast: number; tickMsMax: number }; qr: { url: string; tunnel: string; lanUrl: string } | null };
+  recent: { ms: number; type: string; round: number; phase: string; [k: string]: unknown }[];
+  problems: { ts: string; level: string; src: string; msg: string }[];
+  matchFile: string | null; logFile: string; hostKey: string;
+}
+
+async function cmd(body: AdminCmd): Promise<void> {
+  try {
+    const r = await fetch('/admin/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = (await r.json()) as CmdResult;
+    $('msg').className = j.ok ? '' : 'bad';
+    $('msg').textContent = j.ok ? `✔ ${body.cmd}` : `✖ ${j.error}`;
+  } catch (err) { $('msg').className = 'bad'; $('msg').textContent = `✖ ${String(err)}`; }
+  void refresh();
+}
+
+const SIMPLE = ['start', 'skip', 'pause', 'resume', 'lobby', 'reset', 'kick_disconnected', 'add_bot', 'remove_bots', 'new_map'] as const;
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cmd]')) {
+  b.addEventListener('click', () => {
+    const c = b.dataset.cmd as (typeof SIMPLE)[number];
+    if (c === 'reset' && !confirm('Reset wyrzuca wszystkich graczy. Na pewno?')) return;
+    void cmd({ cmd: c });
+  });
+}
+$('setSpeed').addEventListener('click', () => void cmd({ cmd: 'speed', value: Number(($('speed') as HTMLInputElement).value) || 1 }));
+$('shot').addEventListener('click', () => { void fetch('/debug/snapshot').then(async (r) => { $('msg').textContent = r.ok ? `📷 ${await r.text()}` : `✖ ${await r.text()}`; }); });
+$('players').addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
+  if (!b?.dataset.pid) return;
+  const pid = b.dataset.pid;
+  if (b.dataset.act === 'score') void cmd({ cmd: 'score', pid, delta: Number(b.dataset.delta) });
+  if (b.dataset.act === 'tp') {
+    const xy = prompt('Teleport na pole x,y', '7,5');
+    const [x, y] = (xy ?? '').split(',').map(Number);
+    if (Number.isInteger(x) && Number.isInteger(y)) void cmd({ cmd: 'teleport', pid, x: x!, y: y! });
+  }
+});
+
+let failures = 0;
+async function refresh(): Promise<void> {
+  let s: AdminState;
+  try { s = (await (await fetch('/admin/state', { cache: 'no-store' })).json()) as AdminState; failures = 0; }
+  catch { $('hdr').innerHTML = `<span class="bad">serwer nie odpowiada (${++failures})</span>`; return; }
+  const g = s.game;
+  const rem = g.phase.remainingMs === null ? '∞' : `${Math.ceil(g.phase.remainingMs / 1000)} s`;
+  $('hdr').innerHTML = `faza <b>${esc(g.phase.id)}</b> ${g.paused ? '<span class="bad">PAUZA</span>' : ''} · runda ${g.round} · zostało ${rem} · mecz ${esc(g.matchId ?? '–')} · seed ${g.seed} · speed ${g.speed}`;
+  $('players').innerHTML = `<tr><th>gracz</th><th>rola</th><th>pole</th><th>ręce</th><th>punkty</th><th>minigierka</th><th>rtt</th><th>bezcz.</th><th>statystyki</th><th></th></tr>`
+    + g.players.map((p) => `<tr><td><span class="sw" style="background:${COLORS[p.color].hex}"></span>${esc(p.nick)}${p.isBot ? ' <i>(bot)</i>' : ''}${p.connected ? '' : ' <span class="bad">offline</span>'}</td>
+      <td>${esc(p.role)}</td><td>${p.x},${p.y}</td><td>${esc(p.carry ?? '–')}</td><td><b>${p.score}</b></td><td>${esc(p.minigame ?? '–')}</td><td>${p.rtt ?? '–'}</td>
+      <td>${p.isBot ? '–' : `${p.idleS}s`}</td><td>${esc(JSON.stringify(p.stats))}</td>
+      <td><button data-act="score" data-pid="${p.id}" data-delta="1">+1</button> <button data-act="score" data-pid="${p.id}" data-delta="-1">−1</button> <button data-act="tp" data-pid="${p.id}">teleport</button></td></tr>`).join('');
+  $('state').innerHTML = `<pre>${esc(JSON.stringify(g.vars, null, 1))}</pre>`;
+  const n = s.net;
+  $('net').innerHTML = `połączenia ${n.conns} (ekranów: ${n.hosts}) · wiad. ${n.stats.msgsIn}↓ ${n.stats.msgsOut}↑ · złe ${n.stats.badMsgs} · za szybkie ${n.stats.tooFast} · takt max ${n.stats.tickMsMax} ms<br>QR: ${esc(n.qr?.url)} (${esc(n.qr?.tunnel)})<br>LAN: ${esc(n.qr?.lanUrl)} · klucz hosta: ${esc(s.hostKey)}`;
+  $('events').innerHTML = s.recent.slice().reverse().map((e) => { const { ms, type, round, phase, ...rest } = e; void phase; return `<div class="ev">${(ms / 1000).toFixed(1).padStart(6)}s r${round} <b>${esc(type)}</b> ${esc(JSON.stringify(rest)).slice(0, 160)}</div>`; }).join('') || '<i>brak (zdarzenia pojawiają się po starcie partii)</i>';
+  $('problems').innerHTML = s.problems.slice().reverse().map((e) => `<div class="${e.level === 'error' ? 'err-t' : 'warn-t'}">${e.ts.slice(11, 19)} [${esc(e.src)}] ${esc(e.msg)}</div>`).join('') || '<i>brak</i>';
+  $('files').innerHTML = `log serwera: ${esc(s.logFile)}<br>dziennik meczu: ${esc(s.matchFile ?? '–')}`;
+}
+void refresh();
+setInterval(() => void refresh(), 700);

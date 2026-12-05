@@ -1,0 +1,203 @@
+// Ekran gry (TV): HUD, panel fazy, komunikaty, panel boczny (QR, gracze), klawisze prowadzącego, debug.
+// Treść HUD-u i paneli opisuje serwer (fazy), więc nowa faza zwykle nie wymaga zmian tutaj.
+import { COLORS } from '../../shared/constants.ts';
+import { HostServerMessageSchema, type HostServerMessage, type HostState, type Problem, type QrInfo } from '../../shared/protocol.ts';
+import type { Hud, Panel, Toast } from '../../shared/screens.ts';
+import { $, createClient } from '../common/net.ts';
+import { loadAssets } from './assets.ts';
+import { createRenderer, type Renderer } from './render.ts';
+
+const canvas = $<HTMLCanvasElement>('c');
+let state: HostState | null = null;
+let stateAt = 0;
+let problems: Problem[] = [];
+let renderer: Renderer | null = null;
+let pendingMap: HostServerMessage & { t: 'world' } | null = null;
+let showDebug = false;
+const sigs = { hud: '', panel: '', side: '', toasts: '' };
+
+const client = createClient<HostServerMessage>({
+  who: 'host',
+  schema: HostServerMessageSchema,
+  hello: () => ({ t: 'hello', role: 'host', ua: navigator.userAgent, ...(keyParam() ? { key: keyParam()! } : {}) }),
+  onStatus: (s) => { if (s !== 'open') flash('Brak połączenia z serwerem, łączę ponownie…'); else $('banner').style.display = 'none'; },
+  onMessage(msg) {
+    switch (msg.t) {
+      case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; break;
+      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); break;
+      case 'qr': renderQr(msg.qr); break;
+      case 'problems': problems = msg.list; break;
+      case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
+      case 'snap': sendShot(); break;
+      case 'error': client.log('warn', `serwer odrzucił: ${msg.msg}`); flash(msg.code === 'host_key' ? 'Ekran gry wymaga klucza: dopisz ?key=… z konsoli serwera' : msg.msg); break;
+      case 'ping': break;
+    }
+  },
+});
+
+function keyParam(): string | null { return new URLSearchParams(location.search).get('key'); }
+
+function flash(text: string): void {
+  const b = $('banner');
+  b.textContent = text;
+  b.style.display = 'block';
+  window.clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => { b.style.display = 'none'; }, 3500);
+}
+let flashTimer = 0;
+
+const fmt = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// ------------------------------------------------------------------ HUD
+function renderHud(hud: Hud, s: HostState): void {
+  $('hPhase').textContent = s.phase.title;
+  $('hSub').textContent = hud.subtitle;
+  $('pause').style.display = s.phase.paused ? 'block' : 'none';
+  const sig = JSON.stringify(hud.meters);
+  if (sig === sigs.hud) return;
+  sigs.hud = sig;
+  $('meters').replaceChildren(...hud.meters.map((m) => {
+    const box = document.createElement('div');
+    box.className = 'box meter';
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    const name = document.createElement('span'); name.textContent = m.label;
+    const val = document.createElement('b'); val.textContent = m.text;
+    lbl.append(name, val);
+    const track = document.createElement('div'); track.className = 'track';
+    const fill = document.createElement('div'); fill.className = `fill ${m.tone}`; fill.style.width = `${Math.min(100, (m.value / m.max) * 100)}%`;
+    track.append(fill);
+    for (const mk of m.marks) {
+      const line = document.createElement('div'); line.className = 'mark'; line.style.left = `${Math.min(100, (mk.at / m.max) * 100)}%`; line.title = mk.label;
+      const t = document.createElement('span'); t.textContent = mk.label; line.append(t);
+      track.append(line);
+    }
+    box.append(lbl, track);
+    return box;
+  }));
+}
+
+function tickClock(): void {
+  if (!state) return;
+  const ms = state.phase.remainingMs === null ? null : Math.max(0, state.phase.remainingMs - (state.phase.paused ? 0 : performance.now() - stateAt));
+  $('hTime').textContent = ms === null ? '' : fmt(ms);
+  $('hTime').classList.toggle('hurry', ms !== null && ms < 10_000);
+}
+setInterval(tickClock, 200);
+
+// ------------------------------------------------------------------ panel fazy i komunikaty
+function renderPanel(p: Panel | null): void {
+  const sig = JSON.stringify(p);
+  if (sig === sigs.panel) return;
+  sigs.panel = sig;
+  $('center').style.display = p ? 'block' : 'none';
+  if (!p) return;
+  const box = $('centerBox');
+  const h = document.createElement('h2'); h.textContent = p.title;
+  const lines = p.lines.map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
+  const rows = p.rows.map((r) => {
+    const d = document.createElement('div'); d.className = 'rank';
+    if (r.color) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[r.color].hex; d.append(sw); }
+    const a = document.createElement('span'); a.className = 'lab'; a.textContent = r.label;
+    const b = document.createElement('b'); b.textContent = r.value;
+    d.append(a, b);
+    return d;
+  });
+  const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
+  box.replaceChildren(h, ...lines, ...rows, ...(p.footer ? [foot] : []));
+}
+
+function renderToasts(list: Toast[]): void {
+  const sig = list.map((t) => t.id).join(',');
+  if (sig === sigs.toasts) return;
+  sigs.toasts = sig;
+  $('toasts').replaceChildren(...list.map((t) => { const d = document.createElement('div'); d.className = `toast ${t.tone}`; d.textContent = `📻 ${t.text}`; return d; }));
+}
+
+// ------------------------------------------------------------------ panel boczny
+function renderQr(q: QrInfo): void {
+  $('qr').innerHTML = q.svg; // SVG wygenerowane przez nasz serwer
+  $('url').textContent = q.url.replace(/^https?:\/\//, '');
+  const net = { online: 'ONLINE: działa z dowolnej sieci, także z danych komórkowych', starting: 'Uruchamiam tunel… na razie tylko ta sama sieć Wi-Fi',
+    error: 'Tunel nie działa: tylko ta sama sieć Wi-Fi (szczegóły: klawisz D)', off: 'Tylko ta sama sieć Wi-Fi (tunel wyłączony)' }[q.tunnel];
+  $('net').textContent = net;
+  $('net').className = q.tunnel === 'online' ? 'ok' : 'muted';
+  $('lan').textContent = q.tunnel === 'online' ? `W tej samej sieci szybciej: ${q.lanUrl.replace(/^http:\/\//, '')}` : '';
+}
+
+function renderSide(s: HostState): void {
+  const sig = s.players.map((p) => `${p.id}${p.nick}${p.color}${p.connected}${p.rtt}`).join('|') + s.spectators;
+  if (sig === sigs.side) return;
+  sigs.side = sig;
+  $('players').replaceChildren(...s.players.map((p) => {
+    const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}`;
+    const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = COLORS[p.color].hex;
+    const n = document.createElement('div'); n.className = 'n'; n.textContent = p.nick;
+    const st = document.createElement('div'); st.className = 's'; st.textContent = p.isBot ? 'bot' : p.connected ? `${p.rtt ?? '–'} ms` : 'rozłączony';
+    row.append(sw, n, st);
+    return row;
+  }));
+  $('lud').textContent = s.spectators ? `Lud: ${s.spectators}` : '';
+}
+
+// ------------------------------------------------------------------ klawisze prowadzącego
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === 's') client.send({ t: 'host_cmd', cmd: 'next' });
+  else if (k === 'p') client.send({ t: 'host_cmd', cmd: state?.phase.paused ? 'resume' : 'pause' });
+  else if (k === 'd') { showDebug = !showDebug; $('debug').style.display = showDebug ? 'block' : 'none'; renderer?.setDebug(showDebug); }
+  else if (k === 'f') { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`)); }
+  else if (k === 'k') client.send({ t: 'host_cmd', cmd: 'kick_disconnected' });
+  else if (k === 'r' && confirm('Zresetować grę i wyrzucić wszystkich graczy?')) client.send({ t: 'host_cmd', cmd: 'reset' });
+});
+
+// ------------------------------------------------------------------ pętla
+let fps = 0, frames = 0, fpsT = performance.now(), lastDebugAt = 0;
+const drawErrors = new Set<string>();
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  frames++;
+  if (now - fpsT > 1000) { fps = frames; frames = 0; fpsT = now; }
+  try { renderer?.draw(now, state); }
+  catch (err) {
+    const m = err instanceof Error ? err.message : String(err);
+    if (!drawErrors.has(m)) { drawErrors.add(m); client.log('error', `błąd rysowania: ${m}`, { stack: err instanceof Error ? err.stack : undefined }); }
+  }
+  if (showDebug && now - lastDebugAt > 250) { lastDebugAt = now; renderDebug(now); }
+}
+
+function sendShot(): void {
+  // Karta w tle nie dostaje requestAnimationFrame: rysujemy klatkę ręcznie.
+  try { renderer?.draw(performance.now(), state); } catch (err) { client.log('error', `snap: ${String(err)}`); }
+  client.send({ t: 'shot', data: canvas.toDataURL('image/jpeg', 0.8) });
+}
+
+function renderDebug(now: number): void {
+  if (!state) return;
+  const st = state.stats;
+  const head = [
+    `FPS ${fps} · stan sprzed ${Math.round(now - stateAt)} ms · faza ${state.phase.id} · takt serwera max ${st.tickMsMax} ms`,
+    `połączenia ${st.conns} · wiad. ${st.msgsIn}↓ ${st.msgsOut}↑ · złe ${st.badMsgs} · za szybkie ${st.tooFast} · uptime ${st.uptimeS}s`,
+    ...state.players.map((p) => `  ${p.nick.padEnd(12)} ${p.isBot ? 'BOT    ' : p.connected ? 'online ' : 'OFFLINE'} rtt ${String(p.rtt ?? '–').padStart(4)}  (${p.x},${p.y}) ${p.facing.padEnd(5)} ${p.carrySprite ?? ''} ${p.badge ?? ''}`),
+    '', 'Punkty i pełny stan: /admin', `ostatnie problemy (${problems.length}):`,
+  ].join('\n');
+  const box = $('debug');
+  box.replaceChildren(document.createTextNode(head + '\n'));
+  for (const e of problems.slice(-10).reverse()) {
+    const span = document.createElement('span');
+    span.className = e.level === 'error' ? 'e' : 'w';
+    span.textContent = `${e.ts.slice(11, 19)} ${e.level.toUpperCase()} [${e.src}] ${e.msg}\n`;
+    box.append(span);
+  }
+}
+
+$('adminUrl').textContent = `${location.origin}/admin`;
+loadAssets((level, msg) => client.log(level, msg))
+  .then((assets) => {
+    renderer = createRenderer(canvas, assets, (level, msg) => client.log(level, msg));
+    if (pendingMap) { renderer.setWorld(pendingMap.map); pendingMap = null; }
+    requestAnimationFrame(frame);
+  })
+  .catch((err: unknown) => client.log('error', `nie wczytano grafik: ${err instanceof Error ? err.message : String(err)}`));
+
+client.log('info', 'ekran gry załadowany', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });

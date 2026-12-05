@@ -1,0 +1,511 @@
+// Rdzeń gry: gracze, mapa, ruch, AKCJA, minigierki, silnik faz, widoki dla TV/telefonu/admina.
+// Bez sieci i plików: testy i symulator uruchamiają go z udawanym zegarem.
+// Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszar lidera, AGENTS.md).
+import { COLORS, DIRS, NICK_MAX, type ColorId, type Dir, type Role } from '../../shared/constants.ts';
+import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
+import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';
+import type { HostState, PhaseView, PlayerView } from '../../shared/protocol.ts';
+import { BALANCE, type Balance } from './balance.ts';
+import type { GameEvents } from './events.ts';
+import { isStationType, type PhaseId } from './ids.ts';
+import { PHASES } from './phases/index.ts';
+import { STATIONS } from './stations/index.ts';
+import type { ChooseResult, PhaseDef, Player, StationDef } from './types.ts';
+import { Bus, createRng, tileKey, type Rng } from './util.ts';
+import { defaultGameVars, defaultPlayerVars, type GameVars } from './vars.ts';
+import { tickBot } from './bots.ts';
+
+export interface GameOptions {
+  map: MapData;
+  balance?: Balance;
+  now?: () => number;
+  seed?: number | null;
+  speed?: number;
+  onError?: (err: unknown, where: string) => void;
+}
+
+export type MoveResult = 'moved' | 'bump' | 'too_fast' | 'not_joined' | 'locked';
+export type ActionResult = 'station' | 'none' | 'locked' | 'not_joined' | 'busy';
+export type ProfileResult = { player: Player; created: boolean } | { error: { code: string; msg: string } };
+
+interface PhaseState {
+  id: PhaseId;
+  startedAt: number;
+  endsAt: number | null;
+}
+
+export class Game {
+  readonly balance: Balance;
+  readonly bus: Bus<GameEvents>;
+  readonly now: () => number;
+  speed: number;
+  map: MapData;
+  rng: Rng;
+  seed: number;
+  matchId: string | null = null;
+  matchNo = 0;
+  /** Numer rundy/dnia (0 w lobby). */
+  round = 0;
+  vars: GameVars = defaultGameVars();
+  readonly players = new Map<string, Player>();
+  phase: PhaseState;
+  paused = false;
+
+  private readonly fixedSeed: number | null;
+  private readonly onError: (err: unknown, where: string) => void;
+  private pausedAt = 0;
+  private lastTick: number;
+  private blocked = new Set<string>();
+  private tileObj = new Map<string, MapObject>();
+  /** Pola zablokowane w trakcie gry (zaspy, pęknięty lód): klucz → sprite. */
+  private readonly dynamic = new Map<string, string>();
+  private toasts: (Toast & { until: number })[] = [];
+  private toastSeq = 0;
+  private posAcc = 0;
+
+  constructor(opts: GameOptions) {
+    this.balance = opts.balance ?? BALANCE;
+    this.now = opts.now ?? Date.now;
+    this.speed = opts.speed ?? 1;
+    this.fixedSeed = opts.seed ?? null;
+    this.seed = this.fixedSeed ?? 1;
+    this.rng = createRng(this.seed);
+    this.onError = opts.onError ?? (() => {});
+    this.bus = new Bus<GameEvents>((err, type) => this.onError(err, `słuchacz zdarzenia ${type}`));
+    this.map = opts.map;
+    this.setMap(opts.map);
+    this.lastTick = this.now();
+    this.phase = { id: 'lobby', startedAt: this.now(), endsAt: null };
+  }
+
+  // ================================================================ zdarzenia i pomocnicy
+
+  emit<K extends keyof GameEvents>(type: K, data: GameEvents[K]): void {
+    this.bus.emit(type, data);
+  }
+
+  stat(p: Player, key: string, inc = 1): void {
+    p.stats[key] = (p.stats[key] ?? 0) + inc;
+  }
+
+  addScore(p: Player, delta: number, reason: string): void {
+    p.score = Math.max(0, p.score + delta);
+    this.emit('score', { pid: p.id, delta, reason });
+  }
+
+  /** Komunikat na TV (radio). Znika po kilku sekundach. */
+  toast(text: string, tone: Toast['tone'] = 'info'): void {
+    this.toasts.push({ id: ++this.toastSeq, text, tone, until: this.now() + 6000 });
+    if (this.toasts.length > 4) this.toasts.shift();
+    this.emit('toast', { text });
+  }
+
+  currentPhase(): PhaseDef { return PHASES[this.phase.id]; }
+
+  // ================================================================ mapa
+
+  setMap(map: MapData): void {
+    this.map = map;
+    this.blocked = new Set();
+    this.tileObj = new Map();
+    this.dynamic.clear();
+    map.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (BLOCKING_GROUND.has(ch)) this.blocked.add(tileKey(x, y)); }));
+    for (const o of map.objects) {
+      for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
+        const k = tileKey(o.x + dx, o.y + dy);
+        this.tileObj.set(k, o);
+        if (o.blocking) this.blocked.add(k);
+      }
+    }
+  }
+
+  objectAt(x: number, y: number): MapObject | null { return this.tileObj.get(tileKey(x, y)) ?? null; }
+  objectById(id: string): MapObject | null { return this.map.objects.find((o) => o.id === id) ?? null; }
+  objectsOfType(type: string): MapObject[] { return this.map.objects.filter((o) => o.type === type); }
+
+  /** Zablokuj pole w trakcie gry (np. zaspa). sprite = co narysować na TV. */
+  blockTile(x: number, y: number, sprite: string): void { this.dynamic.set(tileKey(x, y), sprite); }
+  unblockTile(x: number, y: number): void { this.dynamic.delete(tileKey(x, y)); }
+  isDynamicBlocked(x: number, y: number): boolean { return this.dynamic.has(tileKey(x, y)); }
+
+  isFree(x: number, y: number, exceptToken?: string): boolean {
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+    if (x < 0 || y < 0 || x >= this.map.w || y >= this.map.h) return false;
+    const k = tileKey(x, y);
+    if (this.blocked.has(k) || this.dynamic.has(k)) return false;
+    for (const p of this.players.values()) if (p.role === 'elf' && p.token !== exceptToken && p.x === x && p.y === y) return false;
+    return true;
+  }
+
+  /** Czy gracz stoi na polu sąsiadującym z obiektem. */
+  isAdjacent(p: Player, o: MapObject): boolean {
+    for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
+      if (Math.abs(o.x + dx - p.x) + Math.abs(o.y + dy - p.y) === 1) return true;
+    }
+    return false;
+  }
+
+  /** Stacja obok gracza (pierwszeństwo: pole, w które patrzy). */
+  stationFor(p: Player): { obj: MapObject; def: StationDef } | null {
+    const order: Dir[] = [p.facing, ...(Object.keys(DIRS) as Dir[]).filter((d) => d !== p.facing)];
+    for (const dir of order) {
+      const [dx, dy] = DIRS[dir];
+      const o = this.objectAt(p.x + dx, p.y + dy);
+      if (o && isStationType(o.type)) return { obj: o, def: STATIONS[o.type] };
+    }
+    return null;
+  }
+
+  // ================================================================ gracze
+
+  playersList(): Player[] { return [...this.players.values()]; }
+  elves(): Player[] { return this.playersList().filter((p) => p.role === 'elf'); }
+  spectators(): Player[] { return this.playersList().filter((p) => p.role === 'lud'); }
+  get(token: string | null | undefined): Player | null { return token ? this.players.get(token) ?? null : null; }
+  byId(id: string): Player | null { return this.playersList().find((p) => p.id === id) ?? null; }
+  takenColors(exceptToken?: string): ColorId[] { return this.elves().filter((p) => p.token !== exceptToken).map((p) => p.color); }
+  maxElves(): number { return Math.min(this.balance.maxElves, this.map.spawns.length); }
+
+  private freeSlot(): number | null {
+    const used = new Set(this.elves().map((p) => p.slot));
+    for (let s = 0; s < this.maxElves(); s++) if (!used.has(s)) return s;
+    return null;
+  }
+
+  private freeSpawn(): [number, number] | null {
+    for (const [x, y] of this.map.spawns) if (this.isFree(x, y)) return [x, y];
+    for (let y = 0; y < this.map.h; y++) for (let x = 0; x < this.map.w; x++) if (this.isFree(x, y)) return [x, y];
+    return null;
+  }
+
+  /** Dołączenie albo zmiana profilu. Elf tylko w lobby; Lud zawsze. */
+  setProfile(token: string, rawNick: string, color: ColorId, role: Role, isBot = false): ProfileResult {
+    const nick = sanitizeNick(rawNick);
+    if (!nick) return { error: { code: 'nick', msg: `Wpisz nick (1–${NICK_MAX} znaków).` } };
+    let p = this.players.get(token);
+    const created = !p;
+    if (role === 'elf' && this.takenColors(token).includes(color)) return { error: { code: 'color_taken', msg: 'Ten kolor jest już zajęty.' } };
+    if (created || p?.role !== role) {
+      if (role === 'elf') {
+        if (this.phase.id !== 'lobby') return { error: { code: 'in_progress', msg: 'Partia trwa. Dołącz jako Lud albo poczekaj na następną.' } };
+        if (this.freeSlot() === null) return { error: { code: 'full', msg: 'Wszystkie miejsca elfów są zajęte. Dołącz jako Lud.' } };
+      }
+    }
+    if (!p) {
+      const fresh = this.newPlayer(token, nick, color, role, isBot);
+      if (!fresh) return { error: { code: 'no_space', msg: 'Brak miejsca na planszy.' } };
+      this.players.set(token, fresh);
+      p = fresh;
+    } else {
+      if (p.role !== role) this.changeRole(p, role);
+    }
+    p.nick = nick;
+    p.color = color;
+    if (created) this.emit('join', { pid: p.id, nick, color, role, isBot });
+    else this.emit('profile', { pid: p.id, nick, color });
+    return { player: p, created };
+  }
+
+  private newPlayer(token: string, nick: string, color: ColorId, role: Role, isBot: boolean): Player | null {
+    let slot: number | null = null;
+    let pos: [number, number] = [-1, -1];
+    if (role === 'elf') {
+      slot = this.freeSlot();
+      const sp = this.freeSpawn();
+      if (slot === null || !sp) return null;
+      pos = sp;
+    }
+    const t = this.now();
+    return {
+      id: Math.random().toString(36).slice(2, 8), token, nick, color, role, slot, isBot, connected: true, disconnectedAt: null, rtt: null,
+      x: pos[0], y: pos[1], facing: 'down', carry: null, progress: null, minigame: null,
+      score: 0, stats: {}, vars: defaultPlayerVars(), lastMoveAt: 0, lastActionAt: 0, lastBumpAt: 0, lastActiveAt: t,
+    };
+  }
+
+  private changeRole(p: Player, role: Role): void {
+    p.role = role;
+    if (role === 'lud') { p.slot = null; p.x = -1; p.y = -1; p.carry = null; p.minigame = null; return; }
+    p.slot = this.freeSlot();
+    const sp = this.freeSpawn();
+    if (sp) { p.x = sp[0]; p.y = sp[1]; }
+  }
+
+  setConnected(token: string, connected: boolean): void {
+    const p = this.players.get(token);
+    if (!p || p.connected === connected) return;
+    p.connected = connected;
+    p.disconnectedAt = connected ? null : this.now();
+    this.emit(connected ? 'reconnect' : 'disconnect', { pid: p.id });
+  }
+
+  remove(token: string): Player | null {
+    const p = this.players.get(token) ?? null;
+    if (p) this.players.delete(token);
+    return p;
+  }
+
+  /** Usuwa rozłączonych dłużej niż maxAgeMs (tylko w lobby, żeby nie psuć partii). */
+  dropStale(maxAgeMs: number): Player[] {
+    if (this.phase.id !== 'lobby') return [];
+    const out: Player[] = [];
+    for (const p of this.playersList()) {
+      if (!p.isBot && !p.connected && p.disconnectedAt !== null && this.now() - p.disconnectedAt > maxAgeMs) { this.players.delete(p.token); out.push(p); }
+    }
+    return out;
+  }
+
+  // ================================================================ wejście graczy
+
+  move(token: string, dir: Dir): MoveResult {
+    const p = this.get(token);
+    if (!p || p.role !== 'elf') return 'not_joined';
+    if (this.paused || !this.currentPhase().allowMove) return 'locked';
+    const t = this.now();
+    if (t - p.lastMoveAt < this.balance.moveCooldownMs / this.speed) return 'too_fast';
+    if (p.minigame) this.cancelMinigame(p, 'ruch');
+    p.lastMoveAt = t;
+    p.lastActiveAt = t;
+    p.facing = dir;
+    const [dx, dy] = DIRS[dir];
+    if (!this.isFree(p.x + dx, p.y + dy, token)) { p.lastBumpAt = t; return 'bump'; }
+    p.x += dx;
+    p.y += dy;
+    return 'moved';
+  }
+
+  action(token: string): ActionResult {
+    const p = this.get(token);
+    if (!p || p.role !== 'elf') return 'not_joined';
+    const t = this.now();
+    p.lastActionAt = t;
+    p.lastActiveAt = t;
+    if (this.paused || !this.currentPhase().allowAction) return 'locked';
+    if (p.minigame) return 'busy';
+    const st = this.stationFor(p);
+    this.emit('action', { pid: p.id, station: st?.obj.id ?? null });
+    if (!st) return 'none';
+    st.def.action(this, p, st.obj);
+    return 'station';
+  }
+
+  choose(token: string, id: string): ChooseResult {
+    const p = this.get(token);
+    if (!p) return 'invalid';
+    if (this.paused) return 'locked';
+    const ph = this.currentPhase();
+    return ph.choose ? ph.choose(this, p, id) : 'locked';
+  }
+
+  /** Podpis AKCJI dla elfa (telefon). */
+  actionLabel(p: Player): string | null {
+    if (!this.currentPhase().allowAction || p.role !== 'elf') return null;
+    const st = this.stationFor(p);
+    return st ? st.def.label(this, p, st.obj) : null;
+  }
+
+  // ================================================================ minigierki
+
+  /** Uruchom minigierkę na telefonie gracza. Wynik: station.minigameDone po weryfikacji. */
+  startMinigame(p: Player, obj: MapObject, game: string, level: number): void {
+    if (p.minigame) return;
+    const attempt = Math.random().toString(36).slice(2, 12);
+    p.minigame = { attempt, game, level, seed: this.rng.int(1_000_000), stationId: obj.id, startedAt: this.now() };
+    this.emit('minigame_start', { pid: p.id, game, level, attempt, station: obj.id });
+  }
+
+  minigameDone(token: string, attempt: string): 'ok' | 'rejected' {
+    const p = this.get(token);
+    const m = p?.minigame;
+    if (!p || !m) return 'rejected';
+    const reject = (reason: string): 'rejected' => { p.minigame = null; this.emit('minigame_rejected', { pid: p.id, reason }); return 'rejected'; };
+    if (m.attempt !== attempt) return reject('inne podejście');
+    if (this.paused || !this.currentPhase().allowAction) return reject('faza bez akcji');
+    const ms = (this.now() - m.startedAt) * this.speed;
+    if (ms < this.balance.minigameMinMs) return reject(`za szybko (${Math.round(ms)} ms)`);
+    const obj = this.objectById(m.stationId);
+    if (!obj || !isStationType(obj.type) || !this.isAdjacent(p, obj)) return reject('za daleko od stacji');
+    p.minigame = null;
+    p.lastActiveAt = this.now();
+    this.emit('minigame_done', { pid: p.id, game: m.game, ms: Math.round(ms), station: obj.id });
+    STATIONS[obj.type].minigameDone?.(this, p, obj);
+    return 'ok';
+  }
+
+  cancelMinigame(p: Player, reason: string): void {
+    if (!p.minigame) return;
+    p.minigame = null;
+    this.emit('minigame_cancel', { pid: p.id, reason });
+  }
+
+  // ================================================================ silnik faz
+
+  go(id: PhaseId): void {
+    const prev = this.currentPhase();
+    try { prev.exit?.(this); } catch (err) { this.onError(err, `exit fazy ${prev.id}`); }
+    for (const p of this.players.values()) if (p.minigame) this.cancelMinigame(p, 'koniec fazy');
+    const next = PHASES[id];
+    const dur = next.durationMs(this);
+    const t = this.now();
+    // W pauzie nowa faza zaczyna liczyć czas od wznowienia (nie dostaje czasu pauzy gratis).
+    if (this.paused) this.pausedAt = t;
+    this.phase = { id, startedAt: t, endsAt: dur === null ? null : t + dur / this.speed };
+    try { next.enter?.(this); } catch (err) { this.onError(err, `enter fazy ${id}`); }
+    this.emit('phase', { id, round: this.round, durationMs: dur === null ? null : dur / this.speed });
+  }
+
+  tick(): void {
+    const t = this.now();
+    const dt = (t - this.lastTick) * this.speed;
+    this.lastTick = t;
+    if (this.paused) return;
+    const ph = this.currentPhase();
+    try { ph.tick?.(this, dt); } catch (err) { this.onError(err, `tick fazy ${ph.id}`); }
+    if (ph.allowAction) {
+      for (const o of this.map.objects) {
+        if (!isStationType(o.type)) continue;
+        try { STATIONS[o.type].tick?.(this, o, dt); } catch (err) { this.onError(err, `tick stacji ${o.id}`); }
+      }
+      this.posAcc += dt;
+      if (this.posAcc >= this.balance.positionsEveryMs) {
+        this.posAcc = 0;
+        this.emit('positions', { p: this.elves().map((p) => [p.id, p.x, p.y]) });
+      }
+    }
+    for (const p of this.players.values()) {
+      if (p.isBot) { try { tickBot(this, p); } catch (err) { this.onError(err, `bot ${p.nick}`); } }
+      else if (ph.allowAction && p.role === 'elf' && t - p.lastActiveAt > this.balance.idleAfterMs) this.stat(p, 'idleMs', dt);
+    }
+    if (this.phase.endsAt !== null && t >= this.phase.endsAt) this.go(ph.next(this));
+  }
+
+  /** Start partii z lobby. Zwraca null albo komunikat błędu. */
+  start(): string | null {
+    if (this.phase.id !== 'lobby') return 'partia już trwa';
+    const elves = this.elves();
+    if (elves.length < this.balance.lobbyMinElves) return `potrzeba co najmniej ${this.balance.lobbyMinElves} elfów`;
+    this.matchNo++;
+    this.seed = this.fixedSeed !== null ? this.fixedSeed + this.matchNo - 1 : Math.floor(Math.random() * 1e9);
+    this.rng = createRng(this.seed);
+    this.matchId = `${new Date(this.now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-s${this.seed}`;
+    this.round = 0;
+    this.vars = defaultGameVars();
+    this.toasts = [];
+    const spawns = [...this.map.spawns];
+    for (const p of this.players.values()) {
+      p.score = 0;
+      p.stats = {};
+      p.vars = defaultPlayerVars();
+      p.carry = null;
+      p.progress = null;
+      p.minigame = null;
+      p.lastActiveAt = this.now();
+      if (p.role === 'elf') {
+        const sp = spawns.shift() ?? this.freeSpawn();
+        if (sp) { p.x = sp[0]; p.y = sp[1]; }
+      }
+    }
+    this.emit('match_start', {
+      matchId: this.matchId, seed: this.seed, speed: this.speed,
+      players: this.playersList().map((p) => ({ pid: p.id, nick: p.nick, color: p.color, role: p.role, isBot: p.isBot, slot: p.slot })),
+    });
+    this.go(this.currentPhase().next(this));
+    return null;
+  }
+
+  /** Pomiń fazę. W lobby = start partii (z pełnym przygotowaniem). */
+  skip(): string | null {
+    if (this.phase.id === 'lobby') return this.start();
+    this.go(this.currentPhase().next(this));
+    return null;
+  }
+
+  setPaused(on: boolean): void {
+    if (on === this.paused) return;
+    const t = this.now();
+    if (on) this.pausedAt = t;
+    else if (this.phase.endsAt !== null) this.phase.endsAt += t - this.pausedAt;
+    this.paused = on;
+    this.lastTick = t;
+    this.emit(on ? 'pause' : 'resume', {});
+  }
+
+  toLobby(): void { this.go('lobby'); }
+
+  reset(): void {
+    this.players.clear();
+    this.go('lobby');
+    this.emit('reset', {});
+  }
+
+  teleport(pid: string, x: number, y: number): boolean {
+    const p = this.byId(pid);
+    if (!p || p.role !== 'elf' || !this.isFree(x, y, p.token)) return false;
+    p.x = x;
+    p.y = y;
+    return true;
+  }
+
+  // ================================================================ widoki
+
+  phaseView(): PhaseView {
+    const ref = this.paused ? this.pausedAt : this.now();
+    return { id: this.phase.id, title: this.currentPhase().title, remainingMs: this.phase.endsAt === null ? null : Math.max(0, this.phase.endsAt - ref), paused: this.paused };
+  }
+
+  /** Ekran telefonu: minigierka ma pierwszeństwo przed ekranem fazy. */
+  phoneScreen(p: Player): PhoneScreen {
+    const ph = this.currentPhase();
+    let body: ScreenBody;
+    if (p.role === 'lud') body = ph.ludPhone?.(this, p) ?? { kind: 'card', title: ph.title, text: 'Jesteś w Ludzie. Patrz na ekran gry.' };
+    else if (p.minigame) body = { kind: 'minigame', game: p.minigame.game, level: p.minigame.level, seed: p.minigame.seed, attempt: p.minigame.attempt };
+    else body = ph.phone(this, p);
+    const info = ph.phoneInfo?.(this, p) ?? (p.role === 'lud' ? 'Lud' : `${p.carry ? `niesiesz: ${p.carry}` : 'puste ręce'} · punkty ${p.score}`);
+    return { header: { title: ph.title, info, remainingMs: this.phaseView().remainingMs, nick: p.nick, color: p.color }, body };
+  }
+
+  defaultDpad(p: Player, hint: string): ScreenBody {
+    const label = this.actionLabel(p);
+    return { kind: 'dpad', label, actionEnabled: label !== null, hint };
+  }
+
+  hostState(stats: HostState['stats']): HostState {
+    const ph = this.currentPhase();
+    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? `runda ${this.round}` : 'czekamy na graczy', meters: [] };
+    const panel: Panel | null = ph.panel?.(this) ?? null;
+    const overlays: ObjectOverlay[] = [];
+    for (const o of this.map.objects) {
+      if (!isStationType(o.type)) continue;
+      const ov = STATIONS[o.type].overlay?.(this, o);
+      if (ov) overlays.push({ id: o.id, ...ov });
+    }
+    const players: PlayerView[] = this.elves().map((p) => ({
+      id: p.id, nick: p.nick, color: p.color, role: p.role, slot: p.slot, x: p.x, y: p.y, facing: p.facing,
+      connected: p.connected, isBot: p.isBot, rtt: p.rtt, carrySprite: p.carry ? `item.${p.carry}` : null,
+      badge: p.minigame ? '⛏️' : null, progress: p.progress, lastActionAt: p.lastActionAt, lastBumpAt: p.lastBumpAt,
+    }));
+    return {
+      phase: this.phaseView(), hud, panel, players, spectators: this.spectators().length, overlays,
+      dynamicTiles: [...this.dynamic].map(([k, sprite]) => { const [x, y] = k.split(',').map(Number) as [number, number]; return [x, y, sprite]; }),
+      toasts: this.toasts.filter((t) => t.until > this.now()).map(({ id, text, tone }) => ({ id, text, tone })), weatherFx: 'none', stats,
+    };
+  }
+
+  /** Pełny stan dla /admin (z punktami i zmiennymi, których TV nie pokazuje). */
+  adminState() {
+    return {
+      matchId: this.matchId, seed: this.seed, speed: this.speed, paused: this.paused, round: this.round, phase: this.phaseView(), vars: this.vars,
+      players: this.playersList().map((p) => ({
+        id: p.id, nick: p.nick, color: p.color, role: p.role, slot: p.slot, x: p.x, y: p.y, carry: p.carry, score: p.score,
+        connected: p.connected, isBot: p.isBot, rtt: p.rtt, minigame: p.minigame?.game ?? null,
+        idleS: Math.round((this.now() - p.lastActiveAt) / 1000), stats: p.stats, vars: p.vars,
+      })),
+    };
+  }
+}
+
+export function sanitizeNick(raw: string): string {
+  return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, NICK_MAX);
+}
+
+export const colorHex = (c: ColorId): string => COLORS[c].hex;

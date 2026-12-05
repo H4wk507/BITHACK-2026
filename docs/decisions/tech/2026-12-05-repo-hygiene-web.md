@@ -1,7 +1,7 @@
 # Co commitujemy i jak działają narzędzia (wersja webowa)
 
 Data: 2026-12-05
-Status: przyjęta
+Status: przyjęta; narzędzia w TypeScript wg tech/2026-12-05-typescript-core.md
 Autor: zespół (decyzja człowieka, zapisana przez agenta)
 Dotyczy: .gitignore, .editorconfig, .gitattributes, tools/, package.json
 

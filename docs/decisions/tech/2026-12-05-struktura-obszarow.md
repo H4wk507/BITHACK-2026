@@ -1,7 +1,7 @@
 # Obszary zamiast modułów Godota: stacje, fazy, minigierki jako osobne pliki
 
 Data: 2026-12-05
-Status: przyjęta
+Status: przyjęta; ścieżki plików wg tech/2026-12-05-typescript-core.md i AGENTS.md (sekcja „Obszary”)
 Autor: zespół (decyzja człowieka, zapisana przez agenta)
 Dotyczy: server/game/, public/js/, AGENTS.md (sekcja „Obszary”), etykiety mod:<obszar>
 

@@ -19,52 +19,43 @@
   h2 { margin:0; font-size:22px; color:var(--amber); }
   label { font-size:14px; color:var(--dim); }
   input { width:100%; font:inherit; font-size:22px; padding:12px; background:#1f150b; color:var(--ink); border:2px solid var(--dim); border-radius:6px; outline:none; user-select:text; -webkit-user-select:text; }
-  input:focus { border-color:var(--amber); }
   .colors { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
   .colors button { aspect-ratio:1; border-radius:10px; border:4px solid transparent; }
   .colors button.sel { border-color:var(--ink); transform:scale(1.06); }
   .colors button:disabled { opacity:.18; }
-  .big { font:inherit; font-size:22px; font-weight:bold; padding:18px; border:0; border-radius:8px; background:var(--amber); color:#140D06; }
+  .big { font:inherit; font-size:22px; font-weight:bold; padding:16px; border:0; border-radius:8px; background:var(--amber); color:#140D06; }
+  .big.alt { background:#3a2a18; color:var(--ink); font-size:18px; }
   .big:disabled { opacity:.4; }
   .err { color:#ff7b72; min-height:1.3em; font-size:15px; }
   .muted { color:var(--dim); font-size:14px; white-space:pre-line; }
-  .small { font:inherit; font-size:13px; padding:8px; background:transparent; color:var(--dim); border:2px solid #3a2a18; border-radius:6px; }
-
-  /* nagłówek gry */
   #head { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px; background:var(--me); color:#140D06; }
   #head .col { flex:1; min-width:0; }
   #head .ph { font-weight:bold; font-size:20px; letter-spacing:1px; }
   #head .inv { font-size:13px; opacity:.85; }
   #head .tm { font-size:26px; font-weight:bold; min-width:2.5ch; text-align:right; }
-
-  /* krzyżak + AKCJA */
   #dpadWrap { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
-  #dpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr); gap:8px; width:min(74vw, 40vh); aspect-ratio:1;
-    transform:rotate(45deg) scale(.86); }
+  #dpad { display:grid; grid-template-columns:repeat(3, 1fr); grid-template-rows:repeat(3, 1fr); gap:8px; width:min(74vw, 40vh); aspect-ratio:1; transform:rotate(45deg) scale(.86); }
   #dpad .dir { border:0; border-radius:14px; background:#2a1c0e; color:var(--me); box-shadow:inset 0 -6px 0 rgba(0,0,0,.35); touch-action:none; }
   #dpad .dir.down-pressed { background:var(--me); color:#140D06; box-shadow:none; }
   #dpad .hub { border-radius:50%; background:#1f150b; }
-  /* strzałka z trzonkiem rysowana w CSS, obrócona razem z krzyżakiem jak plansza izometryczna */
   #dpad .arr { display:block; width:46%; aspect-ratio:1; margin:auto; background:currentColor; clip-path:polygon(50% 0%, 100% 50%, 68% 50%, 68% 100%, 32% 100%, 32% 50%, 0% 50%); }
   #dpad .arr.right { transform:rotate(90deg); } #dpad .arr.down { transform:rotate(180deg); } #dpad .arr.left { transform:rotate(270deg); }
-  #act { font:inherit; font-size:26px; font-weight:bold; letter-spacing:2px; height:20vh; min-height:90px; border:0; border-radius:18px;
-    background:var(--me); color:#140D06; box-shadow:inset 0 -8px 0 rgba(0,0,0,.3); touch-action:none; }
+  #act { font:inherit; font-size:26px; font-weight:bold; letter-spacing:2px; height:20vh; min-height:90px; border:0; border-radius:18px; background:var(--me); color:#140D06; box-shadow:inset 0 -8px 0 rgba(0,0,0,.3); touch-action:none; }
   #act.down-pressed { filter:brightness(1.2); box-shadow:none; transform:translateY(3px); }
   #act.off { background:#3a2a18; color:var(--dim); }
   #hint { font-size:13px; color:var(--dim); text-align:center; min-height:2.6em; }
   .shake { animation:shake .18s; }
   @keyframes shake { 25% { translate:-8px 0; } 75% { translate:8px 0; } }
-
-  /* wybór */
   #options { display:flex; flex-direction:column; gap:10px; overflow:auto; }
   #options.row { flex-direction:row; }
-  #options.row button { flex:1; font-size:28px; padding:22px 0; }
-  #options button { font:inherit; font-size:22px; font-weight:bold; padding:16px; border:3px solid #3a2a18; border-radius:10px; background:#1f150b; color:var(--ink);
-    display:flex; align-items:center; gap:12px; }
+  #options.row button { flex:1; font-size:28px; padding:22px 0; justify-content:center; }
+  #options button { font:inherit; font-size:22px; font-weight:bold; padding:16px; border:3px solid #3a2a18; border-radius:10px; background:#1f150b; color:var(--ink); display:flex; align-items:center; gap:12px; }
   #options button .sw { width:22px; height:22px; border-radius:5px; flex:none; }
   #options button.sel { border-color:var(--amber); background:#3a2a18; }
-
   #cardText { font-size:20px; white-space:pre-line; }
+  #mgRoot { flex:1; position:relative; background:#1f150b; border-radius:14px; overflow:hidden; touch-action:none; }
+  .mg-target { position:absolute; width:96px; height:96px; font-size:52px; border:0; border-radius:16px; background:var(--me); touch-action:none; }
+  .mg-info { position:absolute; left:0; right:0; top:10px; text-align:center; font-size:18px; color:var(--dim); }
   #debug { display:none; position:fixed; left:0; right:0; bottom:0; max-height:40%; overflow:auto; background:rgba(0,0,0,.85); color:#9fe870; font-size:11px; padding:6px; white-space:pre-wrap; z-index:10; }
 </style>
 </head>
@@ -75,18 +66,18 @@
   <h1>NORMA</h1>
   <div class="muted">Wybierz nick i kolor. Potem patrz na wspólny ekran.</div>
   <label for="nick">Nick</label>
-  <input id="nick" maxlength="12" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia">
+  <input id="nick" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia">
   <label>Kolor</label>
   <div id="colors" class="colors"></div>
   <div id="err" class="err"></div>
-  <button id="go" class="big" disabled>DOŁĄCZ</button>
+  <button id="go" class="big" disabled>DOŁĄCZ JAKO ELF</button>
+  <button id="goLud" class="big alt" disabled>DOŁĄCZ JAKO LUD (widz)</button>
   <div id="count" class="muted"></div>
 </section>
 
 <section id="s-game" class="screen">
-  <div id="head"><div class="col"><div class="ph" id="hPhase"></div><div class="inv" id="hInv"></div></div><span class="tm" id="hTime"></span></div>
-
-  <div id="c-dpad" class="comp" style="display:contents">
+  <div id="head"><div class="col"><div class="ph" id="hPhase"></div><div class="inv" id="hInfo"></div></div><span class="tm" id="hTime"></span></div>
+  <div id="c-dpad" style="display:contents">
     <div id="dpadWrap">
       <div id="dpad">
         <i></i><button class="dir" data-dir="up" aria-label="góra"><span class="arr up"></span></button><i></i>
@@ -97,26 +88,16 @@
     <div id="hint"></div>
     <button id="act">AKCJA</button>
   </div>
-
-  <div id="c-choice" class="comp" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0">
-    <h2 id="chTitle"></h2>
-    <div class="muted" id="chText"></div>
-    <div id="options"></div>
-  </div>
-
-  <div id="c-card" class="comp" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center">
-    <h1 id="cardTitle"></h1>
-    <div id="cardText"></div>
+  <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
+  <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><h1 id="cardTitle"></h1><div id="cardText"></div></div>
+  <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0">
+    <div style="display:flex; align-items:center; gap:10px"><h2 id="mgTitle" style="flex:1"></h2><button id="mgCancel" class="big alt" style="padding:8px 14px">✕</button></div>
+    <div id="mgRoot"></div>
   </div>
 </section>
 
-<section id="s-msg" class="screen">
-  <h1 id="msgTitle"></h1>
-  <div class="muted" id="msgText"></div>
-  <button class="big" onclick="location.reload()">SPRÓBUJ PONOWNIE</button>
-</section>
-
+<section id="s-msg" class="screen"><h1 id="msgTitle"></h1><div class="muted" id="msgText"></div><button class="big" onclick="location.reload()">SPRÓBUJ PONOWNIE</button></section>
 <pre id="debug"></pre>
-<script type="module" src="js/phone.js"></script>
+<script type="module" src="build/phone.js"></script>
 </body>
 </html>

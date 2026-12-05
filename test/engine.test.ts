@@ -1,0 +1,143 @@
+// Testy rdzenia silnika (bez sieci, udawany zegar). Uruchom: npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sanitizeNick } from '../src/server/game/game.ts';
+import { BALANCE } from '../src/server/game/balance.ts';
+import { simulate } from '../tools/sim.ts';
+import { setup, standNextTo } from './helpers.ts';
+
+test('lobby: minimum elfów, kolory, Lud, blokada elfów w trakcie partii', () => {
+  const { g } = setup(1);
+  assert.match(g.start() ?? '', /co najmniej/);
+  assert.ok('error' in g.setProfile('tokentestA', 'X', 'red', 'elf'), 'zajęty kolor');
+  assert.ok(!('error' in g.setProfile('tokentestB', 'Y', 'blue', 'elf')));
+  assert.ok(!('error' in g.setProfile('tokentestL', 'Lud1', 'red', 'lud')), 'Lud może mieć dowolny kolor');
+  assert.equal(g.start(), null);
+  assert.equal(g.phase.id, 'runda');
+  const late = g.setProfile('tokentestC', 'Z', 'green', 'elf');
+  assert.ok('error' in late && late.error.code === 'in_progress');
+  assert.ok(!('error' in g.setProfile('tokentestD', 'W', 'green', 'lud')), 'Lud dołącza w trakcie');
+  assert.equal(g.spectators().length, 2);
+});
+
+test('ruch: kolizje, krawędź, limit szybkości, pauza i fazy bez ruchu', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  p(0).x = 0; p(0).y = 0;
+  clock.t += 100; assert.equal(g.move(tokens[0]!, 'up'), 'bump');
+  clock.t += 100; assert.equal(g.move(tokens[0]!, 'right'), 'moved');
+  assert.equal(g.move(tokens[0]!, 'right'), 'too_fast');
+  g.setPaused(true);
+  clock.t += 100; assert.equal(g.move(tokens[0]!, 'right'), 'locked', 'pauza blokuje ruch');
+  g.setPaused(false);
+  p(1).x = 2; p(1).y = 0;
+  clock.t += 100; assert.equal(g.move(tokens[0]!, 'right'), 'bump', 'nie wchodzimy na innego elfa');
+  assert.equal(g.move('nieznany', 'up'), 'not_joined');
+});
+
+test('minigierka: start przy stacji, odrzucenie za szybkiego wyniku, sukces daje punkt', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  assert.equal(g.action(tokens[0]!), 'station');
+  const m = p(0).minigame;
+  assert.ok(m && m.game === 'klik');
+  assert.equal(g.phoneScreen(p(0)).body.kind, 'minigame');
+  assert.equal(g.action(tokens[0]!), 'busy');
+  clock.t += 200;
+  assert.equal(g.minigameDone(tokens[0]!, m.attempt), 'rejected', 'za szybko');
+  assert.equal(p(0).score, 0);
+  g.action(tokens[0]!);
+  const m2 = p(0).minigame!;
+  clock.t += BALANCE.minigameMinMs + 10;
+  assert.equal(g.minigameDone(tokens[0]!, 'zle'), 'rejected', 'inne podejście');
+  g.action(tokens[0]!);
+  const m3 = p(0).minigame!;
+  clock.t += BALANCE.minigameMinMs + 10;
+  assert.equal(g.minigameDone(tokens[0]!, m3.attempt), 'ok');
+  assert.equal(p(0).score, BALANCE.chestPoints);
+  assert.equal(g.vars.chestsOpened, 1);
+  void m2;
+});
+
+test('minigierka: ruch przerywa, koniec fazy przerywa, odejście od stacji = odrzucenie', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  g.action(tokens[0]!);
+  clock.t += 100;
+  g.move(tokens[0]!, p(0).facing === 'down' ? 'up' : 'down');
+  assert.equal(p(0).minigame, null, 'ruch przerywa');
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  g.action(tokens[0]!);
+  const att = p(0).minigame!.attempt;
+  p(0).x = 7; p(0).y = 4; // teleport daleko
+  clock.t += BALANCE.minigameMinMs + 10;
+  assert.equal(g.minigameDone(tokens[0]!, att), 'rejected');
+  standNextTo(g, tokens[0]!, 'skrzynka1');
+  g.action(tokens[0]!);
+  g.skip();
+  assert.equal(p(0).minigame, null, 'zmiana fazy przerywa');
+});
+
+test('skip w lobby = pełny start (nowy seed, wyzerowane punkty)', () => {
+  const { g, p } = setup(2);
+  p(0).score = 99;
+  assert.equal(g.skip(), null);
+  assert.equal(g.phase.id, 'runda');
+  assert.equal(p(0).score, 0);
+  assert.ok(g.matchId);
+});
+
+test('pauza: czas fazy stoi, skip w pauzie nie daje fazie czasu pauzy', () => {
+  const { g, advance } = setup(2);
+  g.start();
+  const before = g.phaseView().remainingMs!;
+  g.setPaused(true);
+  advance(10_000);
+  assert.equal(g.phaseView().remainingMs, before);
+  g.skip(); // nowa runda w pauzie
+  const fresh = g.phaseView().remainingMs!;
+  advance(60_000);
+  g.setPaused(false);
+  assert.ok(g.phaseView().remainingMs! <= fresh, 'pauza nie wydłuża nowej fazy');
+});
+
+test('pełna partia: fazy do końca, ankieta, Lud widzi kartę, brak błędów', () => {
+  const { g, tokens, advance, errors, p } = setup(2);
+  g.setProfile('tokentestLud', 'Widz', 'red', 'lud');
+  g.start();
+  let guard = 0;
+  while (g.phase.id !== 'koniec' && guard++ < 100_000) advance(500);
+  assert.equal(g.phase.id, 'koniec');
+  assert.equal(g.round, BALANCE.rounds);
+  for (const v of ['5', '4', '3']) assert.equal(g.choose(tokens[0]!, v), 'ok');
+  assert.equal(g.choose(tokens[0]!, '5'), 'invalid', 'ankieta skończona');
+  assert.deepEqual(p(0).vars.survey, { fun: 5, clear: 4, again: 3 });
+  assert.equal(g.phoneScreen(p(0)).body.kind, 'card');
+  const lud = g.get('tokentestLud')!;
+  assert.equal(g.phoneScreen(lud).body.kind, 'card');
+  assert.deepEqual(errors, []);
+});
+
+test('widoki: stan TV ma HUD, nakładki i graczy bez punktów', () => {
+  const { g } = setup(2);
+  g.start();
+  const s = g.hostState({ conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 });
+  assert.equal(s.players.length, 2);
+  assert.ok(s.hud.meters.length >= 1);
+  assert.ok(!('score' in (s.players[0] as object)), 'TV nie zna punktów');
+});
+
+test('symulacja botów: bez błędów i powtarzalna', () => {
+  const a = simulate(42);
+  const b = simulate(42);
+  assert.deepEqual(a.errors, []);
+  assert.deepEqual(a.scores, b.scores);
+  assert.ok(a.scores.some((s) => s > 0), 'boty coś zdobyły (minigierki działają)');
+});
+
+test('nick: czyszczenie i limit', () => {
+  assert.equal(sanitizeNick('  <b>Wasia</b>\n '), 'bWasia/b');
+  assert.equal(sanitizeNick('x'.repeat(40)).length, 12);
+});
