@@ -93,7 +93,7 @@ function renderScreen(s: PhoneScreen): void {
   st.endsAt = h.remainingMs === null ? null : performance.now() + h.remainingMs;
   st.pausedMs = h.paused ? h.remainingMs : null; // pauza: zegar stoi
   tickTimer();
-  for (const k of ['dpad', 'choice', 'card', 'minigame'] as const) $(`c-${k}`).style.display = k === s.body.kind ? (k === 'dpad' ? 'contents' : 'flex') : 'none';
+  for (const k of ['dpad', 'choice', 'card', 'minigame'] as const) $(`c-${k}`).style.display = k === s.body.kind ? 'flex' : 'none';
   if (s.body.kind !== 'minigame') unmountMinigame();
   if (s.body.kind !== 'dpad') dpad.releaseAll();
   switch (s.body.kind) {
@@ -145,9 +145,30 @@ $('goLud').addEventListener('click', () => join('lud'));
 // ------------------------------------------------------------------ blokady gestów i klawiatura (test na laptopie)
 document.addEventListener('touchmove', (e) => { if ((e.target as HTMLElement).closest('#s-game')) e.preventDefault(); }, { passive: false });
 // iPhone Safari ignoruje user-scalable=no (od iOS 10), więc blokujemy powiększanie sami:
-// gesty szczypania (gesture*) i dotyk dwoma palcami; podwójne tapnięcie wyłącza touch-action:manipulation w join.html.
+// gesty szczypania (gesture*) i dotyk dwoma palcami; podwójne tapnięcie wyłącza touch-action w join.html
+// (manipulation na całej stronie, none na ekranie gry).
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// Podwójne tapnięcie: touch-action:none na całym ekranie gry (join.html) + blokada domyślnego dblclick.
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+// Gdyby iPhone jednak coś powiększył lub przewinął (obrót, powrót do karty, klawiatura): wracamy do skali 1 i (0, 0).
+// Podmiana treści meta viewport (na równoważną) zmusza Safari do ponownego przeliczenia skali.
+const viewportMeta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+let viewportFlip = false;
+function resetZoom(): void {
+  if (document.activeElement instanceof HTMLInputElement) return; // nie przeszkadzamy w pisaniu nicku
+  if (viewportMeta) {
+    viewportFlip = !viewportFlip;
+    viewportMeta.content = viewportMeta.content.replace(/maximum-scale=1(\.0)?/, viewportFlip ? 'maximum-scale=1.0' : 'maximum-scale=1');
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('orientationchange', () => { resetZoom(); setTimeout(resetZoom, 300); });
+window.addEventListener('pageshow', resetZoom);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resetZoom(); });
+window.visualViewport?.addEventListener('resize', () => {
+  if ($('s-game').classList.contains('on') && (window.visualViewport?.scale ?? 1) > 1.01) resetZoom();
+});
 document.addEventListener('contextmenu', (e) => { if ((e.target as HTMLElement).closest('#s-game')) e.preventDefault(); });
 window.addEventListener('keydown', (e) => {
   if (!$('s-game').classList.contains('on')) return;
