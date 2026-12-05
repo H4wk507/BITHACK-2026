@@ -1,5 +1,7 @@
 # Grafiki: jak podmienić placeholdery na własne
 
+Instrukcja dla LibreSprite (rozmiary, szablony, paleta): [`public/assets/README.md`](../public/assets/README.md).
+
 Wszystkie grafiki są w `public/assets/`, a ich spis w `public/assets/manifest.json`.
 Obecne pliki to proste placeholdery z `tools/make-placeholders.ts`. Podmieniacie je, zapisując własny PNG **pod tą samą nazwą**. Kod nie wymaga zmian.
 
