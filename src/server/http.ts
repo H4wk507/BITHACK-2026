@@ -5,7 +5,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { z } from 'zod';
 import { LOG_LEVELS } from '../shared/constants.ts';
-import { AdminCmdSchema } from '../shared/protocol.ts';
+import { AdminCmdSchema, type AdminState } from '../shared/protocol.ts';
 import { config } from './config.ts';
 import { log, LOG_FILE, problems, errInfo } from './log.ts';
 import type { Game } from './game/game.ts';
@@ -81,7 +81,8 @@ export function createHttpServer(deps: { game: () => Game; hub: () => Hub; match
         if (pathname === '/admin') return serveFile(res, 'admin.html');
         if (pathname === '/admin/state') {
           const ml = deps.matchLog();
-          return json(res, 200, { game: deps.game().adminState(), net: deps.hub().netInfo(), recent: ml.recent.slice(-40), matchFile: ml.file(), problems: problems.slice(-15), logFile: LOG_FILE, hostKey: config.hostKey });
+          const state: AdminState = { game: deps.game().adminState(), net: deps.hub().netInfo(), recent: ml.recent.slice(-40), matchFile: ml.file(), problems: problems.slice(-15), logFile: LOG_FILE, hostKey: config.hostKey };
+          return json(res, 200, state);
         }
         if (pathname === '/admin/cmd' && req.method === 'POST') {
           const bad = adminRequestOk(req);

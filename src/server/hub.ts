@@ -24,6 +24,9 @@ interface ConnMeta {
   token: string | null;
   rtt: number | null;
   alive: boolean;
+  /** Limit logów od klienta (okno 10 s). */
+  logWindowAt: number;
+  logCount: number;
 }
 type Conn = WebSocket & { meta: ConnMeta };
 type Msg<T extends ClientMessage['t']> = Extract<ClientMessage, { t: T }>;
@@ -177,7 +180,13 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
 
     move(ws, msg) {
       const res = game.move(ws.meta.token ?? '', msg.dir);
-      if (res === 'not_joined') { toPhone(ws, { t: 'error', code: 'not_joined', msg: 'Najpierw dołącz do gry.' }); toPhone(ws, lobbyMsg(ws.meta.token)); return; }
+      if (res === 'not_joined') {
+        // Lud (widz) też dostaje 'not_joined' z ruchu: nie wyrzucamy go do ekranu profilu.
+        if (game.get(ws.meta.token)) return;
+        toPhone(ws, { t: 'error', code: 'not_joined', msg: 'Najpierw dołącz do gry.' });
+        toPhone(ws, lobbyMsg(ws.meta.token));
+        return;
+      }
       if (res === 'too_fast') { stats.tooFast++; return; }
       if (res === 'bump') toPhone(ws, { t: 'bump', reason: 'przeszkoda' });
       if (ws.meta.token) pushScreen(ws.meta.token);
@@ -214,6 +223,10 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
 
     log(ws, msg) {
       const m = ws.meta;
+      // Limit: telefon nie może zasypać logu i panelu problemów na TV.
+      const now = Date.now();
+      if (now - m.logWindowAt > 10_000) { m.logWindowAt = now; m.logCount = 0; }
+      if (++m.logCount > config.clientLogsPer10s) { if (m.logCount === config.clientLogsPer10s + 1) log('warn', 'net', 'za dużo logów od klienta, pomijam', { conn: m.cid }); return; }
       const who = m.role === 'player' ? `phone:${game.get(m.token)?.nick ?? m.cid}` : `${m.role ?? 'klient'}:${m.cid}`;
       log(msg.level, who, msg.msg.slice(0, 500), msg.data);
     },
@@ -268,9 +281,10 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
           lastScreen.delete(p.token);
           log('info', 'game', `usunięto rozłączonego: ${p.nick}`);
         }
+        pushLobbyToUnjoined();
         return { ok: true };
-      case 'add_bot': { const r = addBot(game); return 'error' in r ? { ok: false, error: r.error } : { ok: true }; }
-      case 'remove_bots': for (const p of game.playersList()) if (p.isBot) game.remove(p.token); return { ok: true };
+      case 'add_bot': { const r = addBot(game); pushLobbyToUnjoined(); return 'error' in r ? { ok: false, error: r.error } : { ok: true }; }
+      case 'remove_bots': for (const p of game.playersList()) if (p.isBot) game.remove(p.token); pushLobbyToUnjoined(); return { ok: true };
       case 'new_map':
         if (game.phase.id !== 'lobby') return { ok: false, error: 'nowa mapa tylko w lobby' };
         game.setMap(generateMap(c.seed ?? Math.floor(Math.random() * 1e9), mapFallback));
@@ -278,7 +292,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         return { ok: true };
       case 'teleport': return game.teleport(c.pid, c.x, c.y) ? { ok: true } : { ok: false, error: 'pole zajęte albo zły gracz' };
       case 'score': { const p = game.byId(c.pid); if (!p) return { ok: false, error: 'nie ma gracza' }; game.addScore(p, c.delta, 'admin'); return { ok: true }; }
-      case 'speed': game.speed = c.value; return { ok: true };
+      case 'speed': game.setSpeed(c.value); return { ok: true };
     }
   }
 
@@ -287,7 +301,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
     const ws = raw as Conn;
     ws.meta = {
       cid: nextCid++, ip: String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '?'), local: isLocalRequest(req),
-      via: req.headers['cf-ray'] ? 'tunel' : 'lan', role: null, token: null, rtt: null, alive: true,
+      via: req.headers['cf-ray'] ? 'tunel' : 'lan', role: null, token: null, rtt: null, alive: true, logWindowAt: 0, logCount: 0,
     };
     conns.add(ws);
     log('debug', 'net', 'połączenie', { conn: ws.meta.cid, via: ws.meta.via });
@@ -350,7 +364,9 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       try { ws.ping(); } catch { /* zamknięte */ }
       rawSend(ws, JSON.stringify({ t: 'ping', ts: now, rtt: ws.meta.rtt }));
     }
-    for (const p of game.dropStale(config.dropDisconnectedAfterMs)) log('info', 'game', `usunięto ${p.nick} po czasie bez połączenia`);
+    const dropped = game.dropStale(config.dropDisconnectedAfterMs);
+    for (const p of dropped) log('info', 'game', `usunięto ${p.nick} po czasie bez połączenia`);
+    if (dropped.length) pushLobbyToUnjoined();
   }, config.pingEveryMs);
 
   return {

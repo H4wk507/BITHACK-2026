@@ -144,7 +144,26 @@ export const AdminCmdSchema = z.discriminatedUnion('cmd', [
   z.object({ cmd: z.literal('speed'), value: z.number().min(0.25).max(20) }),
 ]);
 export type AdminCmd = z.infer<typeof AdminCmdSchema>;
-export type CmdResult = { ok: true } | { ok: false; error: string };
+export const CmdResultSchema = z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), error: z.string() })]);
+export type CmdResult = z.infer<typeof CmdResultSchema>;
+
+/** GET /admin/state (panel admina). */
+export const AdminPlayerSchema = z.object({
+  id: z.string(), nick: z.string(), color, role: z.enum(ROLES), slot: z.number().int().nullable(), x: z.number().int(), y: z.number().int(),
+  carry: z.string().nullable(), score: z.number(), connected: z.boolean(), isBot: z.boolean(), rtt: z.number().nullable(),
+  minigame: z.string().nullable(), idleS: z.number().int(), stats: z.record(z.string(), z.number()), vars: z.unknown(),
+});
+export const AdminStateSchema = z.object({
+  game: z.object({
+    matchId: z.string().nullable(), seed: z.number(), speed: z.number(), paused: z.boolean(), round: z.number().int(),
+    phase: PhaseViewSchema, vars: z.unknown(), players: z.array(AdminPlayerSchema),
+  }),
+  net: z.object({ conns: z.number().int(), hosts: z.number().int(), stats: NetStatsSchema, qr: QrInfoSchema.nullable() }),
+  recent: z.array(z.looseObject({ ms: z.number(), type: z.string(), round: z.number(), phase: z.string() })),
+  problems: z.array(ProblemSchema),
+  matchFile: z.string().nullable(), logFile: z.string(), hostKey: z.string(),
+});
+export type AdminState = z.infer<typeof AdminStateSchema>;
 
 /** Walidacja wiadomości od klienta: zwraca wiadomość albo opis błędu (do logów). */
 export function parseClientMessage(raw: unknown): { ok: true; msg: ClientMessage } | { ok: false; error: string } {

@@ -3,7 +3,7 @@ import type { MinigameScreen } from '../../../shared/screens.ts';
 import { $, type NetClient } from '../../common/net.ts';
 import { MINIGAMES } from '../minigames/index.ts';
 
-let current: { attempt: string; cleanup: () => void } | null = null;
+let current: { attempt: string; cleanup: () => void; unsent: boolean } | null = null;
 
 function rngFrom(seed: number): () => number {
   let a = seed >>> 0;
@@ -16,7 +16,12 @@ function rngFrom(seed: number): () => number {
 }
 
 export function renderMinigame(s: MinigameScreen, client: NetClient, buzz: (ms: number | number[]) => void): void {
-  if (current?.attempt === s.attempt) return; // ta sama minigierka już działa
+  if (current?.attempt === s.attempt) {
+    // Ta sama minigierka już działa. Jeśli wynik nie doszedł (zerwane połączenie), serwer po powrocie
+    // przysyła ten sam ekran: wysyłamy wynik ponownie.
+    if (current.unsent) current.unsent = !client.send({ t: 'minigame_done', attempt: s.attempt });
+    return;
+  }
   unmountMinigame();
   const def = MINIGAMES[s.game];
   const root = $('mgRoot');
@@ -35,10 +40,10 @@ export function renderMinigame(s: MinigameScreen, client: NetClient, buzz: (ms: 
       if (finished) return;
       finished = true;
       buzz([20, 40, 60]);
-      client.send({ t: 'minigame_done', attempt: s.attempt });
+      if (current) current.unsent = !client.send({ t: 'minigame_done', attempt: s.attempt });
     },
   });
-  current = { attempt: s.attempt, cleanup };
+  current = { attempt: s.attempt, cleanup, unsent: false };
   $('mgCancel').onclick = () => client.send({ t: 'minigame_cancel', attempt: s.attempt });
 }
 

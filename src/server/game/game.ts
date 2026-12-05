@@ -314,13 +314,15 @@ export class Game {
     this.emit('minigame_start', { pid: p.id, game, level, attempt, station: obj.id });
   }
 
-  minigameDone(token: string, attempt: string): 'ok' | 'rejected' {
+  minigameDone(token: string, attempt: string): 'ok' | 'rejected' | 'pending' {
     const p = this.get(token);
     const m = p?.minigame;
     if (!p || !m) return 'rejected';
     const reject = (reason: string): 'rejected' => { p.minigame = null; this.emit('minigame_rejected', { pid: p.id, reason }); return 'rejected'; };
     if (m.attempt !== attempt) return reject('inne podejście');
-    if (this.paused || !this.currentPhase().allowAction) return reject('faza bez akcji');
+    // Pauza nie kasuje pracy gracza: wynik czeka i zostaje zaliczony po wznowieniu (setPaused).
+    if (this.paused) { m.doneWhilePaused = true; return 'pending'; }
+    if (!this.currentPhase().allowAction) return reject('faza bez akcji');
     const ms = (this.now() - m.startedAt) * this.speed;
     if (ms < this.balance.minigameMinMs) return reject(`za szybko (${Math.round(ms)} ms)`);
     const obj = this.objectById(m.stationId);
@@ -349,6 +351,7 @@ export class Game {
     const t = this.now();
     // W pauzie nowa faza zaczyna liczyć czas od wznowienia (nie dostaje czasu pauzy gratis).
     if (this.paused) this.pausedAt = t;
+    if (id === 'lobby') { this.clearMatchState(); this.matchId = null; }
     this.phase = { id, startedAt: t, endsAt: dur === null ? null : t + dur / this.speed };
     try { next.enter?.(this); } catch (err) { this.onError(err, `enter fazy ${id}`); }
     this.emit('phase', { id, round: this.round, durationMs: dur === null ? null : dur / this.speed });
@@ -374,7 +377,7 @@ export class Game {
     }
     for (const p of this.players.values()) {
       if (p.isBot) { try { tickBot(this, p); } catch (err) { this.onError(err, `bot ${p.nick}`); } }
-      else if (ph.allowAction && p.role === 'elf' && t - p.lastActiveAt > this.balance.idleAfterMs) this.stat(p, 'idleMs', dt);
+      else if (ph.allowAction && p.role === 'elf' && (t - p.lastActiveAt) * this.speed > this.balance.idleAfterMs) this.stat(p, 'idleMs', dt);
     }
     if (this.phase.endsAt !== null && t >= this.phase.endsAt) this.go(ph.next(this));
   }
@@ -388,9 +391,7 @@ export class Game {
     this.seed = this.fixedSeed !== null ? this.fixedSeed + this.matchNo - 1 : Math.floor(Math.random() * 1e9);
     this.rng = createRng(this.seed);
     this.matchId = `${new Date(this.now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-s${this.seed}`;
-    this.round = 0;
-    this.vars = defaultGameVars();
-    this.toasts = [];
+    this.clearMatchState();
     const spawns = [...this.map.spawns];
     for (const p of this.players.values()) {
       p.score = 0;
@@ -424,13 +425,34 @@ export class Game {
     if (on === this.paused) return;
     const t = this.now();
     if (on) this.pausedAt = t;
-    else if (this.phase.endsAt !== null) this.phase.endsAt += t - this.pausedAt;
+    else {
+      const pauseMs = t - this.pausedAt;
+      if (this.phase.endsAt !== null) this.phase.endsAt += pauseMs;
+      // Czas pauzy nie liczy się do minimalnego czasu minigierki.
+      for (const p of this.players.values()) if (p.minigame) p.minigame.startedAt += pauseMs;
+    }
     this.paused = on;
     this.lastTick = t;
     this.emit(on ? 'pause' : 'resume', {});
+    if (!on) for (const p of this.players.values()) if (p.minigame?.doneWhilePaused) this.minigameDone(p.token, p.minigame.attempt);
   }
 
   toLobby(): void { this.go('lobby'); }
+
+  /** Stan jednej partii: czyszczony na starcie partii i po powrocie do lobby. */
+  private clearMatchState(): void {
+    this.round = 0;
+    this.vars = defaultGameVars();
+    this.toasts = [];
+    this.dynamic.clear();
+  }
+
+  /** Zmiana prędkości gry: pozostały czas fazy przeliczony na nową prędkość. */
+  setSpeed(value: number): void {
+    const t = this.paused ? this.pausedAt : this.now();
+    if (this.phase.endsAt !== null) this.phase.endsAt = t + ((this.phase.endsAt - t) * this.speed) / value;
+    this.speed = value;
+  }
 
   reset(): void {
     this.players.clear();
@@ -461,7 +483,7 @@ export class Game {
     else if (p.minigame) body = { kind: 'minigame', game: p.minigame.game, level: p.minigame.level, seed: p.minigame.seed, attempt: p.minigame.attempt };
     else body = ph.phone(this, p);
     const info = ph.phoneInfo?.(this, p) ?? (p.role === 'lud' ? 'Lud' : `${p.carry ? `niesiesz: ${p.carry}` : 'puste ręce'} · punkty ${p.score}`);
-    return { header: { title: ph.title, info, remainingMs: this.phaseView().remainingMs, nick: p.nick, color: p.color }, body };
+    return { header: { title: ph.title, info, remainingMs: this.phaseView().remainingMs, paused: this.paused, nick: p.nick, color: p.color }, body };
   }
 
   defaultDpad(p: Player, hint: string): ScreenBody {

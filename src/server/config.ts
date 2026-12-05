@@ -28,6 +28,8 @@ export const config = {
   tickMs: 50,
   pingEveryMs: 2000,
   dropDisconnectedAfterMs: 120_000,
+  /** Maks. wiadomości `log` od jednego klienta na 10 s. */
+  clientLogsPer10s: 30,
   playerMaxBytes: 8 * 1024,
   hostMaxBytes: 6 * 1024 * 1024,
   beaconsPerMinute: 120,
