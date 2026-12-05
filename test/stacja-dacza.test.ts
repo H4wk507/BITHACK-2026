@@ -10,7 +10,9 @@ function withDachas(elves = 2) {
   for (let i = 0; i < elves; i++) {
     const slot = s.p(i).slot;
     assert.ok(slot !== null);
-    assert.ok(s.g.addObject({ id: `dacza${slot}`, type: 'dacza', x: 4 + i * 3, y: 0, w: 1, h: 1, blocking: true, slot }));
+    const onMap = s.g.objectById(`dacza${slot}`);
+    if (onMap) assert.equal(onMap.slot, slot, 'dacza z mapy (R5) ma slot właściciela');
+    else assert.ok(s.g.addObject({ id: `dacza${slot}`, type: 'dacza', x: 4 + i * 3, y: 0, w: 1, h: 1, blocking: true, slot }));
   }
   const stashed: GameEvents['gift_stashed'][] = [];
   const blocked: GameEvents['blocked'][] = [];
