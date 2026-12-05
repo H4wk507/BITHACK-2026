@@ -7,33 +7,38 @@
 <title>NORMA · pilot</title>
 <link rel="stylesheet" href="assets/ui/pixel.css">
 <style>
-  :root { --bg:#140D06; --ink:#F3E6C8; --dim:#A67C4E; --amber:#FFB000; --me:#FFB000; }
+  /* Styl pikselowy: tokeny i komponenty z assets/ui/pixel.css (body.px-ui). Tu tylko układ telefonu. */
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:18px/1.35 ui-monospace, Menlo, Consolas, monospace; overscroll-behavior:none; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overscroll-behavior:none; }
   body { display:flex; flex-direction:column; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
-  .bar { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; font-size:13px; color:var(--dim); border-bottom:2px solid #2a1c0e; }
-  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#666; margin-right:6px; vertical-align:middle; }
-  .dot.open { background:#46a758; } .dot.connecting { background:#f5c518; } .dot.closed { background:#e5484d; }
+  .bar { display:flex; justify-content:space-between; align-items:center; padding:6px 14px; font-size:16px; color:var(--dim); background:var(--bg-2); border-bottom:var(--px) solid var(--black); box-shadow:0 2px 0 var(--line); }
+  .dot { display:inline-block; width:12px; height:12px; background:var(--coal); border:2px solid var(--black); margin-right:8px; vertical-align:-1px; }
+  .dot.open { background:var(--green); } .dot.connecting { background:var(--amber); } .dot.closed { background:var(--red); }
   .screen { flex:1; display:none; flex-direction:column; padding:14px; gap:12px; min-height:0; }
   .screen.on { display:flex; }
-  h1 { margin:4px 0 0; font-size:28px; color:var(--amber); letter-spacing:2px; }
-  h2 { margin:0; font-size:22px; color:var(--amber); }
-  label { font-size:14px; color:var(--dim); }
-  input { width:100%; font:inherit; font-size:22px; padding:12px; background:#1f150b; color:var(--ink); border:2px solid var(--dim); border-radius:6px; outline:none; user-select:text; -webkit-user-select:text; }
-  .colors { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
-  .colors button { aspect-ratio:1; border-radius:10px; border:4px solid transparent; }
-  .colors button.sel { border-color:var(--ink); transform:scale(1.06); }
-  .colors button:disabled { opacity:.18; }
-  .big { font:inherit; font-size:22px; font-weight:bold; padding:16px; border:0; border-radius:8px; background:var(--amber); color:#140D06; }
-  .big.alt { background:#3a2a18; color:var(--ink); font-size:18px; }
-  .big:disabled { opacity:.4; }
-  .err { color:#ff7b72; min-height:1.3em; font-size:15px; }
-  .muted { color:var(--dim); font-size:14px; white-space:pre-line; }
-  #head { display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px; background:var(--me); color:#140D06; }
+  #s-profile { gap:10px; overflow:auto; }
+  #s-profile .px-title { font-size:56px; margin-top:6px; }
+  label { font-family:var(--px-font-head); font-size:22px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin-top:4px; }
+  #nick { font-size:24px; }
+  .colors { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; padding:0 4px 4px 0; }
+  .colors button { aspect-ratio:1; min-height:44px; border:var(--px) solid var(--black); box-shadow:var(--px-bevel), var(--px-shadow); cursor:pointer; }
+  .colors button:active { transform:translate(2px, 2px); box-shadow:var(--px-shadow-sm); }
+  .colors button.sel { outline:var(--px) solid var(--ink); outline-offset:3px; transform:translate(2px, 2px); box-shadow:var(--px-bevel), var(--px-shadow-sm); }
+  .colors button:disabled { opacity:.25; box-shadow:none; cursor:default;
+    background-image:conic-gradient(rgba(0,0,0,.5) 25%, transparent 0 50%, rgba(0,0,0,.5) 0 75%, transparent 0); background-size:8px 8px; }
+  /* pixel.css: „.px-ui button { font-family:inherit }” przebija .px-btn – przywracamy font nagłówków przyciskom. */
+  .px-ui .px-btn { font-family:var(--px-font-head); }
+  .big { font-size:26px; padding:14px 16px; }
+  .big.px-btn--alt { font-size:22px; }
+  .err { color:var(--red); min-height:1.3em; font-size:16px; text-shadow:1px 1px 0 var(--black); }
+  .muted { color:var(--dim); font-size:16px; white-space:pre-line; }
+  /* Nagłówek gry: belka w kolorze gracza z pikselową ramką. */
+  #head { display:flex; align-items:center; gap:10px; padding:6px 12px; background:var(--me); color:var(--bg); border:var(--px) solid var(--black); box-shadow:var(--px-bevel), var(--px-shadow); margin:0 4px 4px 0; }
   #head .col { flex:1; min-width:0; }
-  #head .ph { font-weight:bold; font-size:20px; letter-spacing:1px; }
-  #head .inv { font-size:13px; opacity:.85; }
-  #head .tm { font-size:26px; font-weight:bold; min-width:2.5ch; text-align:right; }
+  #head .ph { font-family:var(--px-font-head); font-size:30px; line-height:1; letter-spacing:.06em; text-transform:uppercase; }
+  #head .inv { font-size:16px; font-weight:600; }
+  #head .tm { font-family:var(--px-font-head); font-size:44px; line-height:1; min-width:2ch; text-align:right; font-variant-numeric:tabular-nums; }
+  #head .tm:empty { display:none; }
   /* Ruch: joystick (lewa/dolna część) + AKCJA (prawa). Piksel-art: koła rysowane na <canvas> w niskiej rozdzielczości. */
   #c-dpad { flex:1; min-height:0; display:flex; flex-direction:column; gap:8px; }
   #pad { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas:"stick act"; gap:12px; align-items:end; }
@@ -48,26 +53,37 @@
   /* AKCJA = .px-btn.px-btn--me z pixel.css (ramka, cień, wciśnięcie, .is-off); tu tylko rozmiar i układ. */
   #act { grid-area:act; font-size:clamp(28px, 9vmin, 44px); line-height:1; overflow-wrap:anywhere; text-align:center;
     height:min(220px, 100%); min-height:96px; margin:0 4px 10px 0; padding:8px; touch-action:none; }
-  #hint { font-size:15px; color:var(--dim); text-align:center; min-height:2.6em; }
-  .shake { animation:shake .18s; }
+  #hint { font-size:17px; color:var(--dim); text-align:center; min-height:2.6em; }
+  .shake { animation:shake .18s steps(4); }
   @keyframes shake { 25% { translate:-8px 0; } 75% { translate:8px 0; } }
-  #options { display:flex; flex-direction:column; gap:10px; overflow:auto; }
+  /* Wybór (głosowanie, pogoda): duże pikselowe przyciski, wybrany = amber z obwódką. */
+  #c-choice .px-title { font-size:34px; }
+  #options { display:flex; flex-direction:column; gap:14px; overflow:auto; padding:0 6px 6px 0; }
   #options.row { flex-direction:row; }
-  #options.row button { flex:1; font-size:28px; padding:22px 0; justify-content:center; }
-  #options button { font:inherit; font-size:22px; font-weight:bold; padding:16px; border:3px solid #3a2a18; border-radius:10px; background:#1f150b; color:var(--ink); display:flex; align-items:center; gap:12px; }
-  #options button .sw { width:22px; height:22px; border-radius:5px; flex:none; }
-  #options button.sel { border-color:var(--amber); background:#3a2a18; }
-  #cardText { font-size:20px; white-space:pre-line; }
-  #mgRoot { flex:1; position:relative; background:#1f150b; border-radius:14px; overflow:hidden; touch-action:none; }
-  .mg-target { position:absolute; width:96px; height:96px; font-size:52px; border:0; border-radius:16px; background:var(--me); touch-action:none; }
+  #options.row button { flex:1; font-size:36px; padding:22px 0; justify-content:center; }
+  #options button { justify-content:flex-start; gap:12px; font-size:26px; padding:14px 16px; text-transform:none; text-align:left; line-height:1.1; }
+  #options button .sw { width:26px; height:26px; }
+  #options button.sel { --btn-bg:var(--amber); --btn-ink:var(--bg); outline:var(--px) solid var(--ink); outline-offset:2px; }
+  /* Karta (lobby, wynik, „patrz na ekran”): kartka papieru. */
+  #c-card .px-card { margin:0 4px 4px 0; }
+  #c-card .px-title { font-size:40px; }
+  #cardText { font-size:20px; white-space:pre-line; margin-top:10px; }
+  /* Minigierka: pasek tytułowy + pole gry w ramce. */
+  #mgBar { display:flex; align-items:center; gap:10px; }
+  #mgTitle { flex:1; font-size:30px; }
+  #mgCancel { min-width:52px; min-height:48px; padding:4px 12px; font-size:24px; }
+  #mgRoot { flex:1; position:relative; background:var(--bg-2); border:var(--px) solid var(--black); box-shadow:inset 0 0 0 2px var(--line), var(--px-shadow); margin:0 4px 4px 0; overflow:hidden; touch-action:none; }
+  .mg-target { position:absolute; width:96px; height:96px; font-size:52px; border:var(--px) solid var(--black); background:var(--me); box-shadow:var(--px-bevel), var(--px-shadow); touch-action:none; }
+  .mg-target:active { transform:translate(2px, 2px); box-shadow:var(--px-shadow-sm); }
   .mg-info { position:absolute; left:0; right:0; top:10px; text-align:center; font-size:18px; color:var(--dim); }
-  /* Sukces minigierki: krótki błysk „✔ GOTOWE!” nad minigierką, zanim telefon wróci do krzyżaka. */
-  #mgOk { position:absolute; inset:0; z-index:5; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:14px; background:var(--me); color:#140D06; text-align:center; pointer-events:auto; }
-  #mgOk.on { display:flex; animation:mgOk .45s ease-out both; }
-  #mgOk .ic { font-size:clamp(64px, 22vmin, 140px); line-height:1; font-weight:bold; animation:mgOkPop .3s cubic-bezier(.3,1.6,.5,1) both; }
-  #mgOk .tx { font-size:clamp(30px, 9vmin, 52px); font-weight:bold; letter-spacing:3px; }
+  /* Sukces minigierki: krótki błysk „✔ GOTOWE!” nad minigierką, zanim telefon wróci do joysticka. */
+  #mgOk { position:absolute; inset:0; z-index:5; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:var(--me); color:var(--bg); border:var(--px) solid var(--black); box-shadow:var(--px-bevel); text-align:center; pointer-events:auto; }
+  #mgOk.on { display:flex; animation:mgOk .45s steps(3) both; }
+  #mgOk .ic { font-size:clamp(64px, 22vmin, 140px); line-height:1; font-weight:bold; animation:mgOkPop .3s steps(4) both; }
+  #mgOk .tx { font-family:var(--px-font-head); font-size:clamp(40px, 12vmin, 72px); letter-spacing:.08em; text-shadow:2px 2px 0 rgba(0,0,0,.25); }
   @keyframes mgOk { 0% { opacity:0; } 15% { opacity:1; } 100% { opacity:1; } }
   @keyframes mgOkPop { 0% { transform:scale(.3); } 100% { transform:scale(1); } }
+  #s-msg .px-title { font-size:40px; }
   /* Gra: nic nie przewija się ani nie powiększa (obrót ekranu, iOS powiększa tekst po obrocie). */
   html { -webkit-text-size-adjust:100%; text-size-adjust:100%; touch-action:manipulation; } /* bez powiększania podwójnym tapnięciem (iOS) */
   html:has(#s-game.on), html:has(#s-game.on) body { overflow:hidden; touch-action:none; }
@@ -75,13 +91,13 @@
   @media (orientation:landscape) and (max-height:520px) {
     .bar { padding:3px 12px; }
     #s-game { padding:6px 10px; gap:6px; }
-    #head { padding:3px 10px; }
-    #head .ph { font-size:16px; }
-    #head .inv { font-size:12px; }
-    #head .tm { font-size:20px; }
+    #head { padding:2px 10px; }
+    #head .ph { font-size:22px; }
+    #head .inv { font-size:14px; }
+    #head .tm { font-size:30px; }
     #c-minigame { gap:6px !important; }
-    #mgTitle { font-size:18px; }
-    #mgCancel { padding:4px 14px !important; min-height:44px; }
+    #mgTitle { font-size:22px; }
+    #mgCancel { padding:2px 12px; min-height:44px; }
   }
   /* Poziomo: joystick | podpowiedź | AKCJA – kciuki na brzegach ekranu. */
   @media (orientation:landscape) {
@@ -98,19 +114,19 @@
   #debug { display:none; position:fixed; left:0; right:0; bottom:0; max-height:40%; overflow:auto; background:rgba(0,0,0,.85); color:#9fe870; font-size:11px; padding:6px; white-space:pre-wrap; z-index:10; }
 </style>
 </head>
-<body>
+<body class="px-ui">
 <div class="bar"><span><span id="dot" class="dot"></span><span id="status">łączenie…</span></span><span id="ping">– ms</span></div>
 
 <section id="s-profile" class="screen">
-  <h1>NORMA</h1>
+  <h1 class="px-title">NORMA</h1>
   <div class="muted">Wybierz nick i kolor. Potem patrz na wspólny ekran.</div>
   <label for="nick">Nick</label>
-  <input id="nick" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia">
+  <input id="nick" class="px-input" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia">
   <label>Kolor</label>
   <div id="colors" class="colors"></div>
   <div id="err" class="err"></div>
-  <button id="go" class="big" disabled>DOŁĄCZ JAKO ELF</button>
-  <button id="goLud" class="big alt" disabled>DOŁĄCZ JAKO LUD (widz)</button>
+  <button id="go" class="big px-btn px-btn--block" disabled>DOŁĄCZ JAKO ELF</button>
+  <button id="goLud" class="big px-btn px-btn--alt px-btn--block" disabled>DOŁĄCZ JAKO LUD (widz)</button>
   <div id="count" class="muted"></div>
 </section>
 
@@ -130,16 +146,16 @@
       <button id="act" class="px-btn px-btn--me">AKCJA</button>
     </div>
   </div>
-  <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
-  <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><h1 id="cardTitle"></h1><div id="cardText"></div></div>
+  <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle" class="px-title px-title--sm"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
+  <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><div class="px-card px-card--stamp"><h1 id="cardTitle" class="px-title"></h1><div id="cardText"></div></div></div>
   <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0; position:relative">
-    <div style="display:flex; align-items:center; gap:10px"><h2 id="mgTitle" style="flex:1"></h2><button id="mgCancel" class="big alt" style="padding:8px 14px">✕</button></div>
+    <div id="mgBar"><h2 id="mgTitle" class="px-title px-title--sm"></h2><button id="mgCancel" class="px-btn px-btn--danger" aria-label="anuluj">✕</button></div>
     <div id="mgRoot"></div>
     <div id="mgOk" role="status" aria-live="polite"><span class="ic">✔</span><span class="tx">GOTOWE!</span></div>
   </div>
 </section>
 
-<section id="s-msg" class="screen"><h1 id="msgTitle"></h1><div class="muted" id="msgText"></div><button class="big" onclick="location.reload()">SPRÓBUJ PONOWNIE</button></section>
+<section id="s-msg" class="screen"><h1 id="msgTitle" class="px-title"></h1><div class="muted" id="msgText"></div><button class="big px-btn px-btn--block" onclick="location.reload()">SPRÓBUJ PONOWNIE</button></section>
 <pre id="debug"></pre>
 <script type="module" src="build/phone.js"></script>
 </body>
