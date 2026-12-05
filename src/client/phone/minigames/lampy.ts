@@ -5,14 +5,19 @@
 // Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-lampy-czytelnosc.md
 import type { MinigameDef } from './types.ts';
 
-/** Poziom 1/2/3: rozmiar planszy i liczba kabli (playtest: poziom 3 ma się zmieścić w ~4–6 s dla nowicjusza). */
-const LEVELS = [{ size: 4, cables: 2 }, { size: 4, cables: 3 }, { size: 5, cables: 3 }] as const;
+/** Poziom 1/2/3: plansza (kolumny × wiersze) i liczba kabli. Playtest na małych telefonach: wąskie plansze 3×N
+ *  (duże pola także w poziomie – plansza obraca się do kształtu ekranu) i najwyżej 2/2/3 kable. */
+const LEVELS = [{ cols: 3, rows: 3, cables: 2 }, { cols: 3, rows: 4, cables: 2 }, { cols: 3, rows: 5, cables: 3 }] as const;
 /** Kolory rozróżnialne przy daltonizmie (bursztyn / błękit / róż / seledyn) + numer na każdym końcu kabla. */
 const CABLE_COLORS = ['#FFB000', '#56B4E9', '#F07AC8', '#3FE0B0', '#F3E6C8'] as const;
 /** Długość wygenerowanej ścieżki (pola), żeby lampa nie stała tuż przy gnieździe. */
-const MIN_PATH = 4;
-const MAX_PATH = 6;
+const MIN_PATH = 3;
+const MAX_PATH = 5;
 const GEN_TRIES = 300;
+/** Puszczenie palca do tylu pól (środek–środek) od właściwego gniazda dociąga kabel do gniazda. */
+const SNAP_CELLS = 1.15;
+/** Dotknięcie do pół pola poza planszą liczy się jako skrajne pole (palec na krawędzi). */
+const EDGE_CELLS = 0.5;
 /** Serwer odrzuca wynik szybszy niż balance.minigameMinMs (1,5 s); poziom 1 da się ułożyć w ~1,1 s, więc wynik czeka. */
 const MIN_DONE_MS = 1600;
 /** Rozbłysk lampy po podłączeniu (ms). */
@@ -22,22 +27,22 @@ const CELL_BG = '#2a1c0e';
 /** Piksel pixel artu: ok. 4 px CSS na piksel płótna. */
 const PIXEL = 4;
 
-type Cell = number; // indeks pola: y * size + x
+type Cell = number; // indeks pola: y * cols + x
 
 /** ends: [lampa, gniazdo] dla każdego kabla; solution: ścieżki, z których powstała plansza (dowód rozwiązywalności). */
-export interface Puzzle { size: number; ends: [Cell, Cell][]; solution: Cell[][] }
+export interface Puzzle { cols: number; rows: number; ends: [Cell, Cell][]; solution: Cell[][] }
 
-export function generate(size: number, cables: number, rng: () => number): Puzzle {
-  const n = size * size;
+export function generate(cols: number, rows: number, cables: number, rng: () => number): Puzzle {
+  const n = cols * rows;
   const neighbors = (c: Cell): Cell[] => {
-    const x = c % size, y = Math.floor(c / size), out: Cell[] = [];
+    const x = c % cols, y = Math.floor(c / cols), out: Cell[] = [];
     if (x > 0) out.push(c - 1);
-    if (x < size - 1) out.push(c + 1);
-    if (y > 0) out.push(c - size);
-    if (y < size - 1) out.push(c + size);
+    if (x < cols - 1) out.push(c + 1);
+    if (y > 0) out.push(c - cols);
+    if (y < rows - 1) out.push(c + cols);
     return out;
   };
-  const dist = (a: Cell, b: Cell): number => Math.abs((a % size) - (b % size)) + Math.abs(Math.floor(a / size) - Math.floor(b / size));
+  const dist = (a: Cell, b: Cell): number => Math.abs((a % cols) - (b % cols)) + Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
   for (let attempt = 0; attempt < GEN_TRIES; attempt++) {
     const used = new Array<boolean>(n).fill(false);
     const ends: [Cell, Cell][] = [];
@@ -67,11 +72,11 @@ export function generate(size: number, cables: number, rng: () => number): Puzzl
       }
       if (!placed) break;
     }
-    if (ends.length === cables) return { size, ends, solution };
+    if (ends.length === cables) return { cols, rows, ends, solution };
   }
   // Zapas (praktycznie nieosiągalny): kable w kolejnych wierszach, od lewej do prawej krawędzi.
-  const rowsEnds = Array.from({ length: cables }, (_, k): [Cell, Cell] => [k * size, k * size + size - 1]);
-  return { size, ends: rowsEnds, solution: rowsEnds.map(([a]) => Array.from({ length: size }, (_, i) => a + i)) };
+  const rowsEnds = Array.from({ length: cables }, (_, k): [Cell, Cell] => [k * cols, k * cols + cols - 1]);
+  return { cols, rows, ends: rowsEnds, solution: rowsEnds.map(([a]) => Array.from({ length: cols }, (_, i) => a + i)) };
 }
 
 /** Cyfry 3×5 do numerów na lampach i gniazdach (pixel art, bez wygładzania czcionki). */
@@ -87,8 +92,11 @@ const DIGITS: Record<string, readonly string[]> = {
 const CSS = `
 .lp { position:absolute; inset:0; display:flex; flex-direction:column; font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); }
 .lp * { border-radius:0; }
-.lp-top { display:flex; align-items:center; gap:10px; padding:10px 12px 4px; }
-.lp-help { flex:1; min-width:0; font-size:17px; line-height:1.25; color:var(--ink, #F3E6C8); }
+.lp-top { flex:none; display:flex; align-items:center; gap:10px; padding:8px 10px 2px; }
+.lp-help { flex:1; min-width:0; font-size:16px; line-height:1.2; color:var(--ink, #F3E6C8); }
+.lp.wide { flex-direction:row; }
+.lp.wide .lp-top { width:34%; max-width:200px; flex-direction:column; align-items:flex-start; justify-content:center; padding:6px 0 6px 10px; }
+.lp.wide .lp-help { flex:none; }
 .lp-prog { flex:none; display:flex; align-items:center; gap:5px; padding:2px 8px; background:var(--bg-3, #2A1C0E); border:3px solid #000;
   box-shadow:var(--px-shadow, 4px 4px 0 #000); font-family:var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace));
   font-size:26px; line-height:1.1; color:var(--me, #FFB000); }
@@ -106,7 +114,7 @@ export const lampy: MinigameDef = {
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
     const cfg = LEVELS[lvl - 1] ?? LEVELS[0];
-    const { size, ends } = generate(cfg.size, cfg.cables, ctx.rng);
+    const { cols, rows, ends } = generate(cfg.cols, cfg.rows, cfg.cables, ctx.rng);
     root.innerHTML = '';
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -118,7 +126,7 @@ export const lampy: MinigameDef = {
     top.className = 'lp-top';
     const help = document.createElement('div');
     help.className = 'lp-help';
-    help.textContent = 'Połącz kable z lampami w tym samym kolorze';
+    help.textContent = 'Połącz kablem lampę z gniazdem o tym samym numerze';
     const prog = document.createElement('div');
     prog.className = 'lp-prog';
     const pips = ends.map(() => { const s = document.createElement('span'); s.className = 'lp-pip'; return s; });
@@ -150,8 +158,14 @@ export const lampy: MinigameDef = {
     /** Kabel stoi na przeszkodzie: wibracja raz, nie przy każdym ruchu palca (i nie na przemian dla dwóch osi). */
     let stuck = false;
     let finished = false;
-    /** Geometria w pikselach płótna (niska rozdzielczość); px = ile pikseli CSS ma jeden piksel płótna. */
-    let geo = { x0: 0, y0: 0, cell: 1, px: 4 };
+    /** Geometria w pikselach płótna (niska rozdzielczość); px = ile pikseli CSS ma jeden piksel płótna;
+     *  tr = plansza obrócona (kolumny pionowo), gdy ekran jest szeroki – większe pola w poziomie. */
+    let geo = { x0: 0, y0: 0, cell: 1, px: 4, tr: false };
+    /** Pole logiczne (x, y) → pole na ekranie (kolumna, wiersz). */
+    const disp = (c: Cell): [number, number] => {
+      const x = c % cols, y = Math.floor(c / cols);
+      return geo.tr ? [y, x] : [x, y];
+    };
 
     const updateProgress = (): void => {
       const n = complete.filter(Boolean).length;
@@ -171,6 +185,8 @@ export const lampy: MinigameDef = {
     const draw = (): void => {
       frame = null;
       if (!c2d) return;
+      // Szeroki ekran (telefon w poziomie): instrukcja z boku, żeby plansza dostała całą wysokość.
+      wrap.classList.toggle('wide', wrap.clientWidth > wrap.clientHeight * 1.3);
       // Płótno w niskiej rozdzielczości (~4 px CSS na piksel, całkowita liczba pikseli urządzenia), skalowane bez wygładzania.
       const dpr = window.devicePixelRatio || 1;
       const px = Math.max(1, Math.round(PIXEL * dpr)) / dpr;
@@ -184,13 +200,16 @@ export const lampy: MinigameDef = {
       }
       c2d.setTransform(1, 0, 0, 1, 0, 0);
       c2d.clearRect(0, 0, lw, lh);
-      const cell = Math.floor(Math.min(lw - 4, lh - 4) / size);
+      // Plansza obrócona albo nie – co daje większe pola. Nie obracamy w trakcie prowadzenia kabla.
+      const fit = (w: number, h: number): number => Math.floor(Math.min((lw - 4) / w, (lh - 4) / h));
+      const tr = active === null ? fit(rows, cols) > fit(cols, rows) : geo.tr;
+      const dw = tr ? rows : cols, dh = tr ? cols : rows;
+      const cell = fit(dw, dh);
       if (cell <= 4) return;
-      const board = cell * size;
-      geo = { x0: Math.floor((lw - board) / 2), y0: Math.floor((lh - board) / 2), cell, px };
+      geo = { x0: Math.floor((lw - cell * dw) / 2), y0: Math.floor((lh - cell * dh) / 2), cell, px, tr };
       const half = Math.floor(cell / 2);
-      const cx = (c: Cell): number => geo.x0 + (c % size) * cell + half;
-      const cy = (c: Cell): number => geo.y0 + Math.floor(c / size) * cell + half;
+      const cx = (c: Cell): number => geo.x0 + disp(c)[0] * cell + half;
+      const cy = (c: Cell): number => geo.y0 + disp(c)[1] * cell + half;
       const rect = (x: number, y: number, w: number, h: number, col: string): void => {
         c2d.fillStyle = col;
         c2d.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -216,14 +235,14 @@ export const lampy: MinigameDef = {
       let animating = false;
 
       // Kratka: płytki z twardym cieniem (1 piksel w prawo i w dół).
-      for (let c = 0; c < size * size; c++) {
-        const x = geo.x0 + (c % size) * cell + 1, y = geo.y0 + Math.floor(c / size) * cell + 1;
+      for (let c = 0; c < cols * rows; c++) {
+        const x = cx(c) - half + 1, y = cy(c) - half + 1;
         rect(x + 1, y + 1, cell - 2, cell - 2, '#000');
         rect(x, y, cell - 2, cell - 2, CELL_BG);
       }
 
       // Kable: kanciaste odcinki po kratce, z czarnym obrysem (odcina kolor od tła i sąsiadów).
-      const t = Math.max(3, Math.round(cell * 0.34));
+      const t = Math.max(4, Math.round(cell * 0.4));
       const cable = (p: Cell[], col: string, w: number): void => {
         const o = Math.floor(w / 2);
         p.forEach((c, i) => {
@@ -237,7 +256,7 @@ export const lampy: MinigameDef = {
       paths.forEach((p) => cable(p, '#000', t + 2));
       paths.forEach((p, k) => cable(p, CABLE_COLORS[k] ?? '#fff', t));
 
-      const r = Math.max(4, Math.round(cell * 0.45));
+      const r = Math.max(5, Math.round(cell * 0.4));
       const s = r >= 8 ? 2 : 1; // skala cyfr
       ends.forEach(([lamp, socket], k) => {
         const col = CABLE_COLORS[k] ?? '#fff';
@@ -268,18 +287,28 @@ export const lampy: MinigameDef = {
         disc(lx + 1, ly + 1, r + 1, '#000');
         disc(lx, ly, r + 1, '#000');
         disc(lx, ly, r, col);
-        disc(lx, ly, r - 2, lit ? '#FFF6D0' : BG);
+        disc(lx, ly, r - (r >= 7 ? 2 : 1), lit ? '#FFF6D0' : BG);
         glyph(num, lx, ly, s, lit ? BG : col);
       });
       if (animating && frame === null) frame = requestAnimationFrame(draw);
     };
 
-    const cellAt = (e: PointerEvent): Cell | null => {
+    /** Palec w jednostkach pól ekranu (0..dw, 0..dh). */
+    const fingerAt = (e: PointerEvent): { fx: number; fy: number } => {
       const rect = canvas.getBoundingClientRect();
-      const gx = Math.floor(((e.clientX - rect.left) / geo.px - geo.x0) / geo.cell);
-      const gy = Math.floor(((e.clientY - rect.top) / geo.px - geo.y0) / geo.cell);
-      if (gx < 0 || gy < 0 || gx >= size || gy >= size) return null;
-      return gy * size + gx;
+      return {
+        fx: ((e.clientX - rect.left) / geo.px - geo.x0) / geo.cell,
+        fy: ((e.clientY - rect.top) / geo.px - geo.y0) / geo.cell,
+      };
+    };
+    const cellAt = (e: PointerEvent): Cell | null => {
+      const { fx, fy } = fingerAt(e);
+      const dw = geo.tr ? rows : cols, dh = geo.tr ? cols : rows;
+      // Tolerancja na krawędzi: palec tuż za planszą trafia w skrajne pole.
+      if (fx < -EDGE_CELLS || fy < -EDGE_CELLS || fx > dw + EDGE_CELLS || fy > dh + EDGE_CELLS) return null;
+      const gx = Math.min(dw - 1, Math.max(0, Math.floor(fx))), gy = Math.min(dh - 1, Math.max(0, Math.floor(fy)));
+      const [x, y] = geo.tr ? [gy, gx] : [gx, gy];
+      return y * cols + x;
     };
 
     /** Jeden krok kabla k na sąsiednie pole n. false = zablokowane. */
@@ -304,13 +333,13 @@ export const lampy: MinigameDef = {
     const moveTo = (target: Cell): void => {
       if (active === null) return;
       const p = paths[active];
-      for (let guard = 0; guard < size * 2 && p; guard++) {
+      for (let guard = 0; guard < (cols + rows) * 2 && p; guard++) {
         const last = p[p.length - 1];
         if (last === undefined || last === target) return;
-        const dx = (target % size) - (last % size), dy = Math.floor(target / size) - Math.floor(last / size);
+        const dx = (target % cols) - (last % cols), dy = Math.floor(target / cols) - Math.floor(last / cols);
         // Najpierw oś z większą różnicą; zajęta → druga oś (ruch po skosie nie staje na pierwszej przeszkodzie).
         const stepX = dx !== 0 ? last + Math.sign(dx) : null;
-        const stepY = dy !== 0 ? last + Math.sign(dy) * size : null;
+        const stepY = dy !== 0 ? last + Math.sign(dy) * cols : null;
         const [first, second] = Math.abs(dx) >= Math.abs(dy) ? [stepX, stepY] : [stepY, stepX];
         if (first !== null && extend(active, first)) continue;
         if (second !== null && extend(active, second)) continue;
@@ -355,11 +384,24 @@ export const lampy: MinigameDef = {
       updateProgress();
       draw();
     };
+    /** Puszczenie blisko właściwego gniazda (albo koniec kabla tuż obok niego): dociągnij kabel do gniazda. */
+    const snap = (k: number, e: PointerEvent): void => {
+      const p = paths[k], pair = ends[k];
+      const first = p?.[0], last = p?.[p.length - 1];
+      if (!p || !pair || first === undefined || last === undefined) return;
+      const target = first === pair[0] ? pair[1] : pair[0];
+      const { fx, fy } = fingerAt(e);
+      const [tx, ty] = disp(target), [lx, ly] = disp(last);
+      const near = Math.hypot(fx - (tx + 0.5), fy - (ty + 0.5)) <= SNAP_CELLS;
+      const adjacent = Math.abs(tx - lx) + Math.abs(ty - ly) <= 1;
+      if (near || adjacent) moveTo(target);
+    };
     const onUp = (e: PointerEvent): void => {
       if (e.pointerId !== pid) return;
       pid = null;
       pending = null;
       if (active === null) return;
+      if (!complete[active]) snap(active, e);
       if (!complete[active]) paths[active] = []; // niedokończony kabel wraca
       active = null;
       if (complete.every(Boolean)) {
@@ -377,6 +419,7 @@ export const lampy: MinigameDef = {
     canvas.addEventListener('pointercancel', onUp);
     const ro = new ResizeObserver(() => draw());
     ro.observe(boardBox);
+    ro.observe(wrap);
     updateProgress();
     draw();
     return () => {
