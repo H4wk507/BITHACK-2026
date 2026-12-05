@@ -3,7 +3,17 @@
 // Poziomy 1/2/3: 6/7/8 liczb; na 1–2 następna liczba lekko świeci, na 3 trzeba jej szukać samemu (kara krótsza).
 // Bez liczby-wabika (za trudne na koniec – playtest). Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md,
 // docs/decisions/design/2026-12-05-szyb-czytelniej-latwiej.md
+import type { IconId } from '../../../shared/icons.ts';
 import type { MinigameDef } from './types.ts';
+
+/** Pikselowa ikona (jak iconEl z src/client/common/icons.ts – minigierka nie może importować spoza types.ts i src/shared). */
+function iconEl(id: IconId): HTMLElement {
+  const el = document.createElement('i');
+  el.className = `px-ico px-ico--${id}`;
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', id);
+  return el;
+}
 
 /** Liczba kafelków na poziom 1/2/3. */
 const COUNT = [6, 7, 8] as const;
@@ -30,7 +40,8 @@ const CSS = `
   background:var(--me, #FFB000); color:var(--bg, #140D06); border:4px solid #000; box-shadow:${SHADOW}; font-weight:bold; line-height:1; }
 .szb-next small { font-size:12px; letter-spacing:1px; margin-bottom:6px; }
 .szb-next b { font-family:${HEAD_FONT}; font-size:72px; line-height:.75; }
-.szb-next.ok { background:var(--green, #2E8B57); color:var(--ink, #F3E6C8); }
+.szb-next.ok { background:var(--ink, #F3E6C8); color:var(--green, #2E8B57); }
+.szb-next .px-ico { display:block; width:48px; height:48px; }
 .szb-side { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
 .szb-tip { font-size:20px; font-weight:bold; color:var(--ink, #F3E6C8); line-height:1.2; }
 .szb-pips { display:flex; gap:5px; }
@@ -177,7 +188,7 @@ export const szyb: MinigameDef = {
       next++;
       show();
       if (next > n) {
-        nextNum.textContent = '✔';
+        nextNum.replaceChildren(iconEl('ok'));
         nextBox.classList.add('ok');
         tip.textContent = 'OTWARTE!';
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
