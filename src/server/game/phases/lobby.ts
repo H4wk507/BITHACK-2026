@@ -6,7 +6,7 @@ import type { PhaseDef } from '../types.ts';
 
 /** Zasady gry w 3 zdaniach (GAME.md: „W jednym zdaniu” i „Główna pętla gry”). */
 const RULES = [
-  '1. W dzień kopcie węgiel, grzejcie pakowalnię i noście prezenty na STOS – poniżej PLANU przegrywają wszyscy.',
+  '1. W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS – poniżej PLANU przegrywają wszyscy.',
   '2. Prezent możesz po cichu schować do swojej DACZY – to twoje punkty, ale inni patrzą.',
   '3. Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro.',
 ] as const;

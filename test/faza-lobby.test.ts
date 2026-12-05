@@ -1,4 +1,4 @@
-// Faza lobby: panel na TV z zasadami w 3 zdaniach, licznikiem elfów i Ludu oraz listą elfów.
+// Faza lobby: panel na TV z zasadami w 3 zdaniach, licznikiem elfów i Ludu (bez listy elfów – jest w pasku bocznym TV).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.ts';
