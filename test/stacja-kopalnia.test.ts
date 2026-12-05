@@ -1,11 +1,16 @@
 // Stacja Kopalnia (S2, docs/PROJEKT.md §4–6): AKCJA → minigierka → węgiel w rękach.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAP, scenario, standNextTo } from './helpers.ts';
+import { MAP, ROOT, scenario, standNextTo } from './helpers.ts';
 import { Game } from '../src/server/game/game.ts';
 import { BALANCE, type Balance } from '../src/server/game/balance.ts';
 import { BACKUP_MINIGAME, MINE_MINIGAMES } from '../src/server/game/ids.ts';
 import type { GameEvents } from '../src/server/game/events.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Rejestr telefonu czytany jako tekst (testy serwera nie mają typów DOM, więc bez importu klienta). */
+const PHONE_REGISTRY = fs.readFileSync(path.join(ROOT, 'src/client/phone/minigames/index.ts'), 'utf8');
 
 const MINE = 'kopalnia1';
 const NET = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
@@ -142,6 +147,22 @@ test('kopalnia: ta sama minigierka nie wypada dwa razy z rzędu (gdy jest wybór
     prev = game;
     finish();
   }
+});
+
+test('kopalnia: losuje szyb, lampy i wagonik – wszystkie są na telefonie, zapasowej skały nie', () => {
+  for (const id of BALANCE.mineMinigames) assert.ok(PHONE_REGISTRY.includes(`from './${id}.ts'`), `minigierka ${id} jest w rejestrze telefonu`);
+  assert.ok(!(BALANCE.mineMinigames as readonly string[]).includes(BACKUP_MINIGAME), 'skała to zapas, nie losujemy jej');
+  const { p, finish, g } = gameWith(BALANCE);
+  const seen = new Set<string>();
+  for (let i = 0; i < 30; i++) {
+    p.carry = null;
+    assert.equal(g.action('tokentest0'), 'station');
+    const game = p.minigame?.game;
+    assert.ok(game);
+    seen.add(game);
+    finish();
+  }
+  assert.deepEqual([...seen].sort(), ['lampy', 'szyb', 'wagonik']);
 });
 
 test('kopalnia: jedyna dostępna minigierka może się powtarzać', () => {
