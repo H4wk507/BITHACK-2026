@@ -1,6 +1,7 @@
 // Generuje proste grafiki zastępcze (pixel art) do public/assets/.
 // Grafik podmienia je później własnymi plikami PNG o tych samych nazwach. Zasady w docs/assets.md.
 // Użycie: npm run placeholders [-- --force]   (bez --force nie nadpisuje istniejących plików)
+//        npm run placeholders -- --only=objects/,tiles/   (nadpisuje tylko pliki o tych prefiksach)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -8,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public/assets');
 const FORCE = process.argv.includes('--force');
+/** `--only=objects/,tiles/snow_a.png` – zapisuje (nadpisując) tylko pliki o tych prefiksach; reszta zostaje. */
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).split(',').filter(Boolean) ?? null;
 
 // ---------------------------------------------------------------- minimalny koder PNG
 const CRC = new Uint32Array(256).map((_, n): number => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
@@ -67,72 +70,341 @@ class Img {
     for (const [x, y] of add) this.set(x, y, hex);
   }
 }
-// Romb izometryczny 32x16 (tw x th), środek (cx, cy).
-const diamond = (img: Img, cx: number, cy: number, tw: number, th: number, fill: string): void => img.poly([[cx, cy - th / 2], [cx + tw / 2, cy], [cx, cy + th / 2], [cx - tw / 2, cy]], fill);
 
 // ---------------------------------------------------------------- sprite'y
 const sprites: Record<string, Img> = {};
 
-for (const [name, fill, edge] of [['snow_a', '#E8F0F7', '#C9D6E3'], ['snow_b', '#DCE7F1', '#C2CFDD'], ['road', '#B7A894', '#8F8170'], ['ice', '#A9D3F0', '#7FB2D9'], ['rock', '#6B6F78', '#4A4E56']] as const) {
-  const img = new Img(32, 16);
-  diamond(img, 16, 8, 32, 16, edge);
-  diamond(img, 16, 8, 28, 14, fill);
-  sprites[`tiles/${name}.png`] = img;
+// ================================================================ świat: kafle, drzewa, budynki (pixel art w izometrii 2:1)
+// Światło z lewej-góry: góra najjaśniejsza, lewa ściana (od strony widza, wy = max) średnia, prawa (wx = max) ciemna.
+// Kafle bez obrysu – sąsiednie pola zlewają się w teren (żadnej siatki na planszy).
+
+/** Deterministyczny „los” (mulberry32) – te same piksele przy każdym uruchomieniu. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function line(img: Img, [x0, y0]: [number, number], [x1, y1]: [number, number], hex: string): void {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    img.set(x0, y0, hex);
+    if (x0 === x1 && y0 === y1) return;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+/** Piksel tylko na pustym miejscu (cień na ziemi pod obrysem budynku). */
+function under(img: Img, x: number, y: number, hex: string): void { if (!img.get(Math.round(x), Math.round(y))) img.set(x, y, hex); }
+
+type V3 = readonly [number, number, number];
+/** Rzut izometryczny: wx (w prawo-w dół) i wy (w lewo-w dół) w polach (1 pole = romb 32x16), z w pikselach w górę; (ox, oy) = tylny róg pola (0, 0). */
+class Iso {
+  constructor(readonly img: Img, readonly ox: number, readonly oy: number) {}
+  p([wx, wy, z]: V3): [number, number] { return [this.ox + (wx - wy) * 16, this.oy + (wx + wy) * 8 - z]; }
+  face(pts: V3[], hex: string): void { this.img.poly(pts.map((v) => this.p(v)), hex); }
+  line(a: V3, b: V3, hex: string): void { line(this.img, this.p(a), this.p(b), hex); }
+  /** Prostopadłościan [x0,x1]×[y0,y1]×[z0,z1]: lewa ściana (wy = y1), prawa (wx = x1), góra. */
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, top: string, left: string, right: string): void {
+    this.face([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], left);
+    this.face([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], right);
+    this.face([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], top);
+  }
+  /** Prostokąt na lewej ścianie (wy = y): u0..u1 wzdłuż wx, z0..z1. */
+  onLeft(y: number, u0: number, u1: number, z0: number, z1: number, hex: string): void { this.face([[u0, y, z0], [u1, y, z0], [u1, y, z1], [u0, y, z1]], hex); }
+  /** Prostokąt na prawej ścianie (wx = x): v0..v1 wzdłuż wy, z0..z1. */
+  onRight(x: number, v0: number, v1: number, z0: number, z1: number, hex: string): void { this.face([[x, v0, z0], [x, v1, z0], [x, v1, z1], [x, v0, z1]], hex); }
+  /** Cień na śniegu (tylko na pustych pikselach – rysować PO obrysie): podstawa przesunięta w prawo. */
+  shadow(x0: number, x1: number, y0: number, y1: number, hex = '#C9D6E3'): void {
+    const tmp = new Img(this.img.w, this.img.h);
+    const base: V3[] = [[x0 + 0.1, y0 - 0.05, 0], [x1 + 0.28, y0 - 0.05, 0], [x1 + 0.28, y1 + 0.02, 0], [x0 + 0.1, y1 + 0.02, 0]];
+    tmp.poly(base.map((v) => this.p(v)), hex);
+    for (let y = 0; y < tmp.h; y++) for (let x = 0; x < tmp.w; x++) if (tmp.get(x, y)) under(this.img, x, y, hex);
+  }
+}
+const SNOW = { hi: '#FFFFFF', top: '#E8F0F7', mid: '#DCE7F1', lo: '#C9D6E3', edge: '#9FB3C8' } as const;
+
+// ---------------------------------------------------------------- kafle 32x16 (bez obrysu, ziarno zamiast siatki)
+/** Maska kafla 32x16, która styka się z sąsiadami bez szpar i bez nakładania. */
+function tileMask(x: number, y: number): boolean { const r = y < 8 ? y : 15 - y; return x >= 15 - 2 * r && x <= 16 + 2 * r; }
+function tile(base: string, grains: [string, number][], seed: number): Img {
+  const img = new Img(32, 16), r = rng(seed);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) if (tileMask(x, y)) img.set(x, y, base);
+  for (const [hex, n] of grains) for (let i = 0; i < n; i++) {
+    const x = Math.floor(r() * 32), y = Math.floor(r() * 16);
+    if (tileMask(x, y)) img.set(x, y, hex);
+  }
+  return img;
+}
+// Śnieg: ten sam kolor bazowy na obu wariantach (inaczej szachownica), różni się tylko ziarno.
+sprites['tiles/snow_a.png'] = tile(SNOW.top, [[SNOW.mid, 14], [SNOW.hi, 4]], 11);
+sprites['tiles/snow_b.png'] = tile(SNOW.top, [[SNOW.mid, 10], [SNOW.lo, 3], [SNOW.hi, 5]], 23);
+// Droga: ubity śnieg z piaskiem – jasna, żeby elfy i napisy były czytelne.
+sprites['tiles/road.png'] = tile('#CDBFAA', [['#B7A894', 26], ['#E0D6C6', 12], ['#A89A85', 6]], 37);
+{ // lód: odblaski ukośnie (2:1)
+  const img = tile('#A9D3F0', [['#BFE3F7', 18], ['#93C3E6', 8]], 41);
+  for (const [x, y, n] of [[8, 9, 6], [17, 6, 4], [19, 11, 3]] as const) for (let i = 0; i < n; i++) if (tileMask(x + i, y - (i >> 1))) img.set(x + i, y - (i >> 1), '#E8F6FF');
+  sprites['tiles/ice.png'] = img;
+}
+sprites['tiles/rock.png'] = tile('#6B6F78', [['#7E838C', 22], ['#4A4E56', 18], [SNOW.lo, 5]], 53);
+{ // przerębel: ciemna woda z kawałkami kry przy brzegu
+  const img = tile('#2E5E8C', [['#3E7DB8', 24], ['#24496E', 10]], 61);
+  img.rect(10, 7, 5, 1, '#9FD3FF'); img.rect(18, 9, 4, 1, '#9FD3FF');
+  for (const [x, y] of [[6, 8], [7, 8], [24, 7], [25, 8], [15, 2], [16, 13]] as const) img.set(x, y, '#DFF3FF');
+  sprites['tiles/przerebel.png'] = img;
+}
+{ // ślizgawica: błyszczący lód z długimi odblaskami
+  const img = tile('#CFEBFA', [['#BFE3F7', 16], [SNOW.hi, 10]], 67);
+  for (const [x, y, n] of [[6, 9, 8], [15, 7, 7], [20, 12, 4]] as const) for (let i = 0; i < n; i++) if (tileMask(x + i, y - (i >> 1))) img.set(x + i, y - (i >> 1), SNOW.hi);
+  sprites['tiles/slizgawica.png'] = img;
 }
 
-{ // choinka 32x48, stopa w (16, 44)
+// ---------------------------------------------------------------- choinka 32x48, stopa (16, 44): świerk z trzech pięter i czapami śniegu
+{
   const img = new Img(32, 48);
-  img.rect(14, 36, 4, 8, '#5A3A22');
-  img.poly([[16, 14], [27, 38], [5, 38]], '#2E8B57');
-  img.poly([[16, 4], [24, 24], [8, 24]], '#1F5E3B');
-  img.rect(11, 22, 10, 2, '#F3F7FA');
-  img.rect(9, 35, 14, 2, '#F3F7FA');
-  img.outline('#14301F');
+  img.rect(14, 37, 4, 7, '#5A3A22'); img.rect(14, 37, 1, 7, '#8B5A2B');
+  // piętra: [góra, dół, połowa szerokości u dołu]
+  const tiers: [number, number, number][] = [[3, 18, 7], [11, 29, 10], [19, 39, 13]];
+  for (const [t, b, hw] of tiers) {
+    for (let y = t; y <= b; y++) {
+      const f = (y - t) / (b - t), w = Math.round(1 + f * hw);
+      for (let x = 16 - w; x < 16 + w; x++) img.set(x, y, x < 16 - w / 3 ? '#2E8B57' : x < 16 + w / 3 ? '#237048' : '#1F5E3B');
+    }
+    // poszarpany dół piętra: co drugi piksel zwisa
+    const hw2 = hw + 1;
+    for (let x = 16 - hw2 + 1; x < 16 + hw2 - 1; x += 2) img.set(x, b + 1, x < 16 ? '#237048' : '#1F5E3B');
+    // śnieg: czapa na szczycie piętra i nawis na lewej (oświetlonej) krawędzi
+    for (let y = t; y <= t + 3; y++) {
+      const w = Math.round(1 + ((y - t) / (b - t)) * hw);
+      for (let x = 16 - w; x < 16 + w; x++) img.set(x, y, x < 16 ? SNOW.hi : SNOW.top);
+    }
+    for (let y = t + 4; y <= b; y++) {
+      const w = Math.round(1 + ((y - t) / (b - t)) * hw);
+      img.set(16 - w, y, SNOW.top); if ((y + t) % 3 === 0) img.set(17 - w, y, SNOW.top);
+    }
+    for (let x = 16 - hw; x < 16 - 2; x += 4) { img.set(x, b, SNOW.top); img.set(x + 1, b, SNOW.lo); }
+  }
+  img.outline('#0E2416');
   sprites['objects/tree.png'] = img;
 }
 
-// Budynek 2x2 pola: 64x72, środek podstawy w (32, 56). Każda stacja ma inny kolor i znak rozpoznawczy.
-function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: string; roof: string; edge: string; H?: number }) {
-  const img = new Img(64, 72);
-  img.poly([[0, 56], [32, 72], [32, 72 - H], [0, 56 - H]], wallL);
-  img.poly([[64, 56], [32, 72], [32, 72 - H], [64, 56 - H]], wallR);
-  img.poly([[32, 40 - H], [64, 56 - H], [32, 72 - H], [0, 56 - H]], roof);
-  img.rect(28, 61, 8, 10, '#2A1712'); // drzwi
-  return { img, edge, H };
+// ---------------------------------------------------------------- zaspa 32x24, stopa (16, 16)
+{
+  const img = new Img(32, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 32; x++) {
+    const dx = (x + 0.5 - 16) / 14, dy = (y + 0.5 - 15) / 7, bump = (y + 0.5 < 15 ? 0.18 * Math.sin(x * 0.7) : 0);
+    if (dx * dx + dy * dy <= 1 + bump) img.set(x, y, dx + dy < -0.55 ? SNOW.hi : dx + dy > 0.6 || dy > 0.55 ? SNOW.lo : SNOW.top);
+  }
+  img.outline('#8FA5BC');
+  sprites['objects/zaspa.png'] = img;
 }
-{ // kopalnia: szara skała, czarne wejście, wózek
-  const { img, edge } = building({ wallL: '#5B5F66', wallR: '#767B84', roof: '#8E939C', edge: '#24262A', H: 20 });
-  img.poly([[22, 70], [42, 70], [38, 54], [26, 54]], '#111'); img.rect(44, 58, 10, 5, '#8B5A2B'); img.rect(46, 63, 2, 2, '#222'); img.rect(51, 63, 2, 2, '#222');
-  for (const [x, y] of [[20, 26], [30, 22], [40, 27]] as const) img.rect(x, y, 4, 3, '#2B2B2B');
-  img.outline(edge); sprites['objects/kopalnia.png'] = img;
-}
-{ // kotłownia: ceglana, wysoki komin, ogień w oknie
-  const { img, edge } = building({ wallL: '#6B2E2A', wallR: '#8C3B33', roof: '#4A4A4A', edge: '#2A0F0C', H: 26 });
-  img.rect(44, 0, 8, 30, '#5A3A2E'); img.rect(44, 0, 8, 3, '#2A1712');
-  img.rect(10, 46, 6, 6, '#FF7A1A'); img.rect(11, 47, 4, 3, '#FFD34D'); img.rect(48, 46, 6, 6, '#FF7A1A');
-  img.outline(edge); sprites['objects/kotlownia.png'] = img;
-}
-{ // pakowalnia: drewniana, czerwona wstążka na dachu, prezenty przy wejściu
-  const { img, edge } = building({ wallL: '#7A5230', wallR: '#94663D', roof: '#2E8B57', edge: '#2A1A0C', H: 24 });
-  img.poly([[32, 18], [34, 18], [34, 46], [32, 46]], '#D7263D'); img.rect(8, 32, 48, 2, '#D7263D');
-  img.rect(42, 62, 6, 6, '#D7263D'); img.rect(44, 62, 2, 6, '#FFD34D'); img.rect(14, 63, 6, 5, '#3E8ED0');
-  img.outline(edge); sprites['objects/pakowalnia.png'] = img;
-}
-{ // (stary magazyn – zastąpiony przez stos_*; zostawiony tylko jako wzór)
-  const { img, edge } = building({ wallL: '#7D7F86', wallR: '#9A9DA5', roof: '#C8372D', edge: '#2A2A2E', H: 26 });
-  img.poly([[32, 14], [36, 20], [32, 26], [28, 20]], '#FFD34D');
-  img.rect(22, 58, 20, 13, '#4A4C52'); img.rect(22, 63, 20, 1, '#2A2A2E');
-  img.outline(edge); void img;
-}
-{ // dacza 1x1: 32x40, stopa w (16, 32). Dach w magencie = kolor właściciela.
-  const img = new Img(32, 40);
+
+// ---------------------------------------------------------------- dacza 1x1: 32x40, stopa (16, 32). Magenta = kolor właściciela (szczyt i okap).
+// Chatka z bali, kalenica wzdłuż wx: dach i szczyt w kolorze właściciela (czapa śniegu tylko u góry), żeby z daleka było widać, czyja.
+{
+  const img = new Img(32, 40), iso = new Iso(img, 16, 24);
   const P = '#FF00FF', PS = '#B400B4';
-  img.poly([[2, 30], [16, 38], [16, 24], [2, 16]], '#8B5A2B');
-  img.poly([[30, 30], [16, 38], [16, 24], [30, 16]], '#A0693A');
-  img.poly([[16, 2], [31, 17], [16, 25], [1, 17]], P); img.poly([[16, 2], [31, 17], [16, 25]], PS);
-  img.rect(7, 22, 4, 4, '#FFB347'); img.rect(20, 26, 4, 7, '#3A1A14');
-  img.outline('#1E120A'); sprites['objects/dacza.png'] = img;
+  const [x0, x1, y0, y1, H, R] = [0.18, 0.82, 0.2, 0.8, 12, 18];
+  iso.box(x0, x1, y0, y1, 0, H, '#8B5A2B', '#8B5A2B', '#5A3A22');
+  for (let z = 2; z < H; z += 3) {
+    iso.line([x0, y1, z], [x1, y1, z], '#5A3A22'); iso.line([x0, y1, z + 1], [x1, y1, z + 1], '#B07A45');
+    iso.line([x1, y0, z], [x1, y1, z], '#3A2414');
+  }
+  // komin na tylnej połaci (bez dymu – GAME.md: „dym z komina daczy” na liście NIE robimy)
+  iso.box(0.34, 0.44, 0.3, 0.4, R - 7, R + 1, '#2B2B2B', '#8C3B33', '#6B2E2A');
+  // dach w kolorze właściciela (gonty), na górze czapa śniegu z soplami
+  const [r0, rm, eave] = [0.1, (y0 + y1) / 2, 0.9];
+  const zAt = (wy: number): number => R - ((wy - rm) / (eave - rm)) * (R - H + 1);
+  iso.face([[r0, rm, R], [x1, rm, R], [x1, 0.12, H - 1], [r0, 0.12, H - 1]], PS);
+  iso.face([[r0, rm, R], [x1, rm, R], [x1, eave, H - 1], [r0, eave, H - 1]], P);
+  for (let wy = rm + 0.12; wy < eave; wy += 0.1) iso.line([r0, wy, zAt(wy)], [x1, wy, zAt(wy)], PS);
+  const ws = rm + 0.2;
+  iso.face([[r0, rm, R], [x1, rm, R], [x1, ws, zAt(ws)], [r0, ws, zAt(ws)]], SNOW.top);
+  for (let u = r0 + 0.04, i = 0; u < x1; u += 0.09, i++) iso.line([u, ws, zAt(ws)], [u, ws, zAt(ws) - (i % 3 === 1 ? 3 : i % 2 ? 1 : 2)], SNOW.top);
+  iso.line([r0, rm, R], [x1, rm, R], SNOW.hi);
+  iso.line([r0, eave, H - 1], [x1, eave, H - 1], PS);
+  // szczyt po prawej: deski w kolorze właściciela, okienko na strychu
+  iso.face([[x1, y0, H], [x1, y1, H], [x1, rm, R - 1]], P);
+  for (let z = H + 2; z < R - 2; z += 2) { const hw = ((R - 1 - z) / (R - 1 - H)) * 0.3; iso.line([x1, rm - hw + 0.04, z], [x1, rm + hw - 0.04, z], PS); }
+  iso.line([x1, 0.12, H - 1], [x1, rm, R], '#5A3A22'); iso.line([x1, rm, R], [x1, eave, H - 1], '#5A3A22'); // deska szczytowa
+  iso.onRight(x1, 0.44, 0.56, H + 1, H + 4, '#FFD34D');
+  // drzwi i okno z ciepłym światłem na lewej ścianie, okno na prawej
+  iso.onLeft(y1, 0.26, 0.42, 0, 8, '#3A2414'); iso.onLeft(y1, 0.28, 0.4, 0, 7, '#5A3A22'); iso.onLeft(y1, 0.37, 0.39, 3, 4, '#FFD34D');
+  iso.onLeft(y1, 0.52, 0.72, 3, 8, '#3A2414'); iso.onLeft(y1, 0.54, 0.7, 4, 7, '#FFD34D'); iso.onLeft(y1, 0.54, 0.6, 4, 5, '#FF7A1A');
+  iso.onRight(x1, 0.36, 0.64, 3, 8, '#3A2414'); iso.onRight(x1, 0.39, 0.61, 4, 7, '#F5B400');
+  img.outline('#1E120A');
+  iso.shadow(x0, x1, y0, y1);
+  sprites['objects/dacza.png'] = img;
 }
+
+// ---------------------------------------------------------------- budynki 2x2: 64x72, środek podstawy (32, 56), tylny róg (32, 40)
+const giftColors: [string, string, string][] = [
+  ['#E5484D', '#C8372D', '#7A1F19'], ['#6FA8DC', '#3E7DB8', '#2A5A8A'], ['#5FC271', '#2E8B57', '#1F5E3B'], ['#B98AE0', '#8E4EC6', '#5E2F8A'],
+];
+/** Prezent jako sześcian z żółtą wstążką. */
+function gift(iso: Iso, x: number, y: number, z: number, s: number, h: number, c: [string, string, string]): void {
+  iso.box(x, x + s, y, y + s, z, z + h, c[0], c[1], c[2]);
+  const m = s / 2;
+  iso.line([x + m, y, z + h], [x + m, y + s, z + h], '#FFD34D'); iso.line([x, y + m, z + h], [x + s, y + m, z + h], '#FFD34D');
+  iso.line([x + m, y + s, z], [x + m, y + s, z + h], '#FFD34D'); iso.line([x + s, y + m, z], [x + s, y + m, z + h], '#F5B400');
+}
+
+function kotlownia(upgraded: boolean): Img {
+  const img = new Img(64, 72), iso = new Iso(img, 32, 40);
+  const [x0, x1, y0, y1, H] = [0.2, 1.75, 0.25, 1.8, 18];
+  iso.box(x0, x1, y0, y1, 0, H, SNOW.top, '#8C3B33', '#6B2E2A');
+  // cegły: rzędy co 3 px, spoiny pionowe na przemian
+  for (let z = 3, row = 0; z < H; z += 3, row++) {
+    iso.line([x0, y1, z], [x1, y1, z], '#6B2E2A'); iso.line([x1, y0, z], [x1, y1, z], '#4E201C');
+    for (let u = x0 + (row % 2 ? 0.1 : 0.2); u < x1; u += 0.2) iso.line([u, y1, z + 1], [u, y1, z + 2], '#6B2E2A');
+    for (let v = y0 + (row % 2 ? 0.1 : 0.2); v < y1; v += 0.2) iso.line([x1, v, z + 1], [x1, v, z + 2], '#4E201C');
+  }
+  // gzyms ze śniegiem
+  iso.line([x0, y1, H], [x1, y1, H], SNOW.lo); iso.line([x1, y0, H], [x1, y1, H], SNOW.edge);
+  // okna z ogniem (łukowe: ciemna rama, pomarańcz, żółty środek)
+  for (const u of [0.38, 0.8, 1.22]) {
+    iso.onLeft(y1, u, u + 0.24, 4, 13, '#2A0F0C');
+    iso.onLeft(y1, u + 0.03, u + 0.21, 5, 12, '#FF7A1A');
+    iso.onLeft(y1, u + 0.06, u + 0.18, 5, upgraded ? 11 : 8, '#FFD34D');
+  }
+  // drzwi kotła na prawej ścianie z poświatą
+  iso.onRight(x1, 0.85, 1.3, 0, 11, '#2B2B2B'); iso.onRight(x1, 0.9, 1.25, 0, 2, '#FF7A1A'); iso.onRight(x1, 0.9, 1.25, 9, 10, '#4A4A4A');
+  // hałda węgla przy drzwiach
+  for (const [x, y, s] of [[1.82, 1.3, 0.22], [1.8, 1.48, 0.18], [1.9, 1.42, 0.14]] as const) iso.box(x, x + s, y, y + s, 0, 3, '#4A4A4A', '#2B2B2B', '#1A1A1A');
+  // komin w pasy (czerwień Partii / śnieg)
+  const chim = (cx0: number, cx1: number, cy0: number, cy1: number, top: number): void => {
+    for (let z = H, i = 0; z < top; z += 6, i++) iso.box(cx0, cx1, cy0, cy1, z, Math.min(top, z + 6), '#2B2B2B', i % 2 ? SNOW.top : '#C8372D', i % 2 ? SNOW.lo : '#7A1F19');
+    iso.box(cx0 - 0.03, cx1 + 0.03, cy0 - 0.03, cy1 + 0.03, top - 2, top, '#140D06', '#4A4A4A', '#2B2B2B');
+  };
+  chim(1.25, 1.5, 0.4, 0.62, 50);
+  if (upgraded) chim(0.42, 0.62, 0.42, 0.6, 40);
+  img.outline('#2A0F0C');
+  iso.shadow(x0, x1, y0, y1);
+  return img;
+}
+sprites['objects/kotlownia.png'] = kotlownia(false);
+sprites['objects/kotlownia_piec.png'] = kotlownia(true); // ulepszenie: drugi komin, mocniejszy ogień
+
+function kopalnia(upgraded: boolean): Img {
+  const img = new Img(64, 72), iso = new Iso(img, 32, 40), r = rng(97);
+  const [x0, x1, y0, y1, H] = [0.15, 1.85, 0.15, 1.3, 15];
+  // skalne wzgórze ze śnieżną czapą
+  iso.box(x0, x1, y0, y1, 0, H, SNOW.top, '#6B6F78', '#4A4E56');
+  for (let i = 0; i < 70; i++) {
+    const u = x0 + r() * (x1 - x0), z = r() * (H - 2), left = r() < 0.6;
+    const hex = r() < 0.5 ? (left ? '#8E939C' : '#5B5F66') : (left ? '#4A4E56' : '#33363C');
+    const p = left ? iso.p([u, y1, z]) : iso.p([x1, y0 + r() * (y1 - y0), z]);
+    img.set(p[0], p[1], hex);
+  }
+  // sople śniegu z czapy na ściany
+  for (let u = x0 + 0.05; u < x1; u += 0.12) { const n = 1 + Math.floor(r() * 3); iso.line([u, y1, H], [u, y1, H - n], SNOW.top); }
+  for (let v = y0 + 0.05; v < y1; v += 0.12) { const n = 1 + Math.floor(r() * 3); iso.line([x1, v, H], [x1, v, H - n], SNOW.lo); }
+  // szyny z wejścia do przodu (podkłady + dwie szyny)
+  for (let v = y1 + 0.06; v < 2; v += 0.14) iso.line([0.68, v, 0], [1.12, v, 0], '#5A3A22');
+  iso.line([0.76, y1, 0], [0.76, 2, 0], '#33363C'); iso.line([1.04, y1, 0], [1.04, 2, 0], '#33363C');
+  // wejście sztolni w drewnianej obudowie
+  iso.onLeft(y1, 0.62, 1.18, 0, 12, '#5A3A22');
+  iso.onLeft(y1, 0.68, 1.12, 0, 10, '#140D06');
+  iso.onLeft(y1, 0.58, 1.22, 10, 13, '#B07A45'); iso.onLeft(y1, 0.58, 1.22, 10, 11, '#8B5A2B');
+  // lampa nad wejściem
+  iso.onLeft(y1, 0.86, 0.94, 13, 15, '#FFD34D');
+  // wagonik z węglem na szynach
+  iso.box(0.72, 1.08, 1.5, 1.8, 1, 7, '#2B2B2B', '#8B5A2B', '#5A3A22');
+  iso.line([0.72, 1.8, 4], [1.08, 1.8, 4], '#5A3A22');
+  for (const [x, y] of [[0.8, 1.6], [0.92, 1.58], [0.86, 1.68], [0.98, 1.66]] as const) { const p = iso.p([x, y, 8]); img.set(p[0], p[1], '#5B5F66'); img.set(p[0] + 1, p[1], '#2B2B2B'); }
+  // wieża wyciągowa z kołem (rozpoznawalna sylwetka) i czerwoną gwiazdą
+  const top: V3 = [1.42, 0.45, 42];
+  for (const [a, hex] of [[[1.2, 0.45, H] as V3, '#7A1F19'], [[1.66, 0.45, H] as V3, '#5E1712'], [[1.42, 0.2, H] as V3, '#5E1712']] as const) {
+    iso.line(a, top, hex); iso.line([a[0] + 0.03, a[1], a[2]], [top[0] + 0.03, top[1], top[2]], hex);
+  }
+  iso.line([1.28, 0.45, 26], [1.58, 0.45, 26], '#7A1F19');
+  const [wx, wy] = iso.p(top);
+  for (let a = 0; a < 48; a++) { const t = (a / 48) * Math.PI * 2; for (const rr of [4, 5]) img.set(wx + Math.round(Math.cos(t) * rr), wy + Math.round(Math.sin(t) * rr), rr === 5 ? '#2B2B2B' : '#6B6F78'); }
+  line(img, [wx - 3, wy - 3], [wx + 3, wy + 3], '#4A4A4A'); line(img, [wx - 3, wy + 3], [wx + 3, wy - 3], '#4A4A4A'); img.set(wx, wy, '#FFB000');
+  img.set(wx, wy - 7, '#C8372D'); img.rect(wx - 1, wy - 6, 3, 1, '#C8372D'); img.set(wx - 1, wy - 5, '#C8372D'); img.set(wx + 1, wy - 5, '#C8372D');
+  if (upgraded) { // ulepszenie: tablica z kilofami nad wejściem
+    iso.onLeft(y1, 0.66, 1.14, 13, 15, '#FFB000');
+    iso.line([0.74, y1, 14], [1.06, y1, 14], '#140D06');
+  }
+  img.outline('#1F2126');
+  iso.shadow(x0, x1, y0, y1);
+  return img;
+}
+sprites['objects/kopalnia.png'] = kopalnia(false);
+sprites['objects/kopalnia_kilof.png'] = kopalnia(true);
+
+function pakowalnia(mode: 'base' | 'tasma' | 'awaria'): Img {
+  const img = new Img(64, 72), iso = new Iso(img, 32, 40);
+  const broken = mode === 'awaria';
+  const [x0, x1, y0, y1, H] = [0.2, 1.8, 0.25, 1.65, 14];
+  const wallL = broken ? '#5B5F66' : '#2E8B57', wallR = broken ? '#4A4E56' : '#1F5E3B', plankL = broken ? '#4A4E56' : '#1F5E3B', plankR = broken ? '#33363C' : '#14301F';
+  iso.box(x0, x1, y0, y1, 0, H, wallL, wallL, wallR);
+  for (let u = x0 + 0.1; u < x1; u += 0.1) iso.line([u, y1, 0], [u, y1, H - 1], plankL);
+  for (let v = y0 + 0.1; v < y1; v += 0.1) iso.line([x1, v, 0], [x1, v, H - 1], plankR);
+  iso.line([x0, y1, H - 1], [x1, y1, H - 1], '#C8372D'); iso.line([x1, y0, H - 1], [x1, y1, H - 1], '#7A1F19'); // czerwony pas pod dachem
+  // dach szedowy (ząbki): połać ze śniegiem + przeszklona ściana od frontu, z ciepłym światłem w środku
+  const teeth = 3, d = (x1 - x0) / teeth, T = 7;
+  for (let i = 0; i < teeth; i++) {
+    const a = x0 + i * d, b = a + d;
+    iso.face([[a, y1, H], [b, y1, H], [b, y1, H + T]], wallL);
+    iso.face([[a, y0, H], [a, y1, H], [b, y1, H + T], [b, y0, H + T]], SNOW.top);
+    iso.line([a, y1, H], [b, y1, H + T], SNOW.hi);
+    iso.onRight(b, y0, y1, H, H + T, broken ? '#2B2B2B' : '#FFD34D');
+    if (!broken) for (let v = y0 + 0.18; v < y1; v += 0.18) iso.line([b, v, H], [b, v, H + T - 1], '#B07A45');
+    iso.line([b, y0, H + T], [b, y1, H + T], SNOW.lo);
+  }
+  // brama (czerwona, z krzyżem jak w stodole) na lewej ścianie
+  const g0 = 0.72, g1 = 1.22, gh = 11;
+  iso.onLeft(y1, g0, g1, 0, gh, broken ? '#4A4A4A' : '#C8372D');
+  iso.line([g0, y1, 0], [g1, y1, gh - 1], broken ? '#2B2B2B' : '#7A1F19'); iso.line([g0, y1, gh - 1], [g1, y1, 0], broken ? '#2B2B2B' : '#7A1F19');
+  iso.onLeft(y1, g0, g1, gh - 1, gh, '#5A3A22');
+  // taśma z bramy do przodu i prezenty na niej
+  const beltEnd = mode === 'tasma' ? 2.15 : 1.98;
+  iso.box(0.8, 1.14, y1, beltEnd, 0, 3, '#2B2B2B', '#4A4A4A', '#33363C');
+  for (let v = y1 + 0.08; v < beltEnd; v += 0.12) iso.line([0.8, v, 3], [1.14, v, 3], '#4A4A4A');
+  if (!broken) {
+    gift(iso, 0.86, 1.72, 3, 0.22, 5, giftColors[0]!);
+    if (mode === 'tasma') { gift(iso, 0.86, 1.98, 3, 0.2, 5, giftColors[1]!); gift(iso, 1.34, 1.66, 0, 0.24, 6, giftColors[2]!); }
+    gift(iso, 1.4, 1.7, 0, 0.2, 5, giftColors[3]!);
+  } else { // awaria: tabliczka ostrzegawcza
+    iso.onLeft(y1, 0.36, 0.6, 4, 10, '#FFB000'); iso.onLeft(y1, 0.46, 0.5, 5, 9, '#140D06');
+  }
+  img.outline('#0E2416');
+  iso.shadow(x0, x1, y0, y1);
+  return img;
+}
+sprites['objects/pakowalnia.png'] = pakowalnia('base');
+sprites['objects/pakowalnia_tasma.png'] = pakowalnia('tasma');
+sprites['objects/pakowalnia_awaria.png'] = pakowalnia('awaria');
+
+// ---------------------------------------------------------------- STOS MIKOŁAJA w 4 etapach (pusta scena → góra prezentów), 2x2
+{
+  const layers: [number, number, number][] = [];
+  for (const x of [0.38, 0.84, 1.3]) for (const y of [0.38, 0.84, 1.3]) layers.push([x, y, 0]);
+  for (const x of [0.6, 1.06]) for (const y of [0.6, 1.06]) layers.push([x, y, 1]);
+  layers.push([0.84, 0.84, 2]);
+  const order = [8, 5, 7, 2, 4, 6, 1, 3, 0, 9, 10, 11, 12, 13]; // najpierw z przodu, potem do tyłu i w górę
+  const counts = [0, 4, 9, 14];
+  counts.forEach((n, stage) => {
+    const img = new Img(64, 72), iso = new Iso(img, 32, 40);
+    const [x0, x1, y0, y1, P] = [0.22, 1.78, 0.22, 1.78, 4];
+    iso.box(x0, x1, y0, y1, 0, P, '#B07A45', '#8B5A2B', '#5A3A22');
+    for (let v = y0 + 0.2; v < y1; v += 0.2) iso.line([x0, v, P], [x1, v, P], '#8B5A2B');
+    iso.line([x0, y1, 1], [x1, y1, 1], '#5A3A22');
+    // maszt z flagą (gwiazda) w tylnym rogu
+    iso.line([1.68, 0.3, P], [1.68, 0.3, 44], '#3A2A18');
+    const [fx, fy] = iso.p([1.68, 0.3, 44]);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 12; i++) img.set(fx + 1 + i, fy + j + Math.round(Math.sin(i * 0.6)), j === 0 || i === 11 ? '#7A1F19' : '#C8372D');
+    img.set(fx + 5, fy + 2, '#FFD34D'); img.rect(fx + 4, fy + 3, 3, 1, '#FFD34D'); img.set(fx + 4, fy + 4, '#FFD34D'); img.set(fx + 6, fy + 4, '#FFD34D');
+    const chosen = order.slice(0, n).map((i) => layers[i]!).sort((a, b) => a[2] - b[2] || a[0] + a[1] - (b[0] + b[1]));
+    chosen.forEach(([x, y, l], i) => gift(iso, x, y, P + l * 7, 0.36, 7, giftColors[(i * 3 + l) % giftColors.length]!));
+    img.outline('#2A1A0C');
+    iso.shadow(x0, x1, y0, y1);
+    sprites[`objects/stos_${stage}.png`] = img;
+  });
+}
+
 { // przedmioty nad głową 8x8
   const coal = new Img(8, 8); coal.poly([[1, 6], [3, 1], [6, 2], [7, 6], [4, 7]], '#2B2B2B'); coal.set(3, 3, '#5B5F66'); coal.outline('#000000');
   sprites['items/coal.png'] = coal;
@@ -155,63 +427,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   sprites['chars/elf.png'] = img;
 }
 
-{ // zaspa (pole zablokowane w trakcie gry) 32x24, stopa w (16, 16)
-  const img = new Img(32, 24);
-  img.poly([[2, 16], [8, 8], [16, 5], [24, 8], [30, 16], [16, 22]], '#F7FBFF');
-  img.poly([[6, 16], [16, 12], [26, 16], [16, 20]], '#DCE7F1');
-  img.outline('#9FB3C8');
-  sprites['objects/zaspa.png'] = img;
-}
-
 // ================================================================ grafiki z planu gry (docs/PROJEKT.md)
-
-{ // kafle: przerębel (woda po pęknięciu lodu) i ślizgawica (błyszczący lód) – 32x16, środek (16, 8)
-  const water = new Img(32, 16); diamond(water, 16, 8, 32, 16, '#2E5E8C'); diamond(water, 16, 8, 26, 12, '#3E7DB8');
-  water.rect(10, 7, 5, 1, '#9FD3FF'); water.rect(18, 9, 4, 1, '#9FD3FF');
-  sprites['tiles/przerebel.png'] = water;
-  const slide = new Img(32, 16); diamond(slide, 16, 8, 32, 16, '#BFE3F7'); diamond(slide, 16, 8, 26, 12, '#DFF3FF');
-  for (const [x, y] of [[9, 6], [15, 8], [21, 7]] as const) slide.rect(x, y, 3, 1, '#FFFFFF');
-  sprites['tiles/slizgawica.png'] = slide;
-}
-
-{ // STOS MIKOŁAJA w 4 etapach (2x2 pola, 64x72, środek podstawy 32,56): pusta platforma → góra prezentów
-  const GIFTS: [number, number, string][] = [
-    [22, 46, '#D7263D'], [34, 48, '#3E8ED0'], [28, 40, '#46A758'], [40, 42, '#F5C518'], [16, 42, '#8E4EC6'],
-    [26, 34, '#E93D82'], [36, 36, '#D7263D'], [31, 28, '#3E8ED0'], [20, 36, '#F76B15'], [42, 32, '#46A758'], [31, 22, '#F5C518'],
-  ];
-  const counts = [0, 3, 7, 11];
-  counts.forEach((n, stage) => {
-    const img = new Img(64, 72);
-    diamond(img, 32, 56, 64, 32, '#6B4A2B');           // drewniany podest
-    diamond(img, 32, 56, 56, 28, '#8B5E34');
-    img.rect(52, 26, 2, 30, '#3A2A18'); img.poly([[54, 26], [62, 29], [54, 32]], '#C8372D'); // flaga Partii
-    for (const [x, y, c] of GIFTS.slice(0, n)) { img.rect(x, y, 8, 7, c); img.rect(x + 3, y, 2, 7, '#FFD34D'); img.rect(x, y + 3, 8, 1, '#FFD34D'); }
-    img.outline('#2A1A0C');
-    sprites[`objects/stos_${stage}.png`] = img;
-  });
-}
-
-{ // ulepszone budynki i awaria (te same wymiary co bazowe: 64x72, środek podstawy 32,56)
-  const kot = building({ wallL: '#6B2E2A', wallR: '#8C3B33', roof: '#4A4A4A', edge: '#2A0F0C', H: 26 }).img; // lepszy piec: 2 kominy, mocny ogień
-  kot.rect(40, 0, 8, 30, '#5A3A2E'); kot.rect(50, 6, 6, 24, '#5A3A2E');
-  for (const x of [8, 18, 40, 50]) { kot.rect(x, 44, 7, 8, '#FF7A1A'); kot.rect(x + 1, 46, 5, 4, '#FFD34D'); }
-  kot.outline('#2A0F0C'); sprites['objects/kotlownia_piec.png'] = kot;
-
-  const pak = building({ wallL: '#7A5230', wallR: '#94663D', roof: '#2E8B57', edge: '#2A1A0C', H: 24 }).img; // szybsza taśma
-  pak.poly([[32, 18], [34, 18], [34, 46], [32, 46]], '#D7263D'); pak.rect(8, 32, 48, 2, '#D7263D');
-  pak.poly([[40, 70], [64, 58], [64, 62], [40, 74]], '#4A4A4A'); for (let i = 0; i < 4; i++) pak.rect(44 + i * 5, 64 - i * 2, 3, 2, '#FFD34D');
-  pak.outline('#2A1A0C'); sprites['objects/pakowalnia_tasma.png'] = pak;
-
-  const awa = building({ wallL: '#5E5E5E', wallR: '#767676', roof: '#4F5F55', edge: '#222222', H: 24 }).img; // awaria: szaro, czerwony X
-  awa.poly([[22, 20], [26, 20], [42, 40], [38, 40]], '#E5484D'); awa.poly([[38, 20], [42, 20], [26, 40], [22, 40]], '#E5484D');
-  awa.outline('#222222'); sprites['objects/pakowalnia_awaria.png'] = awa;
-
-  const kop = building({ wallL: '#5B5F66', wallR: '#767B84', roof: '#8E939C', edge: '#24262A', H: 20 }).img; // nowy kilof: znak z kilofami
-  kop.poly([[22, 70], [42, 70], [38, 54], [26, 54]], '#111');
-  kop.rect(30, 10, 2, 20, '#8B5A2B'); kop.rect(25, 10, 12, 3, '#C9D6E3');
-  kop.rect(44, 58, 10, 5, '#8B5A2B'); kop.rect(46, 50, 6, 8, '#2B2B2B');
-  kop.outline('#24262A'); sprites['objects/kopalnia_kilof.png'] = kop;
-}
 
 { // ikony 16x16 (HUD, telefon, karty pogody)
   const icon = (): Img => new Img(16, 16);
@@ -386,7 +602,8 @@ if (!fs.existsSync(palFile) || FORCE) { fs.writeFileSync(palFile, gpl); console.
 let written = 0;
 for (const [rel, img] of Object.entries(sprites)) {
   const file = path.join(ASSETS, rel);
-  if (fs.existsSync(file) && !FORCE) { console.log(`pomijam (istnieje): ${rel}`); continue; }
+  if (ONLY && !ONLY.some((p) => rel.startsWith(p))) continue;
+  if (fs.existsSync(file) && !FORCE && !ONLY) { console.log(`pomijam (istnieje): ${rel}`); continue; }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, encodePng(img));
   console.log(`zapisano: ${rel} (${img.w}x${img.h})`);

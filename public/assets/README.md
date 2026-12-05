@@ -38,6 +38,7 @@ Budynek wystaje ponad romb w górę (ściany, dach) – podstawa musi pokrywać 
 
 1. PNG w odpowiednim folderze. 2. Wpis w `manifest.json`: `"nazwa": { "file": "folder/plik.png", "anchor": [x, y] }` (opcjonalnie `"tint": true`, `"label": "PODPIS"`).
 Odtworzenie placeholderów (nie nadpisuje waszych plików): `npm run placeholders`.
+Przerysowanie tylko wybranych (nadpisuje!): `npm run placeholders -- --only=tiles/,objects/dacza.png` – tak powstały obecne kafle, drzewo, zaspa, dacza i budynki (kod rysunku w `tools/make-placeholders.ts`, sekcja „świat”).
 
 ## Ikony do podmiany (interfejs zamiast emoji)
 
