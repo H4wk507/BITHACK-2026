@@ -98,3 +98,28 @@ test('dzień: koniec dnia (po czasie) czyści ręce, kupka zostaje', () => {
   assert.equal(s.p(1).carry, null);
   assert.ok(s.g.vars.pile >= 3, 'kupka przy pakowalni zostaje na jutro');
 });
+
+test('dzień: utrudnienia dnia – w prawdziwym dniu 3 ruszają oba zaplanowane, z radiem, a koniec dnia je sprząta', () => {
+  const s = norma(2);
+  const starts: string[] = [];
+  const toasts: string[] = [];
+  s.g.bus.on('hazard_start', (e: GameEvents['hazard_start']) => starts.push(e.hazard));
+  s.g.bus.on('toast', (e: GameEvents['toast']) => toasts.push(e.text));
+
+  // Dzień 1 i 2 przechodzą normalnie; nikt nie woła installHazards poza fazą „dzien”.
+  for (let day = 1; day <= 3; day++) s.phase('dzien');
+  assert.equal(s.g.round, 3);
+  const plan = s.g.vars.hazardPlan.map((h) => h.hazard);
+  assert.equal(plan.length, s.g.balance.hazardsByDay[2], 'plan dnia 3');
+  const before = starts.length;
+
+  s.run(s.g.balance.hazardWindowSec[1] * 1000 + 1000);
+  assert.deepEqual(starts.slice(before).sort(), [...plan].sort(), 'wszystkie zaplanowane utrudnienia ruszyły');
+  assert.ok(toasts.some((t) => t.startsWith('Radio:')), `komunikat radia: ${toasts.join(' | ')}`);
+
+  // Koniec dnia (wieczór albo – gdy elfy nic nie robią i zamarzły – inna faza) sprząta utrudnienia.
+  s.run(s.g.balance.daySec * 1000);
+  assert.notEqual(s.g.phase.id, 'dzien');
+  assert.deepEqual(s.g.vars.hazardActive, []);
+  assert.deepEqual(s.g.vars.slizgawica, []);
+});
