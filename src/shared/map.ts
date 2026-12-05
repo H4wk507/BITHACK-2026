@@ -1,8 +1,11 @@
 // Format mapy: wspólny dla generatora, silnika gry i ekranu TV. Walidowany przy wczytaniu.
 import { z } from 'zod';
 
-/** Podłoże: '.' śnieg, '=' droga, '~' woda/lód (nieprzechodni), '#' skała (nieprzechodnia). */
-export const GROUND_CHARS = ['.', '=', '~', '#'] as const;
+/**
+ * Podłoże: '.' śnieg, '=' droga, '_' lód jeziora (przechodni), '~' woda / przerębel (nieprzechodnia), '#' skała (nieprzechodnia).
+ * Odwilż (docs/PROJEKT.md §7) zamienia pola '_' w przerębel w trakcie dnia przez g.blockTile(x, y, 'ground.przerebel').
+ */
+export const GROUND_CHARS = ['.', '=', '_', '~', '#'] as const;
 export type GroundChar = (typeof GROUND_CHARS)[number];
 export const BLOCKING_GROUND: ReadonlySet<string> = new Set(['~', '#']);
 
