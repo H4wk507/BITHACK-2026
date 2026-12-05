@@ -40,7 +40,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; break;
-      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -195,7 +195,7 @@ function renderSide(s: HostState): void {
   if (sig === sigs.side) return;
   sigs.side = sig;
   $('players').replaceChildren(...s.players.map((p) => {
-    const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}`;
+    const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}`; row.dataset.pid = p.id;
     const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = COLORS[p.color].hex;
     const n = document.createElement('div'); n.className = 'n'; n.textContent = p.nick;
     const st = document.createElement('div'); st.className = 's'; st.textContent = p.isBot ? 'bot' : p.connected ? `${p.rtt ?? '–'} ms` : 'rozłączony';
@@ -204,6 +204,49 @@ function renderSide(s: HostState): void {
   }));
   $('lud').textContent = s.spectators ? `Lud: ${s.spectators}` : '';
 }
+
+// ------------------------------------------------------------------ wyrzucanie gracza z lobby (myszką)
+// Klik w gracza na liście bocznej w lobby = małe pytanie „Wyrzucić NICK? [TAK] [NIE]” → host_cmd kick.
+// Tylko w lobby (serwer i tak odmówi w trakcie partii). Bez klawiatury: prowadzący klika myszką.
+let kickPid: string | null = null;
+const kickAsk = document.createElement('div');
+const kickQ = document.createElement('div');
+
+function setupKick(): void {
+  kickAsk.id = 'kickAsk';
+  kickAsk.className = 'px-panel px-panel--red';
+  kickAsk.style.display = 'none';
+  kickQ.className = 'q';
+  const yes = document.createElement('button'); yes.className = 'px-btn px-btn--danger px-btn--sm'; yes.dataset.k = 'yes'; yes.textContent = 'TAK';
+  const no = document.createElement('button'); no.className = 'px-btn px-btn--sm'; no.dataset.k = 'no'; no.textContent = 'NIE';
+  const btns = document.createElement('div'); btns.className = 'btns'; btns.append(yes, no);
+  kickAsk.append(kickQ, btns);
+  document.body.append(kickAsk); // okienko przy kursorze (na dole listy przy 720p by się nie zmieściło)
+  yes.addEventListener('click', () => { if (kickPid) client.send({ t: 'host_cmd', cmd: 'kick', pid: kickPid }); hideKick(); });
+  no.addEventListener('click', hideKick);
+  $('players').addEventListener('click', (e) => {
+    if (state?.phase.id !== 'lobby' || !(e.target instanceof Element)) return;
+    const pid = e.target.closest<HTMLElement>('.p')?.dataset.pid;
+    const p = pid ? state.players.find((x) => x.id === pid) : undefined;
+    if (!p) return;
+    kickPid = p.id;
+    kickQ.textContent = `Wyrzucić ${p.nick}?`;
+    kickAsk.style.display = '';
+    const r = kickAsk.getBoundingClientRect();
+    kickAsk.style.left = `${Math.max(8, Math.min(e.clientX - r.width / 2, innerWidth - r.width - 8))}px`;
+    kickAsk.style.top = `${Math.max(8, Math.min(e.clientY + 12, innerHeight - r.height - 8))}px`;
+  });
+}
+
+function hideKick(): void { kickPid = null; kickAsk.style.display = 'none'; }
+
+/** Lista klikalna tylko w lobby; pytanie znika, gdy partia ruszyła albo gracza już nie ma. */
+function syncKick(s: HostState): void {
+  const lobby = s.phase.id === 'lobby';
+  $('players').classList.toggle('kickable', lobby);
+  if (kickPid && (!lobby || !s.players.some((p) => p.id === kickPid))) hideKick();
+}
+setupKick();
 
 // ------------------------------------------------------------------ klawisze prowadzącego
 window.addEventListener('keydown', (e) => {
