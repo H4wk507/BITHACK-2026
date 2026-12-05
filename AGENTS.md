@@ -14,11 +14,13 @@ są nienaruszalne.
 - `modules/_template/` – wzorzec. Nie edytuj, nie używaj w grze.
 - `main/` – składanie modułów w grę. Edytuje tylko lider.
 - `tools/` – `new_module.sh`, `check_module_boundaries.sh`, `verify.sh`.
+- `docs/decisions/` – zapis decyzji: DLACZEGO coś działa tak, a nie inaczej. Jeden plik = jedna decyzja.
 
 ## Twarde zasady (MUST)
 
 1. Pracujesz WYŁĄCZNIE w `modules/<moduł>/` wskazanym w zadaniu. Jeśli zadanie go nie
-   wskazuje – zapytaj, zanim cokolwiek zmienisz.
+   wskazuje – zapytaj, zanim cokolwiek zmienisz. Wyjątek: możesz dodać NOWY plik
+   w `docs/decisions/` (zasada 10).
 2. Nowy moduł tworzysz tylko przez `tools/new_module.sh <nazwa>`, nigdy ręcznie.
 3. NIGDY nie odwołuj się do `res://modules/<inny_moduł>/` (preload, load, ExtResource,
    instancjonowanie sceny). `tools/check_module_boundaries.sh` to wykrywa.
@@ -37,6 +39,12 @@ są nienaruszalne.
    warstwy fizyki? Zaproponuj ją człowiekowi, tak jak sygnał.
 8. Nie dodawaj addonów ani zależności. Nie commituj `.godot/`. Pliki `*.uid` i `*.import` commituj.
 9. Nie refaktoruj niczego poza zakresem zadania.
+10. Decyzje: zanim zmienisz coś w danym obszarze, przejrzyj `docs/decisions/`
+    (`grep -ril "<moduł albo temat>" docs/decisions`) – nie cofaj zapisanych decyzji bez pytania.
+    Gdy podejmujesz decyzję, której nie widać z kodu, a ktoś mógłby ją później „naprawić”
+    (wybór podejścia, obejście błędu Godota, kontrakt), dodaj plik
+    `docs/decisions/RRRR-MM-DD-opis.md` z `_template.md`. Istniejących plików nie przepisuj:
+    nowa decyzja zastępuje starą, a w starej zmieniasz tylko linię `Status`.
 
 ## Konwencje GDScript
 

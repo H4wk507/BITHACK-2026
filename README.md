@@ -20,14 +20,15 @@ przed pierwszą zmianą.
 
 ## Struktura
 
-| Folder               | Co tam jest                                            | Kto edytuje       |
-| -------------------- | ------------------------------------------------------ | ----------------- |
-| `core/`              | kontrakty: `EventBus` (sygnały), `Groups` (grupy)      | lider             |
-| `shared/`            | komponenty, narzędzia i assety używane przez ≥2 moduły | lider             |
-| `modules/<moduł>/`   | kod, sceny i assety jednego modułu                     | właściciel modułu |
-| `modules/_template/` | wzorzec modułu (nieużywany w grze)                     | nikt              |
-| `main/`              | składanie modułów w grę                                | lider             |
-| `tools/`             | skrypty pomocnicze                                     | lider             |
+| Folder               | Co tam jest                                            | Kto edytuje        |
+| -------------------- | ------------------------------------------------------ | ------------------ |
+| `core/`              | kontrakty: `EventBus` (sygnały), `Groups` (grupy)      | lider              |
+| `shared/`            | komponenty, narzędzia i assety używane przez ≥2 moduły | lider              |
+| `modules/<moduł>/`   | kod, sceny i assety jednego modułu                     | właściciel modułu  |
+| `modules/_template/` | wzorzec modułu (nieużywany w grze)                     | nikt               |
+| `main/`              | składanie modułów w grę                                | lider              |
+| `tools/`             | skrypty pomocnicze                                     | lider              |
+| `docs/decisions/`    | zapis decyzji: dlaczego coś działa tak, a nie inaczej  | każdy (nowe pliki) |
 
 ## Nowy moduł
 
