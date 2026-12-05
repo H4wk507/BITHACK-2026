@@ -16,3 +16,6 @@ Thumbs.db
 .idea/
 
 # UWAGA: NIE ignoruj *.import ani *.uid – muszą być w repo (Godot 4.4+).
+
+# Claude Code – lokalne ustawienia (skille w .claude/skills/ commitujemy)
+.claude/settings.local.json
