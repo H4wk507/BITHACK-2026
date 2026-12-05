@@ -122,3 +122,4 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 Logi: konsola + `logs/game-*.log` (serwer, TV, telefony; wiadomości niezgodne z protokołem też). Dziennik partii: `logs/match-*.jsonl`,
 podsumowanie: `logs/summary-*.json`. `/admin`: stan na żywo, boty, pomijanie faz, teleport, punkty, prędkość, nowa mapa, zrzut ekranu.
 `D` na TV: współrzędne i zablokowane pola. `SEED=123`, `SPEED=10`, `DEBUG=1`, `/join?debug`.
+Każda partia startuje na nowej mapie z seeda partii; `MAP=fallback` = zawsze `content/map.json` (smoke, e2e, CI).
