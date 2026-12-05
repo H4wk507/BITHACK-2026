@@ -69,6 +69,7 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 | punkty i statystyki | `g.addScore(p, delta, powód)`, `g.stat(p, 'klucz', ile)` (trafiają do podsumowania partii) |
 | zdarzenia | `g.emit('nazwa', dane)` (typ z `events.ts`), `g.bus.on('nazwa', fn)` |
 | mapa | `g.objectById(id)`, `g.objectsOfType(typ)`, `g.objectAt(x, y)`, `g.isFree(x, y)`, `g.isAdjacent(p, obj)`, `g.blockTile(x, y, sprite)`, `g.unblockTile(x, y)` |
+| ruch i poślizg | po każdym udanym kroku elfa zdarzenie `moved` `{ pid, x, y }` (tylko szyna, nie trafia do dziennika meczu); `g.slide(p, dir, pola)` → liczba przejechanych pól: elf jedzie do `pola` pól w `dir` i staje przed przeszkodą / obiektem / elfem, `moved` po każdym polu, przerywa minigierkę; nic nie robi w pauzie i w fazie bez ruchu. Wywołanie w trakcie poślizgu (np. z nasłuchiwacza `moved`) jest ignorowane (0), więc ślizgawica nie zapętla się |
 | obiekty w trakcie gry | `g.addObject(obj)` → `false` przy zajętym id / polu / wyjściu poza mapę; `g.removeObject(id)` (przerywa minigierki przy obiekcie). TV dostaje nową mapę; obiekty znikają na starcie partii i w lobby |
 | minigierka | `g.startMinigame(p, obj, 'id', poziom)` → po weryfikacji serwera `station.minigameDone(g, p, obj)` |
 | komunikat na TV | `g.toast('tekst', 'info' \| 'warn' \| 'good')` |
