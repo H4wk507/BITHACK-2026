@@ -215,16 +215,129 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
 
 { // ikony 16x16 (HUD, telefon, karty pogody)
   const icon = (): Img => new Img(16, 16);
-  const mroz = icon(); for (const [dx, dy] of [[0, -6], [0, 6], [-6, 0], [6, 0], [-4, -4], [4, 4], [-4, 4], [4, -4]] as const) { mroz.rect(8 + Math.sign(dx) * 1, 8 + Math.sign(dy) * 1, 1, 1, '#9FD3FF'); for (let t = 1; t <= 6; t++) mroz.set(8 + (dx * t) / 6, 8 + (dy * t) / 6, '#9FD3FF'); }
-  mroz.set(8, 8, '#FFFFFF'); sprites['icons/pogoda_mroz.png'] = mroz;
-  const zam = icon(); for (const y of [4, 8, 12]) zam.rect(1, y, 10 + (y % 8), 1, '#DCE7F1'); for (const [x, y] of [[13, 3], [12, 9], [14, 13]] as const) zam.rect(x, y, 2, 2, '#FFFFFF'); sprites['icons/pogoda_zamiec.png'] = zam;
-  const odw = icon(); odw.poly([[8, 1], [13, 9], [11, 14], [5, 14], [3, 9]], '#3E8ED0'); odw.rect(6, 7, 2, 3, '#9FD3FF'); odw.outline('#1E3A5F'); sprites['icons/pogoda_odwilz.png'] = odw;
+  // pogoda_mroz, pogoda_zamiec, pogoda_odwilz i kilof: niżej, w UI_ICONS (z konturem, czytelne też na jasnym tle)
   const weg = icon(); weg.poly([[2, 12], [5, 4], [11, 3], [14, 11], [8, 14]], '#2B2B2B'); weg.rect(6, 6, 2, 2, '#5B5F66'); weg.outline('#000000'); sprites['icons/wegiel.png'] = weg;
   const pre = icon(); pre.rect(2, 5, 12, 10, '#D7263D'); pre.rect(7, 5, 2, 10, '#FFD34D'); pre.rect(2, 9, 12, 2, '#FFD34D'); pre.rect(4, 2, 3, 3, '#FFD34D'); pre.rect(9, 2, 3, 3, '#FFD34D'); pre.outline('#3A0A10'); sprites['icons/prezent.png'] = pre;
   const cie = icon(); cie.poly([[8, 1], [13, 9], [12, 14], [4, 14], [3, 9]], '#F76B15'); cie.poly([[8, 6], [11, 11], [10, 14], [6, 14], [5, 11]], '#FFD34D'); sprites['icons/cieplo.png'] = cie;
   const wor = icon(); wor.poly([[4, 4], [12, 4], [14, 13], [2, 13]], '#A0693A'); wor.rect(6, 2, 4, 3, '#8B5A2B'); wor.rect(5, 4, 6, 1, '#5A3A22'); wor.outline('#2A1A0C'); sprites['icons/worek.png'] = wor;
-  const kil = icon(); for (let t = 0; t < 12; t++) kil.set(3 + t, 13 - t, '#8B5A2B'); kil.poly([[6, 2], [14, 2], [14, 4], [6, 4]], '#C9D6E3'); kil.outline('#24262A'); sprites['icons/kilof.png'] = kil;
 }
+
+// ================================================================ ikony UI zamiast emoji (16x16, klasy .px-ico--<id> w ui/pixel.css)
+// Rysowane z „mapek” ASCII: 1 znak = 1 piksel, kolory tylko z _paleta.gpl, kontur dokłada outline().
+// Lista: public/assets/README.md, sekcja „Ikony do podmiany”.
+const ICON_INK: Record<string, string> = {
+  K: '#140D06', P: '#F3E6C8', A: '#FFB000', R: '#C8372D', r: '#7A1F19', S: '#E8F0F7', s: '#C9D6E3', I: '#A9D3F0', W: '#3E7DB8',
+  B: '#8F8170', G: '#6B6F78', g: '#2E8B57', d: '#1F5E3B', D: '#5A3A22', w: '#8B5A2B', F: '#FF7A1A', Y: '#FFD34D', C: '#2B2B2B', H: '#FFFFFF',
+};
+function asciiIcon(rows: string[]): Img {
+  const img = new Img(16, 16);
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { const hex = ICON_INK[ch]; if (hex) img.set(x, y, hex); }));
+  img.outline('#140D06');
+  return img;
+}
+const UI_ICONS: Record<string, string[]> = {
+  pauza: [ // ⏸
+    '', '',
+    '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...',
+    '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...', '...PPs....PPs...',
+  ],
+  start: [ // ▶
+    '',
+    '....g...........', '....gg..........', '....ggg.........', '....gggg........', '....ggggg.......', '....gggggg......', '....ggggggg.....',
+    '....ggggggd.....', '....gggggd......', '....ggggd.......', '....gggd........', '....ggd.........', '....gd..........', '....d...........',
+  ],
+  powrot: [ // ↩
+    '', '',
+    '....A...........', '...AA...........', '..AAAAAAAAAA....', '.AAAAAAAAAAAA...', '..AAAAAAAAAAAA..', '...AA......AAA..',
+    '....A.......AA..', '............AA..', '...........AAA..', '.....AAAAAAAAA..', '.....AAAAAAAA...',
+  ],
+  zamknij: [ // ✕
+    '', '',
+    '..RR........RR..', '..RRR......RRR..', '...RRR....RRR...', '....RRR..RRR....', '.....RRRRRR.....', '......RRRR......',
+    '......RRRR......', '.....RRRRRR.....', '....RRR..RRR....', '...RRR....RRR...', '..RRR......RRR..', '..RR........RR..',
+  ],
+  aparat: [ // 📷
+    '', '', '',
+    '....GGGG........', '.GGGGGGGGGGGGGG.', '.GCCCCCCCCCCCYG.', '.GCCCCGGGGCCCCG.', '.GCCCGWWWWGCCCG.', '.GCCCGWHIWGCCCG.',
+    '.GCCCGWIWWGCCCG.', '.GCCCGWWWWGCCCG.', '.GCCCCGGGGCCCCG.', '.GGGGGGGGGGGGGG.',
+  ],
+  mapa: [ // 🗺
+    '', '',
+    '.PPPPBPPPPBPPPP.', '.PPPPBPPPPBPPPP.', '.PggPBPPPPBPRPR.', '.gggPBPPPPBPPRP.', '.PggPBPPPPBPRPR.', '.PPPPBPPPPBPPPP.',
+    '.PPPPBPRRPRRPPP.', '.PPPRRPPPPBPPPP.', '.PPPPBPPPPBPPPP.', '.PWWPBPPPPBPPPP.', '.WWWWBPPPPBPPPP.', '.PPPPBPPPPBPPPP.',
+  ],
+  uwaga: [ // ⚠
+    '',
+    '.......AA.......', '......AAAA......', '......AAAA......', '.....AAKKAA.....', '.....AAKKAA.....', '....AAAKKAAA....', '....AAAKKAAA....',
+    '...AAAAKKAAAA...', '...AAAAAAAAAA...', '..AAAAAKKAAAAA..', '..AAAAAKKAAAAA..', '.AAAAAAAAAAAAAA.', '.FFFFFFFFFFFFFF.',
+  ],
+  muzyka: [ // 🎵
+    '', '',
+    '.....YYYYYYYY...', '.....YYYYYYYY...', '.....Y......Y...', '.....Y......Y...', '.....Y......Y...', '.....Y......Y...',
+    '.....Y......Y...', '..YYYY...YYYY...', '.YYYYY..YYYYY...', '.YYYYA..YYYYA...', '..YAA....YAA....',
+  ],
+  ok: [ // ✓
+    '', '', '',
+    '.............gg.', '............ggg.', '...........ggg..', '..........ggg...', '.gg......ggg....', '.ggg....ggg.....',
+    '..ggg..ggg......', '...ggggggd......', '....ggggd.......', '.....ggd........',
+  ],
+  radio: [ // 📻 (radio Partii)
+    '',
+    '...........G....', '..........G.....', '.........G......', '.wwwwwwwwwwwwww.', '.wDDDDDDDwPPPPw.', '.wDBDBDBDwPRPPw.', '.wDDDDDDDwPPPPw.',
+    '.wDBDBDBDwwwwww.', '.wDDDDDDDwYwwYw.', '.wDBDBDBDwYwwYw.', '.wDDDDDDDwwwwww.', '.wwwwwwwwwwwwww.', '.DD..........DD.',
+  ],
+  wycisz: [ // 🔇
+    '', '', '',
+    '......P.........', '.....PP.........', '....PPP.RR...RR.', '.PPPPPP..RR.RR..', '.PPPPPP...RRR...', '.PPPPPP...RRR...',
+    '.PPPPPP..RR.RR..', '....PPP.RR...RR.', '.....PP.........', '......P.........',
+  ],
+  gwiazda: [ // ⭐
+    '',
+    '.......YY.......', '.......YY.......', '......YYYA......', '......YYYA......', '.YYYYYYYYAAAAAA.', '..YYYYYYYYAAAA..', '...YYYYYYYAAA...',
+    '....YYYYYYAA....', '....YYYYYAAA....', '...YYYYYAAAAA...', '...YYYY..AAAA...', '..YYYY....AAAA..', '..YYY......AAA..', '..YY........AA..',
+  ],
+  zaspa: [ // ❄ (zaspa na drodze)
+    '',
+    '..H.........H...', '................', '......H.........', '...........H....', '......SSSS......', '....SSSSSSSS....', '...SSSSSSSSSSS..',
+    '..SSSSSSSSSSSSs.', '.SSSSSSSSSSSSss.', '.SSSSSSSSSSssss.', '.SSSSSSSSSsssss.', '.ssssssssssssss.', '.IIIIIIIIIIIIII.',
+  ],
+  awaria: [ // ⚙ (zepsuta maszyna)
+    '',
+    '......GGGG......', '..GG..GGGG..RR..', '..GGsGGGGGGRRG..', '...GsGGGGGRRG...', '.GGsGGGGGRRGGGG.', '.GGsGG....GGGGG.', '.GGGGG....GGGGG.',
+    '.GGGGG....GGGGG.', '.GGGGG....GGGGG.', '.GGGGRRGGGGGGGG.', '...GRRGGGGGGG...', '..GRRGGGGGGGGG..', '..RR..GGGG..GG..', '......GGGG......',
+  ],
+  zawal: [ // 🪨 (zawał w kopalni)
+    '',
+    '..........GG....', '.........GGs....', '....GG...GG.....', '...GGs..........', '................', '......GGGG......', '....GGGsGGG.....',
+    '...GGGsGGGGG....', '..GGGGGGGCGGGG..', '..GGsGGCGGGsGGG.', '.GGsGGCGGGsGGGG.', '.GGGGGGGGGGGCGG.', '.BBBBBBBBBBBBBB.',
+  ],
+  slizgawica: [ // 🧊 (ślizgawica)
+    '',
+    '......SSSS......', '....SSHHSSSS....', '..SSSSHSSSSSSS..', '..ISSSSSSSSSSW..', '..IIISSSSSSWWW..', '..IIIIISSWWWWW..', '..IIIIIIWWWWWW..',
+    '..IIHIIIWWWWWW..', '..IHIIIIWWWWWW..', '..IIIIIIWWWWWW..', '..IIIIIIWWWWWW..', '....IIIIWWWW....', '......IIWW......',
+  ],
+  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia)
+    '', '',
+    '.......ssss.....', '........GGGs....', '.........wGGs...', '........ww.GGs..', '.......ww...GG..', '......ww.....G..',
+    '.....ww.......G.', '....ww..........', '...ww...........', '..ww............', '.ww.............', '.D..............',
+  ],
+  pogoda_mroz: [ // ❄ / 🥶 (karta pogody: mróz)
+    '', '',
+    '.......I........', '......III.......', '...I...I...I....', '....I..I..I.....', '.....I.I.I......', '......IHI.......',
+    '.IIIIIIHIIIIII..', '......IHI.......', '.....I.I.I......', '....I..I..I.....', '...I...I...I....', '......III.......', '.......I........',
+  ],
+  pogoda_zamiec: [ // 🌨 (karta pogody: zamieć)
+    '', '',
+    '..SSSSSSSSs.....', '..........ss..H.', '.....SSSSSs.....', '................', '.SSSSSSSSSSSSs..', '.............ss.',
+    '..H....SSSSSSs..', '................', '..SSSSSSSSSs....', '...........ss.H.', '....SSSSSSSs....', '.H..............',
+  ],
+  pogoda_odwilz: [ // 💧 (karta pogody: odwilż)
+    '',
+    '.......WW.......', '......WWWW......', '......WWWW......', '.....WWWWWW.....', '.....WWWWWW.....', '....WWWWWWWW....', '...WWIWWWWWWW...',
+    '...WIIWWWWWWW...', '..WWIWWWWWWWWW..', '..WWIWWWWWWWWW..', '..WWWWWWWWWWWW..', '...WWWWWWWWWW...', '....WWWWWWWW....', '......WWWW......',
+  ],
+};
+for (const [id, rows] of Object.entries(UI_ICONS)) sprites[`icons/${id}.png`] = asciiIcon(rows);
 
 // ================================================================ szablony do LibreSprite (_szablony/)
 // Półprzezroczyste prowadnice: romb podstawy (turkus), punkt kotwicy (czerwony), oś środka (szara).

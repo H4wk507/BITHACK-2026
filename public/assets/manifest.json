@@ -257,6 +257,118 @@
         8,
         8
       ]
+    },
+    "icon.pauza": {
+      "file": "icons/pauza.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.start": {
+      "file": "icons/start.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.powrot": {
+      "file": "icons/powrot.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.zamknij": {
+      "file": "icons/zamknij.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.aparat": {
+      "file": "icons/aparat.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.mapa": {
+      "file": "icons/mapa.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.uwaga": {
+      "file": "icons/uwaga.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.muzyka": {
+      "file": "icons/muzyka.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.ok": {
+      "file": "icons/ok.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.radio": {
+      "file": "icons/radio.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.wycisz": {
+      "file": "icons/wycisz.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.gwiazda": {
+      "file": "icons/gwiazda.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.zaspa": {
+      "file": "icons/zaspa.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.awaria": {
+      "file": "icons/awaria.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.zawal": {
+      "file": "icons/zawal.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.slizgawica": {
+      "file": "icons/slizgawica.png",
+      "anchor": [
+        8,
+        8
+      ]
     }
   }
 }
