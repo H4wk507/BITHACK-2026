@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import type { GameEvents } from '../src/server/game/events.ts';
 import type { Game } from '../src/server/game/game.ts';
 import { scenario } from './helpers.ts';
+import { setWeather } from '../src/server/game/weather.ts';
 
 const STATS = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
 
@@ -87,17 +88,32 @@ test('kotłownia: bez węgla AKCJA nic nie robi (puste ręce, prezent)', () => {
   assert.equal(blocked.length, 2);
 });
 
-test('kotłownia: mróz przyspiesza spadek, odwilż spowalnia', () => {
+test('kotłownia: mróz przyspiesza spadek (×1,5), odwilż spowalnia (×0,6) – pogoda ustawiona przez weather.ts', () => {
   const b = scenario(2).g.balance;
-  const drop = (weather: string | null): number => {
+  const drop = (weather: 'mroz' | 'odwilz' | null, piec = false): number => {
     const s = scenario(2);
     placeKotlownia(s.g);
-    s.g.vars.weather = weather;
+    setWeather(s.g, weather);
+    if (piec) s.g.vars.upgrades['piec'] = 1;
     return 80 - heatAfter(s, 80, 10);
   };
   const normal = drop(null);
-  assert.ok(Math.abs(drop('mroz') - normal * b.mrozHeatDecayMult) < 1e-6, 'mróz');
-  assert.ok(Math.abs(drop('odwilz') - normal * b.odwilzHeatDecayMult) < 1e-6, 'odwilż');
+  assert.ok(Math.abs(normal - 10 * b.heatDecayPerSec) < 1e-6, 'bez pogody');
+  assert.equal(b.mrozHeatDecayMult, 1.5);
+  assert.equal(b.odwilzHeatDecayMult, 0.6);
+  assert.equal(b.upgradePiecDecayMult, 0.75);
+  assert.ok(Math.abs(drop('mroz') - normal * 1.5) < 1e-6, 'mróz');
+  assert.ok(Math.abs(drop('odwilz') - normal * 0.6) < 1e-6, 'odwilż');
+  assert.ok(Math.abs(drop('mroz', true) - normal * 1.5 * 0.75) < 1e-6, 'mróz + lepszy piec');
+});
+
+test('kotłownia: mnożnik pogody tylko z g.modifiers.heatDecayMult (jedno źródło, bez podwójnego liczenia)', () => {
+  const s = scenario(2);
+  placeKotlownia(s.g);
+  s.g.vars.weather = 'mroz'; // samo id pogody bez mnożnika nic nie zmienia – mnożnik ustawia weather.ts
+  s.g.modifiers.heatDecayMult = 2;
+  const drop = 80 - heatAfter(s, 80, 10);
+  assert.ok(Math.abs(drop - 10 * s.g.balance.heatDecayPerSec * 2) < 1e-6, `spadek ${drop}`);
 });
 
 test('kotłownia: lepszy piec spowalnia spadek ciepła', () => {
