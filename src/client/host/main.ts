@@ -81,6 +81,7 @@ function tickClock(): void {
   if (!state) return;
   const ms = state.phase.remainingMs === null ? null : Math.max(0, state.phase.remainingMs - (state.phase.paused ? 0 : performance.now() - stateAt));
   $('hTime').textContent = ms === null ? '' : fmt(ms);
+  $('hTimeBox').style.display = ms === null ? 'none' : ''; // faza bez limitu czasu (poczekalnia, Wigilia): bez pustej ramki
   $('hTime').classList.toggle('hurry', ms !== null && ms < 10_000);
 }
 setInterval(tickClock, 200);
@@ -154,6 +155,12 @@ function dismissToast(el: HTMLElement): void {
 
 /** Chowa najstarsze komunikaty, które nie mieszczą się pod HUD-em albo pod panelem fazy. */
 function layoutToasts(): void {
+  // Podpowiedź dźwięku (sound.ts, prawy dół planszy): komunikaty kończą się przed nią, a nie pod nią.
+  const hint = document.getElementById('soundHint');
+  const toasts = $('toasts');
+  const tLeft = toasts.getBoundingClientRect().left;
+  const hLeft = hint && hint.style.display !== 'none' ? hint.getBoundingClientRect().left : Infinity;
+  toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(860px, calc(100% - 32px), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
   const live = [...$('toasts').querySelectorAll<HTMLElement>('.toast:not(.out)')];
   for (const el of live) el.classList.remove('over');
   const box = $('toasts').getBoundingClientRect();
@@ -168,6 +175,9 @@ function layoutToasts(): void {
   }
 }
 window.addEventListener('resize', layoutToasts);
+// Gest / M zmieniają podpowiedź dźwięku (sound.ts słucha w fazie przechwytywania, więc tu jest już nowa).
+window.addEventListener('pointerdown', layoutToasts);
+window.addEventListener('keydown', layoutToasts);
 
 // ------------------------------------------------------------------ panel boczny
 function renderQr(q: QrInfo): void {

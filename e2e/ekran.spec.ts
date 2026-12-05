@@ -511,3 +511,68 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+type LabelRect = { kind: string; text: string; x: number; y: number; w: number; h: number };
+
+test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod komunikatem; bez pustego timera', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+
+  // Cztery kopiące elfy ściśnięte obok siebie (sąsiednie pola), z daczami (nick właściciela pod budynkiem)
+  // i długie komunikaty radia: najgorszy przypadek dla napisów, plakietek ⛏️ i podpowiedzi dźwięku.
+  let spawn: [number, number] = [5, 5];
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { spawns?: [number, number][] }; state?: HostState };
+      if (msg.t === 'world' && msg.map?.spawns?.[0]) spawn = msg.map.spawns[0];
+      if (msg.t === 'state' && msg.state) {
+        const [sx, sy] = spawn;
+        const at: [number, number][] = [[sx, sy], [sx + 1, sy], [sx, sy + 1], [sx + 1, sy - 1]];
+        const colors = ['red', 'blue', 'green', 'yellow'] as const;
+        msg.state.weatherFx = 'thaw';
+        msg.state.panel = null;
+        msg.state.players = at.map(([x, y], i) => ({
+          id: `e${i}`, nick: `Elfik-${i}`, color: colors[i] ?? 'red', role: 'elf', slot: i, x, y, facing: 'down',
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: '⛏️', progress: null, lastActionAt: 0, lastBumpAt: 0,
+        }));
+        msg.state.toasts = [
+          { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Komisarz liczy worki', tone: 'info' },
+          { id: 9002, text: 'Uwaga! Lód na jeziorze pęka pod ciężarem norm', tone: 'warn' },
+        ];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+
+  // Poczekalnia nie ma limitu czasu: ramki timera nie ma wcale (zamiast pustego pudełka).
+  await expect(page.locator('#hud > .box:visible'), 'w HUD-zie tylko ramka fazy').toHaveCount(1);
+  await expect(page.locator('#hTimeBox')).toBeHidden();
+
+  const rects = (): Promise<LabelRect[]> => page.evaluate(() => [...(window as unknown as { __normaLabels: LabelRect[] }).__normaLabels]);
+  await expect.poll(async () => (await rects()).filter((r) => r.kind === 'plakietka').length).toBe(4);
+  const all = await rects();
+  expect(all.filter((r) => r.kind === 'budynek').length, 'podpisy budynków').toBeGreaterThan(3);
+  expect(all.filter((r) => r.kind === 'nick').length).toBe(4);
+  const hit = (a: LabelRect, b: LabelRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const clashes: string[] = [];
+  all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (hit(a, b)) clashes.push(`${a.kind} „${a.text}” × ${b.kind} „${b.text}”`); }));
+  expect(clashes, 'napisy, paski i plakietki na planszy nie nachodzą na siebie').toEqual([]);
+
+  // Podpowiedź „kliknij, aby włączyć dźwięk” i komunikaty radia: osobno.
+  const hint = page.locator('#soundHint');
+  await expect(hint).toHaveText('🔇 kliknij, aby włączyć dźwięk');
+  await expect(liveToasts(page)).toHaveCount(2);
+  await page.waitForTimeout(600); // wjazd komunikatu z odbiciem (toastIn .35 s) – mierzymy pozycję spoczynkową
+  const hb = await box(hint);
+  for (const t of await liveToasts(page).all()) expect(overlaps(await box(t), hb), 'komunikat pod podpowiedzią dźwięku').toBe(false);
+  await shot(page, testInfo, 'ekran-napisy-bez-nakladania');
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
