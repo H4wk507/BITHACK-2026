@@ -3,6 +3,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { admin, adminState, collectErrors, serverErrors, shot } from './util.ts';
 import type { Hud, Panel, Toast } from '../src/shared/screens.ts';
+import type { HostState } from '../src/shared/protocol.ts';
 
 const MIN_FONT_PX = 24; // przy 1280×720 – na TV 1080p czcionka rośnie (clamp w host.html)
 
@@ -394,4 +395,114 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   await shot(page, testInfo, 'ekran-tabela-wieczor');
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
+
+type Cue = { cue: string; audible: boolean };
+
+type Probe = { cues: Cue[]; ctxCount: number; sources: number };
+
+/** Atrapa Web Audio w stronie: liczy konteksty i uruchomione źródła, zapisuje zdarzenia `norma:sound`. */
+function installAudioStub(): void {
+  const probe: Probe = { cues: [], ctxCount: 0, sources: 0 };
+  Object.assign(window, { __probe: probe });
+  window.addEventListener('norma:sound', (e) => { if (e instanceof CustomEvent) probe.cues.push(e.detail as Cue); });
+  const param = (): object => ({ value: 0, setValueAtTime() { /* atrapa */ }, exponentialRampToValueAtTime() { /* atrapa */ } });
+  const node = (extra: object = {}): object => ({ connect: (n: object) => n, disconnect() { /* atrapa */ }, ...extra });
+  const source = (extra: object): object => node({ start() { probe.sources++; }, stop() { /* atrapa */ }, ...extra });
+  class FakeAudioContext {
+    sampleRate = 8000;
+    destination = node();
+    constructor() { probe.ctxCount++; }
+    get currentTime(): number { return performance.now() / 1000; }
+    resume(): Promise<void> { return Promise.resolve(); }
+    createGain(): object { return node({ gain: param() }); }
+    createOscillator(): object { return source({ type: 'square', frequency: param() }); }
+    createBiquadFilter(): object { return node({ type: 'bandpass', Q: param(), frequency: param() }); }
+    createBufferSource(): object { return source({ buffer: null }); }
+    createBuffer(_c: number, len: number): object { return { getChannelData: () => new Float32Array(len) }; }
+  }
+  Object.defineProperty(window, 'AudioContext', { value: FakeAudioContext, configurable: true, writable: true });
+}
+
+const probe = (page: Page): Promise<Probe> => page.evaluate(() => (window as unknown as { __probe: Probe }).__probe);
+
+const cuesOf = async (page: Page): Promise<string[]> => (await probe(page)).cues.filter((c) => c.audible).map((c) => c.cue);
+
+test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M wycisza', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+
+  // Podmiana stanu: każda wiadomość `state` z serwera przechodzi przez `patch`.
+  let patch: (s: HostState) => void = () => undefined;
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; state?: HostState };
+      if (msg.t === 'state' && msg.state) { patch(msg.state); ws.send(JSON.stringify(msg)); }
+      else ws.send(m);
+    });
+  });
+  await page.addInitScript(installAudioStub);
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+
+  // Przed gestem: podpowiedź, brak AudioContext, efekty nie grają (i nic nie wybucha).
+  await expect(page.locator('#soundHint')).toHaveText('🔇 kliknij, aby włączyć dźwięk');
+  await shot(page, testInfo, 'ekran-dzwiek-podpowiedz');
+  patch = (s) => { s.toasts.push({ id: 7001, text: 'Uwaga! Lód pęka', tone: 'warn' }); };
+  await expect.poll(async () => (await probe(page)).cues.length).toBeGreaterThan(0);
+  expect(await probe(page)).toMatchObject({ ctxCount: 0, sources: 0, cues: [{ cue: 'alarm', audible: false }] });
+
+  // Gest (kliknięcie) odblokowuje dźwięk: podpowiedź znika, gra cicha muzyka w tle.
+  await page.mouse.click(400, 400);
+  await expect(page.locator('#soundHint')).toBeHidden();
+  expect((await probe(page)).ctxCount).toBe(1);
+  await expect.poll(async () => (await probe(page)).sources, 'muzyka w tle').toBeGreaterThan(0);
+
+  // Każde zdarzenie w stanie = swój efekt.
+  const expectCue = async (cue: string, p: (s: HostState) => void): Promise<void> => {
+    const before = (await probe(page)).sources;
+    patch = p;
+    await expect.poll(() => cuesOf(page), cue).toContain(cue);
+    expect((await probe(page)).sources, `${cue} uruchamia dźwięk`).toBeGreaterThan(before);
+  };
+  await expectCue('alarm', (s) => { s.toasts.push({ id: 7002, text: 'Zamieć nadciąga!', tone: 'warn' }); });
+  await expectCue('kradziez', (s) => { s.toasts.push({ id: 7003, text: 'Ktoś ukradł prezent ze stosu!', tone: 'info' }); });
+  await expectCue('pogoda', (s) => { s.weatherFx = 'blizzard'; });
+  await expectCue('kopanie', (s) => { s.weatherFx = 'blizzard'; const p = s.players[0]; if (p) p.carrySprite = 'item.coal'; });
+  let stack = 0;
+  await expectCue('stos', (s) => {
+    s.weatherFx = 'blizzard';
+    s.hud.meters = [{ label: 'STOS', value: stack, max: 10, text: `${stack}/10`, marks: [], tone: 'good' }];
+    stack = Math.min(10, stack + 1);
+  });
+  await expectCue('werdykt', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'werdykt', title: 'WERDYKT' }; });
+  await expectCue('faza', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'dzien', title: 'DZIEŃ' }; });
+
+  // M wycisza: podpowiedź, zapamiętane w localStorage, cisza mimo zdarzeń.
+  await page.keyboard.press('m');
+  await expect(page.locator('#soundHint')).toHaveText('🔇 dźwięk wyłączony (M)');
+  expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('1');
+  await page.waitForTimeout(500); // muzyka zaplanowana z wyprzedzeniem dogrywa
+  const silent = (await probe(page)).sources;
+  patch = (s) => { s.weatherFx = 'blizzard'; s.toasts.push({ id: 7004, text: 'Uwaga! Komisarz idzie', tone: 'warn' }); };
+  await expect.poll(async () => (await probe(page)).cues.some((c) => c.cue === 'alarm' && !c.audible)).toBe(true);
+  await page.waitForTimeout(400);
+  expect((await probe(page)).sources, 'wyciszony ekran nic nie gra').toBe(silent);
+
+  // Wyciszenie przetrwa przeładowanie; M (też jako pierwszy gest) włącza dźwięk z powrotem.
+  patch = () => undefined;
+  await page.reload();
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.keyboard.press('m');
+  await expect(page.locator('#soundHint')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('0');
+  await expect.poll(async () => (await probe(page)).sources, 'muzyka po włączeniu').toBeGreaterThan(0);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
 });
