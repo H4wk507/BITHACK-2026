@@ -254,6 +254,8 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         if (game.phase.id === 'lobby') r = command({ cmd: 'start' });
         else if (game.phase.id === 'wigilia') r = command({ cmd: 'lobby' });
         else r = { ok: false, error: 'partia trwa (pomiń fazę w /admin)' };
+      } else if (msg.cmd === 'kick') {
+        r = msg.pid ? command({ cmd: 'kick', pid: msg.pid }) : { ok: false, error: 'kick bez pid' };
       } else r = command({ cmd: msg.cmd });
       if (!r.ok) toHost(ws, { t: 'error', code: 'cmd', msg: r.error });
     },
@@ -288,6 +290,22 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         }
         pushLobbyToUnjoined();
         return { ok: true };
+      case 'kick': {
+        // Tylko w lobby: w trakcie partii wyrzucenie zepsułoby głosowanie (werdykt) i worki z prezentami.
+        if (game.phase.id !== 'lobby') return { ok: false, error: 'wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i worki)' };
+        const p = game.byId(c.pid);
+        if (!p) return { ok: false, error: 'nie ma gracza' };
+        const ws = sockets.get(p.token);
+        game.remove(p.token);
+        sockets.delete(p.token);
+        lastScreen.delete(p.token);
+        log('info', 'game', `wyrzucono z lobby: ${p.nick}`);
+        // Połączenie zostaje otwarte (ws.meta.token bez gracza): telefon dostaje komunikat, a pushLobbyToUnjoined
+        // poniżej wysyła mu 'lobby' = powrót do ekranu profilu, skąd może dołączyć ponownie.
+        toPhone(ws, { t: 'error', code: 'kicked', msg: 'Prowadzący usunął cię z gry.' });
+        pushLobbyToUnjoined();
+        return { ok: true };
+      }
       case 'add_bot': { const r = addBot(game); pushLobbyToUnjoined(); return 'error' in r ? { ok: false, error: r.error } : { ok: true }; }
       case 'remove_bots': for (const p of game.playersList()) if (p.isBot) game.remove(p.token); pushLobbyToUnjoined(); return { ok: true };
       case 'new_map':

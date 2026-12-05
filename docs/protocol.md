@@ -29,7 +29,7 @@ Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wie
 
 ## Ekran gry ↔ serwer
 
-Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`), `shot`.
+Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`), `shot`.
 
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
@@ -43,5 +43,5 @@ Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_c
 
 `GET /admin/state` – pełny stan (punkty, zmienne, statystyki), sieć, ostatnie zdarzenia, problemy.
 `POST /admin/cmd` (wymagany `Content-Type: application/json`, Origin tylko localhost), schemat `AdminCmdSchema`:
-`start`, `skip`, `pause`, `resume`, `lobby`, `reset`, `kick_disconnected`, `add_bot`, `remove_bots`, `new_map {seed?}`,
+`start`, `skip`, `pause`, `resume`, `lobby`, `reset`, `kick_disconnected`, `kick {pid}` (tylko lobby; telefon dostaje `error` `kicked` + `lobby`), `add_bot`, `remove_bots`, `new_map {seed?}`,
 `teleport {pid, x, y}`, `score {pid, delta}`, `speed {value}`.

@@ -364,6 +364,70 @@ test('hub: nowa mapa (admin) tylko w lobby; TV dostaje ją od razu', withServer(
   assert.deepEqual(s.game.map.objects.map((o) => o.id).sort(), w.map.objects.map((o) => o.id).sort(), 'partia gra na mapie wybranej w lobby');
 }));
 
+// ------------------------------------------------------------------ wyrzucanie z lobby
+
+test('hub: admin wyrzuca gracza z lobby – telefon wraca do profilu z komunikatem, kolor wolny, może wrócić', withServer(async (s) => {
+  const kicked = await s.phone('tokenhub01', { nick: 'Ola', color: 'red' });
+  await s.phone('tokenhub02', { nick: 'Kuba', color: 'blue' });
+  const waiting = await s.phone('tokenhub03');
+  const tv = await s.host();
+  await tv.next('state');
+  const pid = s.game.get('tokenhub01')?.id;
+  assert.ok(pid);
+  kicked.mark(); waiting.mark(); tv.mark();
+  assert.deepEqual(s.hub.command({ cmd: 'kick', pid }), { ok: true });
+
+  const err = await kicked.next('error');
+  assert.deepEqual(err, { t: 'error', code: 'kicked', msg: 'Prowadzący usunął cię z gry.' });
+  const lobby = await kicked.next('lobby');
+  assert.deepEqual(lobby.taken, ['blue'], 'kolor wyrzuconego wolny');
+  assert.equal(s.game.get('tokenhub01'), null);
+  assert.equal(s.game.get('tokenhub02')?.nick, 'Kuba', 'inni zostają');
+  assert.deepEqual((await waiting.next('lobby')).taken, ['blue'], 'czekający telefon widzi wolny kolor');
+  await s.tick();
+  const st = await tv.next('state', (m) => !m.state.players.some((p) => p.id === pid));
+  assert.equal(st.state.players.length, 1, 'TV nie pokazuje wyrzuconego');
+
+  // Ten sam telefon (to samo połączenie) dołącza ponownie.
+  kicked.mark();
+  kicked.send({ t: 'profile', nick: 'Ola', color: 'red' });
+  assert.equal((await kicked.next('joined')).nick, 'Ola');
+  assert.equal((await kicked.next('screen')).screen.body.kind, 'dpad');
+  assert.equal(s.game.get('tokenhub01')?.connected, true);
+  assert.deepEqual(kicked.invalid, []);
+}));
+
+test('hub: wyrzucenie z ekranu gry (host_cmd kick) działa też na boty; zły pid = błąd', withServer(async (s) => {
+  const tv = await s.host();
+  await tv.next('state');
+  assert.equal(s.hub.command({ cmd: 'add_bot' }).ok, true);
+  const bot = s.game.playersList().find((p) => p.isBot);
+  assert.ok(bot);
+  tv.send({ t: 'host_cmd', cmd: 'kick', pid: bot.id });
+  await waitFor(() => s.game.byId(bot.id) === null, 'bot usunięty');
+  tv.mark();
+  tv.send({ t: 'host_cmd', cmd: 'kick', pid: 'nie-ma' });
+  assert.equal((await tv.next('error')).code, 'cmd');
+  tv.mark();
+  tv.send({ t: 'host_cmd', cmd: 'kick' });
+  assert.equal((await tv.next('error')).code, 'cmd', 'kick bez pid');
+}));
+
+test('hub: wyrzucanie tylko w lobby – w trakcie partii błąd z powodem, gracz zostaje', withServer(async (s) => {
+  const a = await s.phone('tokenhub01', { nick: 'A', color: 'red' });
+  await s.phone('tokenhub02', { nick: 'B', color: 'blue' });
+  assert.equal(s.hub.command({ cmd: 'start' }).ok, true);
+  const pid = s.game.get('tokenhub01')?.id;
+  assert.ok(pid);
+  a.mark();
+  const r = s.hub.command({ cmd: 'kick', pid });
+  assert.equal(r.ok, false);
+  assert.match(r.ok ? '' : r.error, /tylko w lobby/);
+  assert.ok(s.game.get('tokenhub01'), 'gracz dalej w grze');
+  await s.tick();
+  assert.equal(a.got('lobby'), false, 'telefon nie wraca do profilu');
+}));
+
 // ------------------------------------------------------------------ złe wiadomości
 
 test('hub: zły JSON, zła wiadomość, za duża i binarna – odrzucone, serwer działa dalej', withServer(async (s) => {

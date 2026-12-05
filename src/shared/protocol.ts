@@ -30,8 +30,9 @@ export const MinigameDoneMsg = z.object({ t: z.literal('minigame_done'), attempt
 export const MinigameCancelMsg = z.object({ t: z.literal('minigame_cancel'), attempt: z.string().max(40) });
 export const PongMsg = z.object({ t: z.literal('pong'), ts: z.number() });
 export const LogMsg = z.object({ t: z.literal('log'), level: z.enum(LOG_LEVELS), msg: z.string().max(2000), data: z.unknown().optional() });
-export const HOST_CMDS = ['next', 'pause', 'resume', 'kick_disconnected', 'reset'] as const;
-export const HostCmdMsg = z.object({ t: z.literal('host_cmd'), cmd: z.enum(HOST_CMDS) });
+export const HOST_CMDS = ['next', 'pause', 'resume', 'kick_disconnected', 'reset', 'kick'] as const;
+/** `pid` tylko dla `kick` (wyrzucenie wybranego gracza z lobby). */
+export const HostCmdMsg = z.object({ t: z.literal('host_cmd'), cmd: z.enum(HOST_CMDS), pid: z.string().max(40).optional() });
 export const ShotMsg = z.object({ t: z.literal('shot'), data: z.string().max(6_000_000) });
 
 export const ClientMessageSchema = z.discriminatedUnion('t', [
@@ -136,6 +137,7 @@ export const AdminCmdSchema = z.discriminatedUnion('cmd', [
   z.object({ cmd: z.literal('lobby') }),
   z.object({ cmd: z.literal('reset') }),
   z.object({ cmd: z.literal('kick_disconnected') }),
+  z.object({ cmd: z.literal('kick'), pid: z.string().max(40) }),
   z.object({ cmd: z.literal('add_bot') }),
   z.object({ cmd: z.literal('remove_bots') }),
   z.object({ cmd: z.literal('new_map'), seed: z.number().int().optional() }),
