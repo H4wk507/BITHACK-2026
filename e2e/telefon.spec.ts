@@ -715,3 +715,117 @@ test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na
   await ctx.close();
   await admin(request, { cmd: 'reset' });
 });
+
+const SMALL = [[320, 568], [360, 640], [375, 667]] as const;
+
+type Box = { x: number; y: number; width: number; height: number };
+
+const overlap = (a: Box, b: Box): boolean => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
+
+/** Najmniejszy rozmiar fontu widocznego tekstu w `root` (z opisem elementu). */
+async function minFont(page: Page, root: string): Promise<{ px: number; el: string }> {
+  return page.evaluate((sel) => {
+    let best = { px: Infinity, el: '' };
+    const r = document.querySelector(sel);
+    if (!r) return best;
+    const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !(n.textContent ?? '').trim()) continue;
+      const b = el.getBoundingClientRect();
+      if (b.width === 0 || b.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (px < best.px) best = { px, el: `${el.tagName.toLowerCase()}#${el.id} „${(n.textContent ?? '').trim().slice(0, 20)}”` };
+    }
+    return best;
+  }, root);
+}
+
+test('telefon: małe telefony w pionie i poziomie – czytelnie, duże kontrolki, nic nie wystaje', async ({ browser, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const phone = await ctx.newPage();
+  collectErrors(phone, 'telefon', errors);
+  await phone.goto('/join');
+  await expect(phone.locator('#colors button').first()).toBeVisible();
+
+  // Profil: podpowiedź „obróć telefon” tylko w pionie (bez wymuszania orientacji).
+  for (const [w, h] of SMALL) {
+    for (const [name, vw, vh] of [['pion', w, h], ['poziom', h, w]] as const) {
+      await phone.setViewportSize({ width: vw, height: vh });
+      await phone.waitForTimeout(150);
+      await expect(phone.locator('#rotHint'), `podpowiedź obrotu (${vw}×${vh})`).toBeVisible({ visible: name === 'pion' });
+      const f = await minFont(phone, 'body');
+      expect(f.px, `profil ${vw}×${vh}: tekst ≥ 14 px (${f.el})`).toBeGreaterThanOrEqual(14);
+      expect((await overflow(phone)).x, `profil ${vw}×${vh}: nic nie wystaje w bok`).toBe(0);
+      await shot(phone, testInfo, `telefon-profil-${w}x${h}-${name}`);
+    }
+  }
+
+  await phone.setViewportSize({ width: 320, height: 568 });
+  await phone.locator('#nick').fill('Bardzo Długi Nick');
+  await phone.locator('#colors button:not([disabled])').first().click();
+  await phone.locator('#go').click();
+  await expect(phone.locator('#dpad')).toBeVisible();
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await expect(phone.locator('#hInfo')).toContainText('cel');
+
+  for (const [w, h] of SMALL) {
+    for (const [name, vw, vh] of [['pion', w, h], ['poziom', h, w]] as const) {
+      const tag = `${vw}×${vh}`;
+      await phone.setViewportSize({ width: vw, height: vh });
+      await phone.waitForTimeout(300);
+      const box = async (sel: string): Promise<Box> => {
+        const b = await phone.locator(sel).boundingBox();
+        if (!b) throw new Error(`brak ${sel} (${tag})`);
+        return b;
+      };
+      const head = await box('#head'), hint = await box('#hint'), stick = await box('#dpad'), act = await box('#act');
+      for (const [n, b] of [['nagłówek', head], ['podpowiedź', hint], ['joystick', stick], ['AKCJA', act]] as const) {
+        expect(b.x, `${n} w ekranie (${tag})`).toBeGreaterThanOrEqual(0);
+        expect(b.y, `${n} w ekranie (${tag})`).toBeGreaterThanOrEqual(0);
+        expect(b.x + b.width, `${n} w ekranie (${tag})`).toBeLessThanOrEqual(vw);
+        expect(b.y + b.height, `${n} w ekranie (${tag})`).toBeLessThanOrEqual(vh);
+      }
+      const pairs = [['nagłówek', head, 'joystick', stick], ['nagłówek', head, 'AKCJA', act], ['nagłówek', head, 'podpowiedź', hint],
+        ['joystick', stick, 'AKCJA', act], ['podpowiedź', hint, 'joystick', stick], ['podpowiedź', hint, 'AKCJA', act]] as const;
+      for (const [an, a, bn, b] of pairs) expect(overlap(a, b), `${an} nie nachodzi na: ${bn} (${tag})`).toBe(false);
+      for (const [n, b] of [['joystick', stick], ['AKCJA', act]] as const) {
+        expect(Math.min(b.width, b.height), `${n} ≥ 64 px (${tag})`).toBeGreaterThanOrEqual(64);
+      }
+      expect(stick.width, `joystick duży (${tag})`).toBeGreaterThanOrEqual(name === 'poziom' ? 180 : 140);
+      expect(Math.min(act.width, act.height), `AKCJA duża (${tag})`).toBeGreaterThanOrEqual(name === 'poziom' ? 120 : 96);
+      expect(stick.x + stick.width, `joystick na lewo od AKCJI (${tag})`).toBeLessThanOrEqual(act.x);
+      const f = await minFont(phone, '#s-game');
+      expect(f.px, `tekst ≥ 14 px (${tag}: ${f.el})`).toBeGreaterThanOrEqual(14);
+      expect(await overflow(phone), `strona nie przewija się (${tag})`).toEqual({ x: 0, y: 0 });
+      // Nagłówek: tytuł fazy w całości, informacja mieści się albo jest ucięta wielokropkiem.
+      const hd = await phone.evaluate(() => {
+        const fits = (id: string): boolean => { const el = document.getElementById(id); return !!el && el.scrollWidth <= el.clientWidth + 1; };
+        const info = document.getElementById('hInfo');
+        const cs = info ? getComputedStyle(info) : null;
+        return { phase: fits('hPhase'), info: fits('hInfo') || cs?.textOverflow === 'ellipsis', infoH: info?.getBoundingClientRect().height ?? 0,
+          lh: cs ? parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2 : 0 };
+      });
+      expect(hd.phase, `tytuł fazy w całości (${tag})`).toBe(true);
+      expect(hd.info, `informacja mieści się albo ma wielokropek (${tag})`).toBe(true);
+      if (name === 'poziom') {
+        expect(head.height, `nagłówek w jednej cienkiej linii (${tag})`).toBeLessThanOrEqual(40);
+        expect(stick.x + stick.width / 2, `joystick pod lewym kciukiem (${tag})`).toBeLessThan(vw * 0.35);
+        expect(act.x + act.width / 2, `AKCJA pod prawym kciukiem (${tag})`).toBeGreaterThan(vw * 0.72);
+      } else {
+        expect(hd.infoH, `informacja najwyżej w 2 liniach (${tag})`).toBeLessThanOrEqual(hd.lh * 2 + 2);
+      }
+      await shot(phone, testInfo, `telefon-maly-${w}x${h}-${name}`);
+    }
+  }
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await ctx.close();
+  await admin(request, { cmd: 'reset' });
+});
