@@ -1,58 +1,36 @@
-# NORMA: koncepcja gry
+# NORMA: koncepcja w 2 minuty
 
 **BITHACK 2026**, game jam 24 h, temat: **„Wszystko ma swoją cenę”**.
 Oddanie: publiczne repo + prezentacja (formularz do 6.12.2026, 11:15), pokaz przed jury 7 min.
 
-## Jednym zdaniem
+## O co chodzi
 
-Elfy Mikołaja muszą razem wykonać plan prezentów na Wigilię, ale każdy może po cichu kraść do własnego worka;
-jeśli brygada ukradnie za dużo, przegrywają wszyscy.
+Elfy Mikołaja codziennie zrzucają prezenty na wspólny stos, żeby wykonać plan. Każdy może po cichu chować prezenty
+do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo kopią węgiel. Za dużo kradzieży = plan pada i przegrywają wszyscy.
 
-## Świat
+## Jak się gra
 
-Biegun Północny jako kołchoz „Czerwona Gwiazdka”. Mikołaj zasiada w zarządzie Partii i ogłasza plan, Komisarz Partii robi inspekcje.
-Gracze to elfy-brygadziści. Klimat: zima, PRL-owska gospodarka planowa, humor, pixel art w izometrii.
+- **Wspólny ekran (TV)** pokazuje losowo generowaną wioskę. **Telefony** to piloty: krzyżak, przycisk AKCJA, w kopalni minigierka.
+- **Kopalnia** (minigierka na telefonie) → węgiel → **kotłownia** (ciepło) → **pakowalnia** sama wyrzuca prezenty → **stos** (plan) albo **twoja dacza** (twoje punkty).
+- **Cel dnia:** jeden pasek z dwiema kreskami: **plan** (poniżej = wszyscy przegrywają) i **ulepszenie** (nadwyżka = lepsza fabryka jutro).
+- **Wieczór:** głosowanie, kogo wydać. Wydany oddaje worek, głos na niewinnego kosztuje punkt.
+- **Losowość:** nowa mapa co partię, pogoda co dzień (mróz, zamieć, odwilż; wybiera **Lud**, czyli widzowie z telefonami), mini-utrudnienia (zaspa, awaria, zawał, ślizgawica).
+- **Wigilia (po 4 dniach):** worek + **Przodownik Pracy** (+5 za najwięcej węgla) + **Premia** (+2, jeśli ostatni dzień przebił górną kreskę).
 
-## Format
+## Dlaczego to pasuje do tematu
 
-- **Wspólny ekran** (TV, rzutnik, laptop) pokazuje wioskę i wszystko, co się dzieje.
-- **Telefony graczy to piloty**: skanują kod QR (działa z dowolnej sieci), wybierają nick i kolor.
-  Sterowanie: krzyżak (ruch) + przycisk AKCJA, a przy głosowaniach ekran z przyciskami.
-- 3–4 graczy (brakujących uzupełniają boty), partia ok. 8–10 minut. Inspiracja formatem: Jackbox.
+Kopiesz (bonus) = nie widzisz, kto kradnie. Pilnujesz = nie pracujesz. Kradniesz = ryzyko i zagrożenie planu.
+Zostawiasz nadwyżkę = ulepszenie dla wszystkich zamiast punktów dla siebie. Oskarżasz = płacisz za pomyłkę.
 
-## Zasady (PoC „Stacje na mapie”, wersja do testów)
+## Dokumenty
 
-1. **Kopalnia:** stukasz AKCJA → węgiel do rąk.
-2. **Kotłownia:** wrzucasz węgiel → ciepło. Ciepło ciągle spada; bez ciepła pakowalnia zamarza.
-3. **Pakowalnia:** AKCJA, gdy wskaźnik jest na zielonym polu → prezent do rąk.
-4. **Magazyn:** prezent tutaj = +1 do planu Mikołaja (wspólny cel).
-5. **Twoja dacza:** prezent tutaj = +1 do twojego worka (przekręt).
-6. **Inspekcja** po każdym dniu: TV pokazuje poszlaki („spakowano 10, w magazynie 7”, „ktoś widział Olę przy daczy”),
-   gracze głosują na telefonach. Wydany złodziej traci połowę worka, trafni donosiciele zyskują, fałszywi tracą.
-7. **Wigilia** (po 3 dniach): plan wykonany → wygrywa największy worek. Plan niewykonany → przegrywają wszyscy.
-
-## Gdzie jest temat „Wszystko ma swoją cenę”
-
-| Decyzja | Cena |
+| Plik | Co |
 |---|---|
-| schować prezent do worka | prezent mniej dla planu i ryzyko wpadki |
-| ogrzewać kotłownię | czas w kopalni zamiast pakowania |
-| oskarżyć kogoś | jeśli to niewinny, tracisz ty |
-| być uczciwym | bezpieczny, ale z pustym workiem nie wygrasz |
+| [`PROJEKT.md`](PROJEKT.md) | pełne zasady (GDD): liczby, minigierki, pogoda, utrudnienia, ekrany, przypadki brzegowe |
+| [`TECH.md`](TECH.md) | technologia, architektura, zmiany w kodzie, protokół, generator mapy, logi, testy |
+| [`PLAN-PRACY.md`](PLAN-PRACY.md) | zadania dla 4 osób, kamienie milowe, playtest |
+| [`DODATKI.md`](DODATKI.md) | rozszerzenia po zbudowaniu rdzenia |
+| [`archiwum/`](archiwum/) | wcześniejsze warianty (historia decyzji) |
 
-Każdy gracz cały czas wycenia, ile może ukraść, żeby plan się jeszcze udał.
-
-## Status i decyzje
-
-| Co | Stan |
-|---|---|
-| Silnik, telefony przez QR, tunel, logi, panel admina | gotowe (`poc-mapa/`) |
-| PoC „Stacje na mapie” | gotowy, czeka na playtest w 4 osoby (`docs/POC-MAPA.md`) |
-| PoC „Czarny rynek” (licytacje w ciemno) | zaplanowany, niezakodowany (`docs/POC-RYNEK.md`) |
-| Wybór kierunku | po playteście obu PoC |
-| Grafiki | placeholdery, do podmiany przez zespół (`poc-mapa/docs/assets.md`) |
-
-Odrzucone po drodze: Godot (zostajemy przy przeglądarce: zero instalacji na telefonach), sieć ciepłownicza z rurami (za trudna do czytelnego pokazania),
-4 surowce i suwaki budżetu z pierwszej wersji „Mikołaja w Partii” (za dużo symulacji na 24 h).
-
-Pomysły na rozbudowę i inne warianty: `docs/POMYSLY.md`.
+**Odrzucone po drodze:** Godot (przeglądarka = zero instalacji na telefonach), rury ciepłownicze, poszlaki na TV, nerwy i wyprawy (za dużo zasad),
+licytacje „Czarny rynek” (odłożone).
