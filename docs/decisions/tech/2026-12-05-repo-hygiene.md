@@ -1,7 +1,7 @@
 # Co commitujemy i jak działają narzędzia
 
 Data: 2026-12-05
-Status: przyjęta
+Status: przyjęta; punkt „bez symlinków” zastąpiony przez tech/2026-12-05-agent-skills.md
 Autor: lider
 Dotyczy: .gitignore, .gitattributes, tools/, pliki *.uid
 
