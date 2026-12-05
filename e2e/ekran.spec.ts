@@ -34,11 +34,11 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
   await admin(request, { cmd: 'start' });
-  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('runda');
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
 
   const toast = liveToasts(page).first();
   await expect(toast).toBeVisible();
-  await expect(toast).toContainText('Runda 1');
+  await expect(toast).toContainText('Dzień 1/4');
   await expect(toast).toHaveClass(/\binfo\b/);
   await expect(toast.locator('.ico')).toHaveText('📻');
   expect(await fontPx(toast), 'czcionka komunikatu czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
@@ -50,7 +50,7 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   const b = await box(toast);
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(overlaps(b, await box(page.locator('#hud'))), 'komunikat nie zasłania HUD-u').toBe(false);
-  await shot(page, testInfo, 'ekran-komunikat-runda');
+  await shot(page, testInfo, 'ekran-komunikat-dzien');
 
   // Serwer trzyma komunikat 6 s – potem zjeżdża (klasa .out) i znika z DOM.
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 12_000 });
@@ -103,7 +103,7 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await admin(request, { cmd: 'add_bot' });
   await admin(request, { cmd: 'add_bot' });
   await admin(request, { cmd: 'start' });
-  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('runda');
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
   extra = five.map((t) => ({ ...t, id: t.id + 100 }));
   await expect(liveToasts(page)).toHaveCount(3);
   await expect(page.locator('#toasts .toast')).toHaveCount(3);
@@ -141,7 +141,7 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await expect(liveToasts(page)).toHaveCount(3);
   await expect(liveToasts(page).first()).toContainText('Drugi stary komunikat');
 
-  // Bez dołożonych zostaje „Runda 1” z serwera – znika po swoich 6 s.
+  // Bez dołożonych zostaje „Dzień 1/4” z serwera – znika po swoich 6 s.
   extra = [];
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 12_000 });
   expect(errors, 'błędy w przeglądarce').toEqual([]);

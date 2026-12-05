@@ -3,7 +3,7 @@
 //   Inaczej: Przodownik Pracy (+przodownikPoints dla elfów z największym coalMined, remis = wszyscy, tylko gdy > 0)
 //   i Premia Mikołaja (+premiaPoints dla każdego elfa, gdy ostatni dzień skończył się górną kreską: dayResult 'upper').
 //   Potem match_end z rankingiem (podsumowanie partii w logs/summary-*.json).
-// - bez limitu czasu: S na ekranie gry (skip) = nowa partia (lobby), jak w „koniec”.
+// - bez limitu czasu: S na ekranie gry (skip) = nowa partia (lobby).
 // - telefony elfów: 3 pytania ankiety 1–5 (zdarzenie survey po ostatnim), potem karta z wynikiem; Lud: karta z wynikiem.
 import type { Game } from '../game.ts';
 import type { PhaseDef, Player } from '../types.ts';

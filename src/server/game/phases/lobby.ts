@@ -17,7 +17,7 @@ export const lobby: PhaseDef = {
   allowMove: true,
   allowAction: false,
   durationMs: () => null,
-  next: () => 'runda',
+  next: () => 'dzien',
   phone: (g, p) => g.defaultDpad(p, 'Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).'),
   panel(g) {
     const n = g.elves().length;

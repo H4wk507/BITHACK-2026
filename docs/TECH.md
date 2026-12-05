@@ -2,8 +2,8 @@
 
 Zasady gry: [`PROJEKT.md`](PROJEKT.md) · zadania: [`PLAN-PRACY.md`](PLAN-PRACY.md) · protokół: [`protocol.md`](protocol.md) · jak dodać mechanikę: [`rozbudowa.md`](rozbudowa.md).
 
-Repo zawiera **rdzeń** (silnik, sieć, telefon, ekran gry, panel admina, logi, testy) i **jeden przykład** (stacja „skrzynka” + minigierka „klik”
-+ faza „runda”). Mechaniki NORMY budujemy na tym rdzeniu według `PLAN-PRACY.md`; przykład usuwamy, gdy powstaną prawdziwe stacje.
+Repo zawiera **rdzeń** (silnik, sieć, telefon, ekran gry, panel admina, logi, testy) i mechaniki NORMY zbudowane na nim według `PLAN-PRACY.md`.
+Partia: lobby → dzien → wieczor → werdykt → … ×4 → wigilia → lobby (`PROJEKT.md` §3; przykład „skrzynka/klik/runda/koniec” usunięty w R6).
 
 ## 1. Stack
 
@@ -41,8 +41,8 @@ src/
       map.ts              wczytanie mapy, sprawdzenie osiągalności, generateMap (do zrobienia)
       bots.ts             boty + BFS (nextStep)
       util.ts             RNG z seedem, szyna zdarzeń, plural()
-      phases/             fazy: lobby, runda (przykład), koniec + _template.ts + index.ts (rejestr)
-      stations/           stacje: skrzynka (przykład) + _template.ts + index.ts (rejestr)
+      phases/             fazy: lobby, dzien, wieczor, werdykt, wigilia + _template.ts + index.ts (rejestr)
+      stations/           stacje: kopalnia, kotlownia, pakowalnia, stos, dacza, zaspa + _template.ts + index.ts (rejestr)
   client/
     common/net.ts         połączenie z powrotem, walidacja wiadomości, przechwytywanie błędów, token
     host/                 ekran gry: main.ts (HUD, panel, komunikaty, klawisze, debug), render.ts (plansza), assets.ts
@@ -99,8 +99,8 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 
 | Element gry | Gdzie w kodzie |
 |---|---|
-| Kopalnia (minigierka), Kotłownia (ciepło), Pakowalnia (automat), Stos, Dacza | `stations/*.ts` (nowe pliki) |
-| Dzień, Wieczór, Werdykt, Wigilia | `phases/*.ts` (zamiast przykładowej „runda” i „koniec”) |
+| Kopalnia (minigierka), Kotłownia (ciepło), Pakowalnia (automat), Stos, Dacza, Zaspa | `stations/*.ts` |
+| Dzień, Wieczór, Werdykt, Wigilia | `phases/*.ts` |
 | Cel dnia z kreskami | `phases/dzien.ts` → `hud()` (`marks: [{at: plan}, {at: górna}]`), ocena w `phases/wieczor.ts` |
 | Ciepło, stos, kupka, ulepszenia, pogoda | `GameVars` w `vars.ts` |
 | Worek, wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |

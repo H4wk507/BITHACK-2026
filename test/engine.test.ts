@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sanitizeNick } from '../src/server/game/game.ts';
 import { BALANCE } from '../src/server/game/balance.ts';
+import { MINE_MINIGAMES } from '../src/server/game/ids.ts';
 import { simulate } from '../tools/sim.ts';
 import { setup, standNextTo } from './helpers.ts';
 
@@ -13,7 +14,8 @@ test('lobby: minimum elfów, kolory, Lud, blokada elfów w trakcie partii', () =
   assert.ok(!('error' in g.setProfile('tokentestB', 'Y', 'blue', 'elf')));
   assert.ok(!('error' in g.setProfile('tokentestL', 'Lud1', 'red', 'lud')), 'Lud może mieć dowolny kolor');
   assert.equal(g.start(), null);
-  assert.equal(g.phase.id, 'runda');
+  assert.equal(g.phase.id, 'dzien', 'start partii = dzień 1');
+  assert.equal(g.round, 1);
   const late = g.setProfile('tokentestC', 'Z', 'green', 'elf');
   assert.ok('error' in late && late.error.code === 'in_progress');
   assert.ok(!('error' in g.setProfile('tokentestD', 'W', 'green', 'lud')), 'Lud dołącza w trakcie');
@@ -63,18 +65,19 @@ test('ruch: mnożnik odstępu kroków (zamieć ×1,4) spowalnia elfy, nowa parti
   assert.equal(g.modifiers.moveCooldownMult, 1, 'powrót do lobby zeruje mnożniki');
 });
 
-test('minigierka: start przy stacji, odrzucenie za szybkiego wyniku, sukces daje punkt', () => {
+test('minigierka: start przy stacji, odrzucenie za szybkiego wyniku, sukces daje węgiel', () => {
   const { g, clock, tokens, p } = setup(2);
   g.start();
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   assert.equal(g.action(tokens[0]!), 'station');
   const m = p(0).minigame;
-  assert.ok(m && m.game === 'klik');
+  assert.ok(m && (MINE_MINIGAMES as readonly string[]).includes(m.game), `minigierka kopalni (${m?.game})`);
   assert.equal(g.phoneScreen(p(0)).body.kind, 'minigame');
   assert.equal(g.action(tokens[0]!), 'busy');
   clock.t += 200;
   assert.equal(g.minigameDone(tokens[0]!, m.attempt), 'rejected', 'za szybko');
-  assert.equal(p(0).score, 0);
+  assert.equal(p(0).carry, null, 'odrzucona = bez węgla');
+  assert.equal(p(0).vars.coalMined, 0);
   g.action(tokens[0]!);
   const m2 = p(0).minigame!;
   clock.t += BALANCE.minigameMinMs + 10;
@@ -83,26 +86,27 @@ test('minigierka: start przy stacji, odrzucenie za szybkiego wyniku, sukces daje
   const m3 = p(0).minigame!;
   clock.t += BALANCE.minigameMinMs + 10;
   assert.equal(g.minigameDone(tokens[0]!, m3.attempt), 'ok');
-  assert.equal(p(0).score, BALANCE.chestPoints);
-  assert.equal(g.vars.chestsOpened, 1);
+  assert.equal(p(0).carry, 'coal', 'węgiel w rękach');
+  assert.equal(p(0).vars.coalMined, 1);
+  assert.equal(p(0).minigame, null);
   void m2;
 });
 
 test('minigierka: ruch przerywa, koniec fazy przerywa, odejście od stacji = odrzucenie', () => {
   const { g, clock, tokens, p } = setup(2);
   g.start();
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   g.action(tokens[0]!);
   clock.t += 100;
   g.move(tokens[0]!, p(0).facing === 'down' ? 'up' : 'down');
   assert.equal(p(0).minigame, null, 'ruch przerywa');
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   g.action(tokens[0]!);
   const att = p(0).minigame!.attempt;
   p(0).x = 7; p(0).y = 4; // teleport daleko
   clock.t += BALANCE.minigameMinMs + 10;
   assert.equal(g.minigameDone(tokens[0]!, att), 'rejected');
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   g.action(tokens[0]!);
   g.skip();
   assert.equal(p(0).minigame, null, 'zmiana fazy przerywa');
@@ -112,7 +116,7 @@ test('skip w lobby = pełny start (nowy seed, wyzerowane punkty)', () => {
   const { g, p } = setup(2);
   p(0).score = 99;
   assert.equal(g.skip(), null);
-  assert.equal(g.phase.id, 'runda');
+  assert.equal(g.phase.id, 'dzien');
   assert.equal(p(0).score, 0);
   assert.ok(g.matchId);
 });
@@ -124,27 +128,50 @@ test('pauza: czas fazy stoi, skip w pauzie nie daje fazie czasu pauzy', () => {
   g.setPaused(true);
   advance(10_000);
   assert.equal(g.phaseView().remainingMs, before);
-  g.skip(); // nowa runda w pauzie
+  g.skip(); // wieczór w pauzie
   const fresh = g.phaseView().remainingMs!;
   advance(60_000);
   g.setPaused(false);
   assert.ok(g.phaseView().remainingMs! <= fresh, 'pauza nie wydłuża nowej fazy');
 });
 
-test('pełna partia: fazy do końca, ankieta, Lud widzi kartę, brak błędów', () => {
+test('pełna partia: 4 × (dzień → wieczór → werdykt) → Wigilia, ankieta, Lud widzi kartę, brak błędów', () => {
   const { g, tokens, advance, errors, p } = setup(2);
   g.setProfile('tokentestLud', 'Widz', 'red', 'lud');
+  const phases: string[] = [];
+  g.bus.on('phase', (e) => { phases.push(e.id); });
   g.start();
   let guard = 0;
-  while (g.phase.id !== 'koniec' && guard++ < 100_000) advance(500);
-  assert.equal(g.phase.id, 'koniec');
-  assert.equal(g.round, BALANCE.rounds);
+  while (g.phase.id !== 'wigilia' && guard++ < 100_000) {
+    if (g.phase.id === 'dzien') g.vars.stack = g.vars.dayPlan; // plan wykonany (prezenty noszą testy stacji)
+    advance(500);
+  }
+  assert.equal(g.phase.id, 'wigilia');
+  assert.equal(g.round, BALANCE.days);
+  const day = ['dzien', 'wieczor', 'werdykt'];
+  assert.deepEqual(phases, [...day, ...day, ...day, ...day, 'wigilia']);
+  assert.notEqual(g.vars.dayResult, 'fail');
   for (const v of ['5', '4', '3']) assert.equal(g.choose(tokens[0]!, v), 'ok');
   assert.equal(g.choose(tokens[0]!, '5'), 'invalid', 'ankieta skończona');
   assert.deepEqual(p(0).vars.survey, { fun: 5, clear: 4, again: 3 });
   assert.equal(g.phoneScreen(p(0)).body.kind, 'card');
   const lud = g.get('tokentestLud')!;
   assert.equal(g.phoneScreen(lud).body.kind, 'card');
+  assert.deepEqual(errors, []);
+  assert.equal(g.skip(), null, 'S na Wigilii = nowa partia');
+  assert.equal(g.phase.id, 'lobby');
+});
+
+test('pełna partia: dzień poniżej planu = od razu Wigilia (Lista niegrzecznych)', () => {
+  const { g, advance, errors } = setup(2);
+  const phases: string[] = [];
+  g.bus.on('phase', (e) => { phases.push(e.id); });
+  g.start();
+  let guard = 0;
+  while (g.phase.id !== 'wigilia' && guard++ < 100_000) advance(500);
+  assert.deepEqual(phases, ['dzien', 'wieczor', 'wigilia']);
+  assert.equal(g.round, 1);
+  assert.equal(g.vars.dayResult, 'fail');
   assert.deepEqual(errors, []);
 });
 
@@ -175,25 +202,26 @@ test('nick: czyszczenie i limit', () => {
 test('pauza: wynik minigierki z czasu pauzy czeka i zostaje zaliczony po wznowieniu', () => {
   const { g, clock, tokens, p } = setup(2);
   g.start();
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   g.action(tokens[0]!);
   const att = p(0).minigame!.attempt;
   clock.t += BALANCE.minigameMinMs + 10;
   g.setPaused(true);
   assert.equal(g.minigameDone(tokens[0]!, att), 'pending');
   assert.ok(p(0).minigame, 'praca nie przepada');
-  assert.equal(p(0).score, 0);
+  assert.equal(p(0).carry, null);
   assert.equal(g.phoneScreen(p(0)).header.paused, true, 'telefon wie o pauzie');
   clock.t += 30_000;
   g.setPaused(false);
   assert.equal(p(0).minigame, null);
-  assert.equal(p(0).score, BALANCE.chestPoints, 'zaliczona po wznowieniu');
+  assert.equal(p(0).carry, 'coal', 'zaliczona po wznowieniu');
+  assert.equal(p(0).vars.coalMined, 1);
 });
 
 test('pauza: czas pauzy nie liczy się do minimalnego czasu minigierki', () => {
   const { g, clock, tokens, p } = setup(2);
   g.start();
-  standNextTo(g, tokens[0]!, 'skrzynka1');
+  standNextTo(g, tokens[0]!, 'kopalnia');
   g.action(tokens[0]!);
   g.setPaused(true);
   clock.t += 60_000;
@@ -231,7 +259,7 @@ test('prędkość: zmiana przelicza pozostały czas fazy', () => {
   const round = g.round;
   clock.t += after + 5;
   g.tick();
-  assert.ok(g.round !== round || g.phase.id !== 'runda', 'faza skończyła się w przeliczonym czasie');
+  assert.ok(g.round !== round || g.phase.id !== 'dzien', 'faza skończyła się w przeliczonym czasie');
 });
 
 test('R1: każde id fazy i stacji ma definicję w rejestrze', async () => {

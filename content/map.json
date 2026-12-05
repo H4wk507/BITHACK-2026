@@ -19,38 +19,6 @@
   ],
   "objects": [
     {
-      "id": "skrzynka1",
-      "type": "skrzynka",
-      "x": 2,
-      "y": 2,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "skrzynka2",
-      "type": "skrzynka",
-      "x": 11,
-      "y": 2,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "skrzynka3",
-      "type": "skrzynka",
-      "x": 2,
-      "y": 11,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "skrzynka4",
-      "type": "skrzynka",
-      "x": 11,
-      "y": 11,
-      "w": 1,
-      "h": 1
-    },
-    {
       "id": "kopalnia",
       "type": "kopalnia",
       "x": 0,

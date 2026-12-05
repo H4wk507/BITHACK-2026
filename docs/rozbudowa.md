@@ -33,7 +33,7 @@ export const kotlownia = {
 ## Stacja z minigierką
 
 W `action` wołasz `g.startMinigame(p, obj, '<id minigierki>', poziom)`. Telefon pokazuje minigierkę, serwer weryfikuje wynik
-(czas, odległość, faza) i woła `minigameDone(g, p, obj)` w Twojej stacji. Wzór: `stations/skrzynka.ts`.
+(czas, odległość, faza) i woła `minigameDone(g, p, obj)` w Twojej stacji. Wzór: `stations/kopalnia.ts`.
 
 ## Nowa minigierka (telefon)
 

@@ -54,14 +54,6 @@
         16
       ]
     },
-    "skrzynka": {
-      "file": "objects/skrzynka.png",
-      "anchor": [
-        12,
-        20
-      ],
-      "label": "SKRZYNKA"
-    },
     "kopalnia": {
       "file": "objects/kopalnia.png",
       "anchor": [
