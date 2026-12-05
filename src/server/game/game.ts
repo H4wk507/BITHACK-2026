@@ -245,7 +245,7 @@ export class Game {
   /** Dołączenie albo zmiana profilu. Elf tylko w lobby; Lud zawsze. */
   setProfile(token: string, rawNick: string, color: ColorId, role: Role, isBot = false): ProfileResult {
     const nick = sanitizeNick(rawNick);
-    if (!nick) return { error: { code: 'nick', msg: `Wpisz nick (1–${NICK_MAX} znaków).` } };
+    if (!nick) return { error: { code: 'nick', msg: `Wpisz nick (1–${NICK_MAX} znaków, bez emoji).` } };
     let p = this.players.get(token);
     const created = !p;
     if (role === 'elf' && this.takenColors(token).includes(color)) return { error: { code: 'color_taken', msg: 'Ten kolor jest już zajęty.' } };
@@ -632,8 +632,11 @@ export class Game {
   }
 }
 
+/** Emoji z klawiatury telefonu (też ❤ ✔ ⭐, flagi, odcienie skóry, łączniki ZWJ, keycapy) – TV i telefony rysują je kolorowo, a gra jest w pixel arcie. */
+const NICK_EMOJI_RE = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}‍⃣︎️\u{e0020}-\u{e007f}]/gu;
+
 export function sanitizeNick(raw: string): string {
-  return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, NICK_MAX);
+  return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(NICK_EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim().slice(0, NICK_MAX);
 }
 
 export const colorHex = (c: ColorId): string => COLORS[c].hex;

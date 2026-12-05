@@ -198,6 +198,15 @@ test('nick: czyszczenie i limit', () => {
   assert.equal(sanitizeNick('x'.repeat(40)).length, 12);
 });
 
+test('nick: emoji z klawiatury telefonu znikają (TV i telefony rysują je jako kolorowe emoji)', () => {
+  assert.equal(sanitizeNick('Mikołaj🎅⭐'), 'Mikołaj');
+  assert.equal(sanitizeNick('Ola ❤️ 👩‍🚀'), 'Ola');
+  assert.equal(sanitizeNick('Wasia✔︎ 🇵🇱 👍🏽'), 'Wasia');
+  assert.equal(sanitizeNick('Gracz 1️⃣'), 'Gracz 1');
+  assert.equal(sanitizeNick('Żółć-ŁĘ_7'), 'Żółć-ŁĘ_7');
+  assert.equal(sanitizeNick('🎄🎄🎄'), '');
+});
+
 // ---------------------------------------------------------------- poprawki z code review
 
 test('pauza: wynik minigierki z czasu pauzy czeka i zostaje zaliczony po wznowieniu', () => {
