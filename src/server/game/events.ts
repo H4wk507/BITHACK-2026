@@ -21,6 +21,8 @@ export interface GameEvents {
   score: { pid: string; delta: number; reason: string };
   positions: { p: [string, number, number][] };
   toast: { text: string };
+  /** Zaspa odkopana i usunięta z mapy; by = elfowie, którzy przy niej kopali (bez powtórzeń). */
+  zaspa_cleared: { id: string; by: string[] };
   // --- mapa w trakcie gry (g.addObject / g.removeObject)
   object_added: { id: string; type: string; x: number; y: number; w: number; h: number };
   object_removed: { id: string };
@@ -35,6 +37,33 @@ export interface GameEvents {
   // --- NORMA: węgiel i ciepło (docs/PROJEKT.md §4)
   /** Minigierka w kopalni zaliczona: elf ma węgiel w rękach. */
   coal_mined: { pid: string; game: string; level: number; total: number };
+  /** Węgiel wrzucony do kotłowni. */
+  coal_delivered: { pid: string; heat: number };
+  // --- NORMA: prezenty
+  /** Pakowalnia wyrzuciła prezent na kupkę. */
+  gift_spawned: { pile: number };
+  /** Elf podniósł prezent z kupki. */
+  gift_picked: { pid: string; pile: number };
+  /** Prezent na Stosie Mikołaja (cel dnia). */
+  gift_stacked: { pid: string; stack: number };
+  /** Prezent schowany do własnej daczy (worek = punkty). */
+  gift_stashed: { pid: string; sack: number };
+  // --- NORMA: dzień, ulepszenia, wieczór
+  /** Ocena dnia: stos vs plan i górna kreska. */
+  day_result: { day: number; stack: number; plan: number; upper: number; result: 'fail' | 'plan' | 'upper' };
+  /** Odblokowane ulepszenie (id z UPGRADE_IDS w ids.ts). */
+  upgrade_unlocked: { upgrade: string; day: number };
+  /** Głos elfa wieczorem (target null = NIKOGO). */
+  vote: { pid: string; target: string | null };
+  /** Werdykt: wydany elf (null = brak większości), ile stracił, kto dostał karę za zły głos. */
+  verdict: { target: string | null; votes: number; needed: number; lostSack: number; penalized: string[] };
+  // --- NORMA: pogoda i utrudnienia (id z WEATHER_IDS / HAZARD_IDS w ids.ts)
+  /** Pogoda ustalona na dzień (by: kto wybrał). */
+  weather_set: { day: number; weather: string | null; by: 'lud' | 'los' };
+  hazard_start: { hazard: string; until: number | null; tiles: [number, number][] };
+  hazard_end: { hazard: string };
+  // --- ruch (dla ślizgawicy); tylko szyna, NIE trafia do dziennika meczu (BUS_ONLY w src/server/matchlog.ts)
+  moved: { pid: string; x: number; y: number };
   // --- PRZYKŁAD (do usunięcia razem ze stacją „skrzynka”)
   chest_opened: { pid: string; chest: string };
 }
