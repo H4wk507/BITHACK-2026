@@ -32,6 +32,9 @@ export interface GameEvents {
   // --- ankieta i debug
   survey: { pid: string; nick: string; answers: Record<string, number> };
   admin: { cmd: string };
+  // --- NORMA: węgiel i ciepło (docs/PROJEKT.md §4)
+  /** Minigierka w kopalni zaliczona: elf ma węgiel w rękach. */
+  coal_mined: { pid: string; game: string; level: number; total: number };
   // --- PRZYKŁAD (do usunięcia razem ze stacją „skrzynka”)
   chest_opened: { pid: string; chest: string };
 }
