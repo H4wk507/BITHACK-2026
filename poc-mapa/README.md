@@ -2,7 +2,7 @@
 
 Elfy (gracze z telefonami) chodzą po wiosce: kopią węgiel, grzeją kotłownię, pakują prezenty i zanoszą je do magazynu (plan Mikołaja)
 albo po cichu do własnej daczy (worek). Po każdym dniu inspekcja z poszlakami i głosowaniem. 3 dni, potem Wigilia.
-Zasady i plan PoC: `../docs/POC-MAPA.md`, koncepcja całej gry: `../docs/KONCEPCJA.md`.
+**Uwaga:** ten kod działa jeszcze według zasad pierwszego PoC (`../docs/archiwum/POC-MAPA.md`). Docelowe zasady: `../docs/PROJEKT.md`, plan przebudowy: `../docs/PLAN-PRACY.md`.
 
 ## Start
 
