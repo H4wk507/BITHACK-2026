@@ -50,8 +50,8 @@ export const BALANCE = {
   // --- minigierki w kopalni (§6): poziom wg dnia (dni 3–4 = poziom 3), minimum 1
   minigameLevelByDay: [1, 2, 3, 3] as const,
   // Minigierki, które kopalnia losuje: TYLKO te, które są już w rejestrze telefonu (src/client/phone/minigames/index.ts),
-  // inaczej telefon pokaże „Brak minigierki”. Po merge'u lampy / wagonik / skala dopisz id tutaj.
-  mineMinigames: ['szyb'] as readonly MineMinigameId[],
+  // inaczej telefon pokaże „Brak minigierki”. Skala to zapasowa (BACKUP_MINIGAME) – nie losujemy jej.
+  mineMinigames: ['szyb', 'lampy', 'wagonik'] as readonly MineMinigameId[],
 
   // --- pogoda (§7): od dnia 2, Lud wybiera z 2 kart
   weatherFromDay: 2,
