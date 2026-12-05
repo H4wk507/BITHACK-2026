@@ -1,51 +1,118 @@
-// „Wypchnij wagonik”: tor ma 1/2/3 zwrotnice (rozwidlenie na dwa tory, na jednym kamień).
+// „Wypchnij wagonik”: tor ma 1–2 zwrotnice (rozwidlenie na dwa tory, na jednym kamień).
 // Tapnięcie toru przestawia zwrotnicę na ten tor; przeciągnij wagonik do prawej krawędzi.
 // Na torze z kamieniem wagonik staje przed kamieniem. Zwrotnicy, na której stoi wagonik, nie da się przestawić.
-// Decyzja: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md
+// Zwrotnica, która prowadzi na kamień, ma pulsującą ramkę na wolnym torze (tam tapnąć).
+// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-wagonik-czytelnosc.md
 import type { MinigameDef } from './types.ts';
 
+/** Poziom 1/2/3: liczba zwrotnic i ile z nich na start prowadzi na kamień (playtest: poziom 3 łatwiejszy niż 3 zwrotnice). */
+const LEVELS = [{ segs: 1, wrong: 1 }, { segs: 2, wrong: 1 }, { segs: 2, wrong: 2 }] as const;
 // Pozycje na torze: 0 = lewa krawędź, 1 = prawa.
-const START_ZONE = 0.18;
-const END_ZONE = 0.1;
-const WAGON_START = 0.06;
+const START_ZONE = 0.2;
+const END_ZONE = 0.12;
+const WAGON_START = 0.08;
 const FINISH_AT = 0.95;
 /** Część odcinka zajęta przez rozjazd na początku i zjazd na końcu. */
-const FORK = 0.22;
+const FORK = 0.3;
 /** Gdzie na odcinku leży kamień (ułamek odcinka). */
-const ROCK_AT = 0.7;
-const WAGON_W = 48;
-const WAGON_H = 34;
-const TOP = 44;
+const ROCK_AT = 0.5;
+/** Piksel pixel artu: ok. 4 px CSS na piksel płótna. Wymiary niżej w pikselach płótna. */
+const PIXEL = 4;
+const WAGON_W = 15;
+const WAGON_H = 10;
+/** Rozstaw szyn (połowa) w pikselach płótna. */
+const GAUGE = 2;
 /** Serwer odrzuca wynik szybszy niż balance.minigameMinMs (1,5 s); poziom 1 da się przejść w ~1 s, więc wynik czeka. */
 const MIN_DONE_MS = 1600;
+const RAIL_ON = '#F3E6C8';
+const RAIL_OFF = '#5A4128';
+const TIE_ON = '#7A5530';
+const TIE_OFF = '#3A2A18';
+
+/** Kamień 9×7: k = kontur, l/m/d = jasny/średni/ciemny szary. */
+const ROCK = [
+  '..kkkkk..',
+  '.kllmmmk.',
+  'kllmmmmmk',
+  'klmmmmmdk',
+  'kmmmmmddk',
+  'kmmdddddk',
+  '.kkkkkkk.',
+];
+const ROCK_COL: Record<string, string> = { k: '#000', l: '#C9CDD3', m: '#8A8F98', d: '#5A5E66' };
+
+/** Style minigierki: tylko pod .wg (wstrzykiwane przy montażu, usuwane przy sprzątaniu). Pixel art: ostre rogi, twarde cienie. */
+const CSS = `
+.wg { position:absolute; inset:0; display:flex; flex-direction:column; font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); }
+.wg * { border-radius:0; }
+.wg-help { padding:10px 12px 4px; font-size:17px; line-height:1.25; color:var(--ink, #F3E6C8); }
+.wg-help b { color:var(--me, #FFB000); font-weight:bold; }
+.wg-help.win { color:var(--me, #FFB000); font-family:var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace)); font-size:28px; }
+.wg-board { flex:1; min-height:0; position:relative; overflow:hidden; }
+.wg canvas { position:absolute; left:0; top:0; display:block; touch-action:none; image-rendering:pixelated; image-rendering:crisp-edges; }
+.wg-tap { position:absolute; pointer-events:none; display:none; border:4px dashed var(--me, #FFB000);
+  box-shadow:var(--px-shadow, 4px 4px 0 #000); animation:wg-pulse 0.8s steps(2, jump-none) infinite; }
+.wg-tap.on { display:block; }
+.wg-tap span { position:absolute; left:50%; transform:translateX(-50%); padding:0 6px; background:var(--me, #FFB000); color:var(--bg, #140D06);
+  font-family:var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace)); font-size:20px; line-height:1.2; white-space:nowrap; }
+.wg-tap.up span { top:-4px; }
+.wg-tap.down span { bottom:-4px; }
+@keyframes wg-pulse { from { opacity:1; } to { opacity:.45; } }
+`;
 
 export const wagonik: MinigameDef = {
   id: 'wagonik',
   title: 'WYPCHNIJ WAGONIK',
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
-    const segs = lvl;
+    const cfg = LEVELS[lvl - 1] ?? LEVELS[0];
+    const segs = cfg.segs;
     // rock[i]: tor z kamieniem (0 = górny, 1 = dolny); sw[i]: tor ustawiony na zwrotnicy.
+    // Dokładnie cfg.wrong zwrotnic prowadzi na start na kamień (trzeba je przestawić), reszta na wolny tor.
     const rock: number[] = [];
-    const sw: number[] = [];
-    for (let i = 0; i < segs; i++) { rock.push(ctx.rng() < 0.5 ? 0 : 1); sw.push(ctx.rng() < 0.5 ? 0 : 1); }
-    // Co najmniej jedna zwrotnica na start prowadzi na kamień (trzeba coś przestawić).
-    const forced = Math.floor(ctx.rng() * segs);
-    sw[forced] = rock[forced] ?? 0;
+    for (let i = 0; i < segs; i++) rock.push(ctx.rng() < 0.5 ? 0 : 1);
+    const order = Array.from({ length: segs }, (_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(ctx.rng() * (i + 1));
+      const a = order[i], b = order[j];
+      if (a === undefined || b === undefined) continue;
+      order[i] = b; order[j] = a;
+    }
+    const wrongSet = new Set(order.slice(0, cfg.wrong));
+    const sw: number[] = rock.map((r, i) => (wrongSet.has(i) ? r : 1 - r));
 
     root.innerHTML = '';
-    const info = document.createElement('div');
-    info.className = 'mg-info';
-    info.textContent = 'Tapnij tor bez kamienia, pchnij wagonik →';
+    const style = document.createElement('style');
+    style.textContent = CSS;
+    document.head.append(style);
+    const wrap = document.createElement('div');
+    wrap.className = 'wg';
+    const help = document.createElement('div');
+    help.className = 'wg-help';
+    help.innerHTML = 'Tapnij <b>tor bez kamienia</b>, potem pchnij wagonik w prawo →';
+    const board = document.createElement('div');
+    board.className = 'wg-board';
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'position:absolute; inset:0; width:100%; height:100%; touch-action:none;';
-    root.append(canvas, info);
+    board.append(canvas);
+    // Ramki „tapnij tu”: po jednej na zwrotnicę (rysowane w DOM, żeby pulsowały animacją CSS bez pętli w JS).
+    const taps = Array.from({ length: segs }, () => {
+      const d = document.createElement('div');
+      d.className = 'wg-tap';
+      const s = document.createElement('span');
+      s.textContent = 'TAP';
+      d.append(s);
+      board.append(d);
+      return d;
+    });
+    wrap.append(help, board);
+    root.append(wrap);
     const c2d = canvas.getContext('2d');
 
     const segW = (1 - START_ZONE - END_ZONE) / segs;
     const segStart = (i: number): number => START_ZONE + i * segW;
     let wx = WAGON_START;
     let dragging = false;
+    let moved = false;
     /** Palec, który pcha wagonik (inne palce nie przerywają przeciągania). */
     let pid: number | null = null;
     const startedAt = performance.now();
@@ -53,24 +120,28 @@ export const wagonik: MinigameDef = {
     let grabOffset = 0;
     let finished = false;
     let blockedAt: number | null = null; // odcinek, na którego kamieniu wagonik ostatnio stanął
-    let geo = { pad: 20, width: 1, cy: 0, lane: 60 };
+    /** Geometria w pikselach płótna; px = ile pikseli CSS ma jeden piksel płótna. */
+    let geo = { pad: 4, width: 1, cy: 0, lane: 16, px: PIXEL };
 
-    const toPx = (x: number): number => geo.pad + x * geo.width;
+    const toPx = (x: number): number => Math.round(geo.pad + x * geo.width);
     const fromPx = (px: number): number => (px - geo.pad) / geo.width;
     const laneY = (l: number): number => geo.cy + (l === 0 ? -geo.lane : geo.lane);
     const segOf = (x: number): number | null => {
       const i = Math.floor((x - START_ZONE) / segW);
       return i >= 0 && i < segs ? i : null;
     };
-    /** Wysokość toru w punkcie x przy obecnych zwrotnicach. */
-    const trackY = (x: number): number => {
-      const i = segOf(x);
-      if (i === null) return geo.cy;
+    /** Wysokość toru l odcinka i w punkcie x (rozjazd → tor → zjazd). */
+    const laneTrackY = (i: number, l: number, x: number): number => {
       const f = (x - segStart(i)) / segW;
-      const ly = laneY(sw[i] ?? 0);
+      const ly = laneY(l);
       if (f < FORK) return geo.cy + (ly - geo.cy) * (f / FORK);
       if (f > 1 - FORK) return ly + (geo.cy - ly) * ((f - (1 - FORK)) / FORK);
       return ly;
+    };
+    /** Wysokość toru w punkcie x przy obecnych zwrotnicach. */
+    const trackY = (x: number): number => {
+      const i = segOf(x);
+      return i === null ? geo.cy : laneTrackY(i, sw[i] ?? 0, x);
     };
     const halfW = (): number => WAGON_W / 2 / geo.width;
     /** Najdalej, dokąd wagonik dojedzie z pozycji x (pierwszy kamień przed nim na ustawionym torze). */
@@ -80,7 +151,7 @@ export const wagonik: MinigameDef = {
         // Odcinek, na który wagonik już wjechał, nie blokuje: jego zwrotnica była zablokowana od wjazdu (locked).
         if (from >= segStart(i)) continue;
         // Tor z kamieniem: wagonik czeka przed rozjazdem, cały na głównym torze, więc zwrotnica nie jest zablokowana.
-        return { x: segStart(i) - halfW() - 2 / geo.width, seg: i };
+        return { x: segStart(i) - halfW() - 1 / geo.width, seg: i };
       }
       return { x: 1, seg: null };
     };
@@ -88,76 +159,150 @@ export const wagonik: MinigameDef = {
      *  (inaczej dałoby się przestawić tor pod wagonikiem i przejechać przez kamień). */
     const locked = (i: number): boolean => wx + halfW() > segStart(i) && wx - halfW() < segStart(i) + segW;
 
+    /** Ramki „tapnij tu”: na wolnym torze zwrotnicy, która teraz prowadzi na kamień. */
+    const updateTaps = (): void => {
+      taps.forEach((d, i) => {
+        const r = rock[i] ?? 0;
+        const show = !finished && sw[i] === r && !locked(i) && segStart(i) + segW > wx;
+        d.classList.toggle('on', show);
+        if (!show) return;
+        const free = 1 - r;
+        const x0 = toPx(segStart(i) + segW * FORK * 0.5), x1 = toPx(segStart(i) + segW * (1 - FORK * 0.5));
+        const yLane = laneY(free);
+        const half = Math.max(8, Math.round(geo.lane * 0.6));
+        d.className = `wg-tap on ${free === 0 ? 'up' : 'down'}`;
+        d.style.left = `${x0 * geo.px}px`;
+        d.style.width = `${(x1 - x0) * geo.px}px`;
+        d.style.top = `${(yLane - half) * geo.px}px`;
+        d.style.height = `${half * 2 * geo.px}px`;
+      });
+    };
+
     const draw = (): void => {
       if (!c2d) return;
+      // Płótno w niskiej rozdzielczości (całkowita liczba pikseli urządzenia na piksel), skalowane bez wygładzania.
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth, h = canvas.clientHeight;
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+      const px = Math.max(1, Math.round(PIXEL * dpr)) / dpr;
+      const lw = Math.floor(board.clientWidth / px), lh = Math.floor(board.clientHeight / px);
+      if (lw <= 0 || lh <= 0) return; // ukryty albo za mały ekran: nic do narysowania
+      if (canvas.width !== lw || canvas.height !== lh) {
+        canvas.width = lw;
+        canvas.height = lh;
+        canvas.style.width = `${lw * px}px`;
+        canvas.style.height = `${lh * px}px`;
       }
-      c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c2d.clearRect(0, 0, w, h);
-      geo = { pad: 16, width: w - 32, cy: TOP + (h - TOP) / 2, lane: Math.min(90, (h - TOP) * 0.2) };
-
-      // Koniec trasy: wyjście z kopalni.
-      c2d.fillStyle = '#46A758';
-      c2d.globalAlpha = 0.25;
-      c2d.fillRect(toPx(FINISH_AT), geo.cy - geo.lane - 40, toPx(1) - toPx(FINISH_AT) + 16, geo.lane * 2 + 80);
-      c2d.globalAlpha = 1;
-
-      const rail = (pts: [number, number][], on: boolean): void => {
-        const first = pts[0];
-        if (!first) return;
-        c2d.strokeStyle = on ? '#C9A26B' : '#4a3720';
-        c2d.lineWidth = on ? 10 : 6;
-        c2d.lineCap = 'round';
-        c2d.lineJoin = 'round';
-        c2d.beginPath();
-        c2d.moveTo(first[0], first[1]);
-        for (const [x, y] of pts) c2d.lineTo(x, y);
-        c2d.stroke();
+      c2d.setTransform(1, 0, 0, 1, 0, 0);
+      c2d.clearRect(0, 0, lw, lh);
+      geo = { pad: 3, width: lw - 6, cy: Math.round(lh / 2), lane: Math.max(10, Math.min(16, Math.round(lw * 0.14))), px };
+      const rect = (x: number, y: number, w: number, h: number, col: string): void => {
+        c2d.fillStyle = col;
+        c2d.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
       };
-      rail([[toPx(0), geo.cy], [toPx(START_ZONE), geo.cy]], true);
-      rail([[toPx(1 - END_ZONE), geo.cy], [toPx(1), geo.cy]], true);
-      for (let i = 0; i < segs; i++) {
-        const a = segStart(i), b = a + segW;
-        // Pole tapnięcia: podświetlenie aktywnego toru.
-        for (const l of [0, 1]) {
-          const on = sw[i] === l;
-          rail([[toPx(a), geo.cy], [toPx(a + segW * FORK), laneY(l)], [toPx(b - segW * FORK), laneY(l)], [toPx(b), geo.cy]], on);
-        }
-        // Kamień.
-        const rx = toPx(a + ROCK_AT * segW), ry = laneY(rock[i] ?? 0);
-        c2d.fillStyle = '#8A8F98';
-        c2d.beginPath();
-        c2d.moveTo(rx - 22, ry + 14); c2d.lineTo(rx - 16, ry - 12); c2d.lineTo(rx + 2, ry - 20);
-        c2d.lineTo(rx + 20, ry - 8); c2d.lineTo(rx + 22, ry + 14); c2d.closePath();
-        c2d.fill();
-        if (blockedAt === i) { c2d.strokeStyle = '#E5484D'; c2d.lineWidth = 3; c2d.stroke(); }
-        // Zwrotnica: strzałka na rozjeździe (kłódka, gdy stoi na niej wagonik).
-        const fx = toPx(a + segW * FORK * 0.5);
-        const fy = geo.cy + ((laneY(sw[i] ?? 0) - geo.cy) * 0.5);
-        c2d.fillStyle = locked(i) ? '#A67C4E' : '#FFB000';
-        c2d.beginPath();
-        c2d.arc(fx, fy, 9, 0, Math.PI * 2);
-        c2d.fill();
+
+      // Wyjście z kopalni: zielona strefa i linia mety w szachownicę.
+      const fx = toPx(FINISH_AT);
+      c2d.globalAlpha = 0.25;
+      const zone = geo.lane * 2 + 10;
+      rect(fx, geo.cy - zone, lw - fx, zone * 2, '#2E8B57');
+      c2d.globalAlpha = 1;
+      for (let y = geo.cy - zone; y < geo.cy + zone; y += 2) {
+        rect(fx, y, 2, 2, Math.floor(y / 2) % 2 === 0 ? '#000' : RAIL_ON);
       }
-      // Wagonik.
-      const x = toPx(wx), y = trackY(wx);
-      c2d.fillStyle = finished ? '#46A758' : '#FFB000';
-      c2d.fillRect(x - WAGON_W / 2, y - WAGON_H - 4, WAGON_W, WAGON_H); // nie roundRect: brak na iOS < 16
-      c2d.fillStyle = '#140D06';
-      c2d.fillRect(x - WAGON_W / 2 + 6, y - WAGON_H + 2, WAGON_W - 12, 10); // węgiel w środku
-      c2d.beginPath();
-      c2d.arc(x - 13, y - 2, 7, 0, Math.PI * 2);
-      c2d.arc(x + 13, y - 2, 7, 0, Math.PI * 2);
-      c2d.fill();
+
+      /** Tor wzdłuż funkcji y(x) od xa do xb: podkłady co 4 piksele i dwie szyny (bez dziur na skosach). */
+      const track = (xa: number, xb: number, yOf: (x: number) => number, on: boolean): void => {
+        const a = toPx(xa), b = toPx(xb);
+        const ys: number[] = [];
+        for (let x = a; x <= b; x++) ys.push(Math.round(yOf(fromPx(x))));
+        for (let x = a; x <= b; x++) {
+          if ((x - a) % 4 !== 1) continue;
+          const y = ys[x - a] ?? geo.cy;
+          rect(x, y - GAUGE - 1, 2, GAUGE * 2 + 3, on ? TIE_ON : TIE_OFF);
+        }
+        for (const off of [-GAUGE, GAUGE]) {
+          for (let x = a; x <= b; x++) {
+            const y = ys[x - a] ?? geo.cy;
+            const prev = ys[x - a - 1] ?? y;
+            const top = Math.min(y, prev), h = Math.abs(y - prev) + 1;
+            if (on) rect(x, top + off + 1, 1, h, '#000'); // cień szyny
+            rect(x, top + off, 1, h, on ? RAIL_ON : RAIL_OFF);
+          }
+        }
+      };
+      const flat = (): number => geo.cy;
+      track(0, START_ZONE, flat, true);
+      track(1 - END_ZONE, 1, flat, true);
+      // Najpierw tory nieustawione (ciemne), potem ustawiona trasa (jasna) na wierzchu.
+      for (const pass of [false, true]) {
+        for (let i = 0; i < segs; i++) {
+          for (const l of [0, 1]) {
+            if ((sw[i] === l) !== pass) continue;
+            track(segStart(i), segStart(i) + segW, (x) => laneTrackY(i, l, x), pass);
+          }
+        }
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const r = rock[i] ?? 0;
+        // Kamień: pikselowy głaz na torze; na ustawionej trasie z czerwoną ramką (blokuje przejazd).
+        const s = geo.lane >= 12 ? 2 : 1;
+        const rx = toPx(segStart(i) + ROCK_AT * segW) - Math.floor((9 * s) / 2);
+        const ry = laneY(r) - 7 * s + GAUGE + 1;
+        const blocking = sw[i] === r;
+        if (blocking) { // czerwona ramka (bez wypełnienia): ten kamień jest na trasie
+          const col = blockedAt === i ? '#C8372D' : '#7A1F19';
+          const w = 9 * s + 4, h = 7 * s + 4;
+          rect(rx - 2, ry - 2, w, 1, col);
+          rect(rx - 2, ry + h - 3, w, 1, col);
+          rect(rx - 2, ry - 2, 1, h, col);
+          rect(rx + w - 3, ry - 2, 1, h, col);
+        }
+        ROCK.forEach((row, yy) => {
+          for (let xx = 0; xx < row.length; xx++) {
+            const col = ROCK_COL[row[xx] ?? '.'];
+            if (col) rect(rx + xx * s, ry + yy * s, s, s, col);
+          }
+        });
+        // Zwrotnica: dźwignia na rozjeździe (kwadrat w kolorze gracza, szary, gdy stoi na niej wagonik).
+        const kx = toPx(segStart(i)) - 1, ky = geo.cy + (sw[i] === 0 ? -GAUGE - 6 : GAUGE + 3);
+        rect(kx - 1, ky - 1, 5, 5, '#000');
+        rect(kx, ky, 3, 3, locked(i) ? '#A67C4E' : RAIL_ON);
+      }
+
+      // Wagonik: skrzynia z węglem na dwóch kołach.
+      const x = toPx(wx), y = Math.round(trackY(wx)) - GAUGE;
+      const left = x - Math.floor(WAGON_W / 2), topY = y - WAGON_H - 1;
+      const body = finished ? '#2E8B57' : '#FFB000';
+      const bodyDark = finished ? '#1F5E3B' : '#B57A00';
+      rect(left + 2, topY - 3, 4, 3, '#2B2B2B'); // węgiel
+      rect(left + 5, topY - 4, 4, 4, '#2B2B2B');
+      rect(left + 8, topY - 2, 3, 2, '#2B2B2B');
+      rect(left + 6, topY - 4, 1, 1, '#6A6A6A');
+      rect(left, topY, WAGON_W, WAGON_H - 1, '#000');
+      rect(left + 1, topY + 1, WAGON_W - 2, WAGON_H - 3, body);
+      rect(left + 1, topY + WAGON_H - 4, WAGON_W - 2, 2, bodyDark);
+      rect(left + 3, topY + 2, 1, 1, bodyDark); // nity
+      rect(left + WAGON_W - 4, topY + 2, 1, 1, bodyDark);
+      for (const wxp of [left + 2, left + WAGON_W - 5]) {
+        rect(wxp, y - 2, 3, 3, '#000');
+        rect(wxp + 1, y - 1, 1, 1, '#8A8F98');
+      }
+      // Podpowiedź ruchu: strzałki przed wagonikiem, dopóki gracz go nie ruszył.
+      if (!moved && !finished) {
+        for (let k = 0; k < 3; k++) {
+          const ax = left + WAGON_W + 3 + k * 4;
+          for (let d = 0; d < 3; d++) {
+            rect(ax + d, topY + 1 + d, 1, 1, '#FFB000');
+            rect(ax + d, topY + 5 - d, 1, 1, '#FFB000');
+          }
+        }
+      }
+      updateTaps();
     };
 
     const local = (e: PointerEvent): { x: number; y: number } => {
       const r = canvas.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+      return { x: (e.clientX - r.left) / geo.px, y: (e.clientY - r.top) / geo.px };
     };
 
     const onDown = (e: PointerEvent): void => {
@@ -165,7 +310,7 @@ export const wagonik: MinigameDef = {
       const pt = local(e);
       e.preventDefault();
       // Złap wagonik (duży margines na palec).
-      if (Math.abs(pt.x - toPx(wx)) < WAGON_W && Math.abs(pt.y - (trackY(wx) - WAGON_H / 2)) < WAGON_H + 24) {
+      if (Math.abs(pt.x - toPx(wx)) < WAGON_W && Math.abs(pt.y - (trackY(wx) - WAGON_H / 2)) < WAGON_H + 6) {
         dragging = true;
         pid = e.pointerId;
         grabOffset = fromPx(pt.x) - wx;
@@ -190,10 +335,13 @@ export const wagonik: MinigameDef = {
       } else {
         wx = want;
       }
+      if (wx > WAGON_START + 0.01) moved = true;
       if (wx >= FINISH_AT) {
         finished = true;
         dragging = false;
-        info.textContent = 'WYJECHAŁ!';
+        help.className = 'wg-help win';
+        help.textContent = 'WYJECHAŁ!';
+        ctx.buzz([30, 40, 60]);
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
       }
       draw();
@@ -209,7 +357,7 @@ export const wagonik: MinigameDef = {
     canvas.addEventListener('pointerup', onUp);
     canvas.addEventListener('pointercancel', onUp);
     const ro = new ResizeObserver(draw);
-    ro.observe(canvas);
+    ro.observe(board);
     draw();
     return () => {
       ro.disconnect();
@@ -218,6 +366,7 @@ export const wagonik: MinigameDef = {
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
       if (doneTimer !== null) clearTimeout(doneTimer);
+      style.remove();
     };
   },
 };
