@@ -1,0 +1,140 @@
+# CI: te same kroki co tools/verify.sh, w osobnych jobach (od razu widać, co padło), plus porównanie balansu w PR.
+# Agent: `gh pr checks`, `gh run view <id> --log-failed`, artefakty (zrzuty e2e, logi): `gh run download <id>`.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  reguly:
+    name: Reguły AGENTS.md (obszary, importy, any, testy do zmian)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run rules
+        env:
+          RULES_BASE: origin/${{ github.base_ref || 'main' }}
+          # Świadoma zmiana bez testu: etykieta PR `bez-testu` (+ uzasadnienie w opisie PR).
+          ALLOW_NO_TEST: ${{ contains(github.event.pull_request.labels.*.name, 'bez-testu') && '1' || '0' }}
+
+  testy:
+    name: Typy i testy logiki
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test -- --test-reporter=spec
+
+  smoke:
+    name: Smoke test (serwer + telefony przez sieć)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run smoke
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logi
+          path: logs/
+          retention-days: 7
+
+  e2e:
+    name: E2E w przeglądarce (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      # Zrzuty ekranów zawsze (też przy sukcesie): to jedyny sposób, żeby zobaczyć grę bez uruchamiania jej.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-zrzuty-i-raport
+          path: |
+            test-results/
+            playwright-report/
+            logs/
+          retention-days: 7
+
+  balans:
+    name: Balans (symulacja botów main → PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - name: Czy PR zmienia logikę gry?
+        id: zmiany
+        run: |
+          if git diff --quiet origin/${{ github.base_ref }}...HEAD -- src/server/game content; then
+            echo "logika=0" >> "$GITHUB_OUTPUT"; echo "Bez zmian w src/server/game i content – pomijam."
+          else
+            echo "logika=1" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.zmiany.outputs.logika == '1'
+        run: npm ci --no-audit --no-fund
+      - name: Symulacja na PR
+        if: steps.zmiany.outputs.logika == '1'
+        run: |
+          for b in 2 4; do npm run --silent sim -- 50 $b --json; done > "$RUNNER_TEMP/head.jsonl"
+      - name: Symulacja na main
+        if: steps.zmiany.outputs.logika == '1'
+        run: |
+          git worktree add "$RUNNER_TEMP/base" origin/${{ github.base_ref }}
+          cd "$RUNNER_TEMP/base" && npm ci --no-audit --no-fund
+          for b in 2 4; do npm run --silent sim -- 50 $b --json || true; done > "$RUNNER_TEMP/base.jsonl"
+      - name: Komentarz w PR
+        if: steps.zmiany.outputs.logika == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          {
+            echo '<!-- ci-balans -->'
+            npx tsx tools/sim-diff.ts "$RUNNER_TEMP/base.jsonl" "$RUNNER_TEMP/head.jsonl"
+            echo
+            echo '_Aktualizowane przy każdym pushu. Zmiana wartości w `balance.ts`: wklej tę tabelę do opisu PR (AGENTS.md, zasada 6)._'
+          } > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- ci-balans -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -F body=@"$RUNNER_TEMP/body.md" > /dev/null
+          else
+            gh pr comment "$PR" --body-file "$RUNNER_TEMP/body.md"
+          fi

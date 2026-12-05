@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node --import tsx tools/hooks/po-edycji.ts",
+            "timeout": 60,
+            "statusMessage": "Sprawdzam typy edytowanego pliku…"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && node --import tsx tools/hooks/przed-koncem.ts",
+            "timeout": 180,
+            "statusMessage": "tools/verify.sh --quick…"
+          }
+        ]
+      }
+    ]
+  }
+}

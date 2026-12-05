@@ -14,7 +14,7 @@ Repo zawiera **rdzeń** (silnik, sieć, telefon, ekran gry, panel admina, logi, 
 | Serwer | Node.js ≥ 20.6 uruchamiany przez **tsx** (bez kompilacji), `ws`, `qrcode` |
 | Klienci | **esbuild** buduje `src/client/*` → `public/build/*.js`; `<canvas>` (plansza) + HTML/CSS (HUD, telefon) |
 | Sprawdzanie typów | `tsc` (TypeScript 7), osobno serwer (`tsconfig.server.json`, typy Node) i klient (`tsconfig.client.json`, typy DOM) |
-| Testy | `node:test` przez tsx, smoke test przez sieć, symulator botów |
+| Testy | `node:test` przez tsx (logika, kontrakty rejestrów, niezmienniki partii botów), smoke test przez sieć, e2e w przeglądarce (**Playwright**), symulator botów; strażnik zasad `tools/check-rules.ts`; CI: GitHub Actions |
 | Dostęp z dowolnej sieci | `cloudflared` (tunel trycloudflare, HTTP/2 po TCP, IPv4) |
 
 ## 2. Struktura plików
@@ -50,8 +50,10 @@ src/
     admin/main.ts         panel admina
 public/                   host.html, join.html, admin.html, assets/ (PNG + manifest.json), build/ (generowane)
 content/map.json          mapa zapasowa
-test/                     engine.test.ts, protocol.test.ts, map.test.ts, smoke.ts, helpers.ts
-tools/                    build-client.ts, dev.ts, sim.ts, make-placeholders.ts, verify.sh
+test/                     engine, protocol, map, kontrakty, niezmienniki (*.test.ts), smoke.ts, helpers.ts (setup, scenario)
+e2e/                      gra.spec.ts, minigierki.spec.ts, harness/ (Playwright; konfiguracja: playwright.config.ts)
+tools/                    build-client.ts, dev.ts, sim.ts, sim-diff.ts, check-rules.ts, make-placeholders.ts, verify.sh, hooks/
+.github/workflows/ci.yml  CI na każdy PR (reguły, typy, testy, smoke, e2e, porównanie balansu)
 ```
 
 ## 3. Rdzeń: najważniejsze API (`src/server/game/game.ts`)
@@ -110,7 +112,9 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 - Każde wejście z zewnątrz (WebSocket, HTTP, plik mapy, manifest) przechodzi przez schemat zod. Nie ma `any`.
 - Liczby w `balance.ts`, stan w `vars.ts`, zdarzenia w `events.ts`, id w `ids.ts`. Kompilator wymusza spójność rejestrów.
 - Logika gry tylko na serwerze; telefon i TV rysują to, co dostaną.
-- Rdzeń (`game.ts`, `types.ts`, `hub.ts`, `shared/*`) zmienia lider; reszta zespołu dodaje pliki stacji, faz i minigierek.
+- Rdzeń (`game.ts`, `types.ts`, `hub.ts`, `shared/*`) to obszar `rdzen`; pozostałe obszary dodają pliki stacji, faz i minigierek,
+  a zmiany kontraktu proponują człowiekowi (AGENTS.md, zasada 5).
+- Każda zmiana zachowania ma test (AGENTS.md, „Testy”); `npm run rules` i CI to sprawdzają.
 
 ## 7. Debugowanie
 

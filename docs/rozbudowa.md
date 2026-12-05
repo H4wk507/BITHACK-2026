@@ -11,7 +11,9 @@ API rdzenia: [`TECH.md`](TECH.md) §3–4. Po każdej zmianie: `tools/verify.sh`
 4. Stan w `vars.ts` (np. `GameVars.heat` + wartość domyślna), liczby w `balance.ts`, zdarzenia w `events.ts`.
 5. Postaw obiekt na mapie (`content/map.json`): `{ "id": "kotlownia", "type": "kotlownia", "x": 6, "y": 0, "w": 2, "h": 2 }`.
 6. Grafika: `public/assets/objects/kotlownia.png` + wpis w `manifest.json` (`"label": "KOTŁOWNIA"` = podpis na mapie).
-7. Test w `test/<obszar>.test.ts` (wzór: `test/engine.test.ts`, pomocnicy `setup()` i `standNextTo()` z `test/helpers.ts`).
+7. Test w `test/<obszar>.test.ts` (np. `test/stacja-kopalnia.test.ts`) – pomocnik `scenario()` z `test/helpers.ts`:
+   `const s = scenario(2); s.at(0, 'kopalnia'); s.act(0); s.finishMinigame(0); assert.equal(s.p(0).carry, 'coal');`
+   Kontrakty (`test/kontrakty.test.ts`) i niezmienniki (`test/niezmienniki.test.ts`) obejmą stację same – nie zastępują tego testu.
 
 ```ts
 export const kotlownia = {
@@ -38,6 +40,8 @@ W `action` wołasz `g.startMinigame(p, obj, '<id minigierki>', poziom)`. Telefon
 1. Skopiuj `src/client/phone/minigames/_template.ts` jako `<id>.ts` (`id`, `title`, `mount(root, ctx)`).
 2. Dopisz w `minigames/index.ts`.
 3. Testuj na telefonie: `npm run dev` (przebudowa przy zmianie), w `/admin` dodaj bota i wystartuj, podejdź do stacji, która ją uruchamia.
+   Automatycznie: `npm run e2e` – `e2e/minigierki.spec.ts` sprawdza każdą minigierkę z rejestru (błędy, chaos tapnięć, rozmiar
+   przycisków, sprzątanie timerów); zrzut: `test-results/zrzuty/minigierka-<id>-poziom1.png`.
 
 Zasady: 3–5 s, jeden gest, duże elementy, Pointer Events, losowość tylko z `ctx.rng()`, sprzątanie timerów w funkcji zwrotnej.
 
