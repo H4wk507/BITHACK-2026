@@ -1,8 +1,10 @@
 // Testy rdzenia: format mapy wspólny dla serwera i ekranu gry.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MapDataSchema } from '../src/shared/map.ts';
+import { MapDataSchema, type MapData } from '../src/shared/map.ts';
 import { Game } from '../src/server/game/game.ts';
+import { generateMap, checkReachability } from '../src/server/game/map.ts';
+import { randomMapFromEnv } from '../src/server/config.ts';
 import { MAP } from './helpers.ts';
 
 test('R10: lód jeziora (_) jest przechodni, a odwilż robi z niego przerębel', () => {
@@ -13,4 +15,75 @@ test('R10: lód jeziora (_) jest przechodni, a odwilż robi z niego przerębel',
   assert.equal(g.isFree(5, 5), true, 'po lodzie się chodzi');
   g.blockTile(5, 5, 'ground.przerebel');
   assert.equal(g.isFree(5, 5), false, 'przerębel blokuje');
+});
+
+// ------------------------------------------------------------------ B2: nowa mapa przy starcie partii
+
+/** Udawany generator: wariant mapy testowej zależny od seeda (inna kolejność punktów startu). */
+const fakeGen = (seed: number): MapData => {
+  const k = seed % MAP.spawns.length;
+  return { ...MAP, spawns: [...MAP.spawns.slice(k), ...MAP.spawns.slice(0, k)] };
+};
+
+function matchGame(seed: number | null, mapForMatch?: (seed: number) => MapData): Game {
+  const g = new Game({ map: MAP, now: () => 0, seed, ...(mapForMatch ? { mapForMatch } : {}) });
+  for (const [i, color] of (['red', 'blue', 'green'] as const).entries()) {
+    const r = g.setProfile(`tokb2${i}`, `E${i}`, color, 'elf');
+    if ('error' in r) throw new Error(r.error.msg);
+  }
+  return g;
+}
+
+test('B2: każda partia dostaje nową mapę z seeda partii', () => {
+  const g = matchGame(10, fakeGen);
+  assert.equal(g.start(), null);
+  const first = g.map;
+  assert.deepEqual(first, fakeGen(g.seed), 'mapa z seeda 1. partii');
+  g.toLobby();
+  assert.equal(g.start(), null);
+  assert.deepEqual(g.map, fakeGen(g.seed), 'mapa z seeda 2. partii');
+  assert.notDeepEqual(g.map, first, 'druga partia na innej mapie');
+});
+
+test('B2: ten sam seed = ta sama mapa (też z prawdziwym generatorem)', () => {
+  const a = matchGame(42, fakeGen), b = matchGame(42, fakeGen);
+  a.start(); b.start();
+  assert.deepEqual(a.map, b.map);
+  const gen = (s: number): MapData => generateMap(s, MAP);
+  const c = matchGame(7, gen), d = matchGame(7, gen);
+  c.start(); d.start();
+  assert.deepEqual(c.map, d.map);
+  assert.deepEqual(checkReachability(c.map), [], 'mapa partii jest grywalna');
+});
+
+test('B2: MAP=fallback = stała mapa content/map.json w każdej partii', () => {
+  assert.equal(randomMapFromEnv({ MAP: 'fallback' }), false);
+  assert.equal(randomMapFromEnv({}), true, 'domyślnie losowa mapa');
+  assert.equal(randomMapFromEnv({ SEED: '1' }), true, 'SEED nie wyłącza losowania, tylko je powtarza');
+  const g = matchGame(1);
+  g.start();
+  assert.equal(g.map, MAP);
+  g.toLobby(); g.start();
+  assert.equal(g.map, MAP);
+});
+
+test('B2: elfy stają na punktach startu nowej mapy, a TV widzi ją już przy match_start', () => {
+  const g = matchGame(11, fakeGen);
+  let mapAtStart: MapData | null = null;
+  g.bus.on('match_start', () => { mapAtStart = g.map; });
+  g.start();
+  const map = fakeGen(g.seed);
+  assert.notDeepEqual(map.spawns.slice(0, 3), MAP.spawns.slice(0, 3), 'test ma sens: inne punkty startu');
+  assert.deepEqual(g.elves().map((p) => [p.x, p.y]), map.spawns.slice(0, 3));
+  assert.deepEqual(mapAtStart, map, 'zdarzenie match_start (wysyłka world na TV) widzi już nową mapę');
+});
+
+test('B2: mapa wybrana przez admina w lobby (new_map) zostaje na najbliższą partię', () => {
+  const g = matchGame(10, fakeGen);
+  const chosen = fakeGen(3);
+  g.chooseMap(chosen);
+  g.start();
+  assert.equal(g.map, chosen);
+  g.toLobby(); g.start();
+  assert.deepEqual(g.map, fakeGen(g.seed), 'kolejna partia znowu losuje');
 });

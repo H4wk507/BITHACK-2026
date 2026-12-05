@@ -11,6 +11,8 @@ export interface PlayerVars {
   chests: number;
   /** Worek elfa: prezenty schowane w daczy. */
   sack: number;
+  /** Ile prezentów elf schował dziś do daczy (kara za głos na „czystego”, PROJEKT.md §5.3; zeruje faza wieczoru). */
+  stashedToday: number;
   /** Węgiel wykopany w tej sesji (dla Przodownika Pracy). */
   coalMined: number;
   /** Głos na wieczornym zebraniu: id wybranego elfa lub null. */
@@ -19,16 +21,23 @@ export interface PlayerVars {
   survey: Record<string, number>;
   /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
   lastMinigame: string | null;
+  /** Wigilia: punkty z Przodownika Pracy dopisane temu elfowi (0 = brak; do tabeli wyników). */
+  przodownikBonus: number;
+  /** Wigilia: punkty z Premii Mikołaja dopisane temu elfowi (0 = brak; do tabeli wyników). */
+  premiaBonus: number;
 }
 
 export function defaultPlayerVars(): PlayerVars {
   return {
     chests: 0,
     sack: 0,
+    stashedToday: 0,
     coalMined: 0,
     vote: null,
     survey: {},
     lastMinigame: null,
+    przodownikBonus: 0,
+    premiaBonus: 0,
   };
 }
 
@@ -37,10 +46,14 @@ export interface GameVars {
   chestsOpened: number;
   /** Aktualne ciepło w kotłowni (0–100). */
   heat: number;
+  /** Werdykt ostatniego wieczoru (null = jeszcze nie było); liczy faza „werdykt” na wejściu. losses: id elfa → ile stracił z worka. */
+  verdict: { target: string | null; votes: number; needed: number; lostSack: number; penalized: string[]; losses: Record<string, number> } | null;
   /** Liczba prezentów na stosie (plan). */
   stack: number;
   /** Liczba prezentów w kupce przy pakowalni. */
   pile: number;
+  /** Pakowalnia: ms pracy taśmy od ostatniego prezentu (prezent co packIntervalMs). */
+  packTimerMs: number;
   /** Aktywne ulepszenia (mapa ulepszenie → poziom). */
   upgrades: Record<string, number>;
   /** Kolejka ulepszeń do odblokowania (pierwsze = następne). */
@@ -55,14 +68,18 @@ export interface GameVars {
   mineClosedUntil: number | null;
   /** Wynik dnia (sukces/porażka/nadwyżka). */
   dayResult: string | null;
+  /** Odkopywanie zaspy: id zaspy → id elfa przy każdej AKCJI (długość = liczba AKCJI, licznik wspólny dla zaspy). */
+  zaspaDigs: Record<string, string[]>;
 }
 
 export function defaultGameVars(): GameVars {
   return {
     chestsOpened: 0,
     heat: BALANCE.heatStart,
+    verdict: null,
     stack: 0,
     pile: 0,
+    packTimerMs: 0,
     upgrades: {},
     upgradeQueue: ['piec', 'tasma', 'kilof'], // kolejność z PROJEKT.md §5.2
     weather: null,
@@ -70,5 +87,6 @@ export function defaultGameVars(): GameVars {
     pakBrokenUntil: null,
     mineClosedUntil: null,
     dayResult: null,
+    zaspaDigs: {},
   };
 }

@@ -6,7 +6,7 @@ import { $, createClient, deviceToken } from '../common/net.ts';
 import { renderCard } from './screens/card.ts';
 import { renderChoice } from './screens/choice.ts';
 import { setupDpad } from './screens/dpad.ts';
-import { renderMinigame, unmountMinigame } from './screens/minigame.ts';
+import { holdsScreens, renderMinigame, unmountMinigame } from './screens/minigame.ts';
 
 const token = deviceToken();
 (document.getElementById('nick') as HTMLInputElement).value = sessionStorage.getItem('norma_nick') ?? '';
@@ -76,7 +76,13 @@ function onMessage(msg: PhoneServerMessage): void {
 
 function message(title: string, text: string): void { $('msgTitle').textContent = title; $('msgText').textContent = text; show('s-msg'); }
 
+/** Ekran od serwera, który przyszedł w trakcie animacji sukcesu minigierki (rysowany po niej; liczy się najnowszy). */
+let heldScreen: PhoneScreen | null = null;
+const flushHeld = (): void => { const s = heldScreen; heldScreen = null; if (s) renderScreen(s); };
+
 function renderScreen(s: PhoneScreen): void {
+  if (holdsScreens()) { heldScreen = s; return; }
+  heldScreen = null;
   st.screen = s;
   st.joined = true;
   show('s-game');
@@ -94,7 +100,7 @@ function renderScreen(s: PhoneScreen): void {
     case 'dpad': dpad.render(s.body); break;
     case 'choice': renderChoice(s.body, client, buzz); break;
     case 'card': renderCard(s.body); break;
-    case 'minigame': renderMinigame(s.body, client, buzz); break;
+    case 'minigame': renderMinigame(s.body, client, buzz, flushHeld); break;
   }
 }
 
