@@ -3,6 +3,7 @@
 // Przeglądarka nie pozwala grać bez gestu: AudioContext powstaje dopiero po pierwszym kliknięciu / klawiszu na TV.
 // Klawisz M wycisza (zapamiętane w localStorage). Każdy efekt wysyła też zdarzenie `norma:sound` (podgląd w testach e2e).
 import type { HostState } from '../../shared/protocol.ts';
+import { iconEl } from '../common/icons.ts';
 
 export type Cue = 'faza' | 'alarm' | 'kopanie' | 'stos' | 'kradziez' | 'pogoda' | 'werdykt';
 
@@ -45,8 +46,11 @@ function makeHint(): HTMLElement {
   return el;
 }
 function updateHint(): void {
-  hint.textContent = !ctx ? '🔇 kliknij, aby włączyć dźwięk' : muted ? '🔇 dźwięk wyłączony (M)' : '';
-  hint.style.display = hint.textContent ? 'block' : 'none';
+  const msg = !ctx ? 'kliknij, aby włączyć dźwięk' : muted ? 'dźwięk wyłączony (M)' : '';
+  const ico = iconEl('wycisz');
+  Object.assign(ico.style, { width: '16px', height: '16px' }); // 16×16 w skali 1:1 – ostre piksele przy foncie 14 px
+  if (msg) hint.replaceChildren(ico, ` ${msg}`); else hint.replaceChildren();
+  hint.style.display = msg ? 'block' : 'none';
 }
 updateHint();
 

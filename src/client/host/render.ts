@@ -4,6 +4,7 @@ import { COLORS, type ColorId } from '../../shared/constants.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { HostState, PlayerView } from '../../shared/protocol.ts';
 import type { ObjectOverlay } from '../../shared/screens.ts';
+import { splitIcons, type IconPart } from '../../shared/icons.ts';
 import type { Assets, Sprite } from './assets.ts';
 import { createWeatherFx } from './weatherfx.ts';
 
@@ -24,7 +25,7 @@ interface Label {
   kind: LabelRect['kind']; str: string; x: number; y: number; size: number; color?: string;
   dirs: readonly (readonly [number, number])[];     // kolejne przesunięcia [x w szerokościach, y w wysokościach napisu]
   under?: string;                                   // kolor kreski pod nickiem gracza
-  badge?: { badge: string; alpha: number };         // plakietka ⛏️ nad tym nickiem
+  badge?: { badge: string; alpha: number };         // plakietka nad tym nickiem (np. [[kilof]] = gra w minigierkę)
   alpha: number;
 }
 /** Przesunięcia do wypróbowania, od najbliższego: w pionie (dy) i na boki (dx), na boki „drożej” niż w pionie. */
@@ -104,13 +105,32 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     c.drawImage(s.img, Math.round(x - s.anchor[0] * L.k), Math.round(y - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
   }
 
+  /** Napis z tokenami `[[id]]` → kawałki tekstu i ikon; zwykły napis (bez „[[”) bez regexa – pętla rysowania jest gorąca. */
+  const parts = (str: string): IconPart[] => (str.includes('[[') ? splitIcons(str) : [str]);
+  /** Bok ikony w napisie o foncie fs: całkowita wielokrotność 16 px (pixel art bez rozmycia), co najmniej 16. */
+  const iconPx = (fs: number): number => Math.max(16, Math.floor((fs * 1.15) / 16) * 16);
+  const GAP = 4;
+  /** Szerokość napisu z ikonami (ctx.font już ustawiony). */
+  function measure(ps: IconPart[], fs: number): number {
+    let w = 0;
+    ps.forEach((p, i) => { w += typeof p === 'string' ? ctx.measureText(p).width : iconPx(fs) + (i > 0 ? GAP : 0) + (i < ps.length - 1 ? GAP : 0); });
+    return w;
+  }
+  /** Ikona `icon.<id>` z manifestu wpisana w kwadrat `px` (zastępnik: pusty kwadrat w kolorze tekstu). */
+  function drawIcon(id: string, x: number, y: number, px: number): void {
+    const s = sprite(`icon.${id}`);
+    if (s) ctx.drawImage(s.img, Math.round(x), Math.round(y), px, px);
+    else ctx.fillRect(Math.round(x), Math.round(y), px, px);
+  }
+
   function text(str: string, x: number, y: number, o: { size?: number; color?: string; bg?: string | null } = {}): void {
     if (!L) return;
     const fs = Math.max(11, Math.round((o.size ?? 7) * Math.max(L.k, 1.6)));
     ctx.font = `bold ${fs}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    const w = ctx.measureText(str).width;
+    const ps = parts(str);
+    const w = measure(ps, fs);
     // Pikselowa tabliczka: czarny obrys 2 px w środku prostokąta z labelBox (rozkład bez nakładania liczy ten sam prostokąt).
     if (o.bg !== null) {
       const bx = Math.round(x - w / 2 - 5), by = Math.round(y - fs), bw = Math.round(w + 10), bh = fs + 6;
@@ -118,20 +138,31 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
       ctx.fillStyle = o.bg ?? '#140D06'; ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
     }
     ctx.fillStyle = o.color ?? '#F3E6C8';
-    ctx.fillText(str, x, y);
+    if (ps.length === 1 && typeof ps[0] === 'string') { ctx.fillText(ps[0], x, y); return; }
+    // Z ikonami: od lewej, kawałek po kawałku; ikona wyśrodkowana w pionie względem wysokości fontu.
+    ctx.textAlign = 'left';
+    const ip = iconPx(fs);
+    let cx = x - w / 2;
+    ps.forEach((p, i) => {
+      if (typeof p === 'string') { ctx.fillText(p, cx, y); cx += ctx.measureText(p).width; return; }
+      if (i > 0) cx += GAP;
+      drawIcon(p.icon, cx, y - fs * 0.4 - ip / 2, ip);
+      cx += ip + (i < ps.length - 1 ? GAP : 0);
+    });
+    ctx.textAlign = 'center';
   }
 
   /** Rozmiar fontu i prostokąt tła napisu `text()` z linią bazową w (x, y). */
   function labelBox(str: string, x: number, y: number, size: number): { fs: number; x: number; y: number; w: number; h: number } {
     const fs = Math.max(11, Math.round(size * Math.max(L?.k ?? 1, 1.6)));
     ctx.font = `bold ${fs}px ${font}`;
-    const w = ctx.measureText(str).width;
+    const w = measure(parts(str), fs);
     return { fs, x: x - w / 2 - 5, y: y - fs, w: w + 10, h: fs + 6 };
   }
   const hits = (a: { x: number; y: number; w: number; h: number }): boolean =>
     placed.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
 
-  /** Plakietka ⛏️: prostokąt wokół kółka (z zapasem na pulsowanie i podskok). */
+  /** Plakietka nad głową: prostokąt wokół kółka (z zapasem na pulsowanie i podskok). */
   function badgeBox(cx: number, bottom: number): { fs: number; x: number; y: number; w: number; h: number } {
     const k = L?.k ?? 1;
     const fs = Math.max(34, Math.round(17 * k));
@@ -249,32 +280,44 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.globalAlpha = 1;
   }
 
-  // Plakietka nad głową (⛏️ = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): duża, na pulsującym
-  // bursztynowym kółku, z kilofem machającym jak przy kopaniu – ma być widać z drugiego końca pokoju.
+  // Plakietka nad głową ([[kilof]] = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): duża, na pulsującym
+  // bursztynowym kwadracie, z pikselowym kilofem (sprite icon.kilof) machającym jak przy kopaniu – widać z drugiego końca pokoju.
+  // Każdy token [[id]] w plakietce = sprite icon.<id>; plakietka bez tokenu = zwykły napis.
   // Nad nickiem (nie zasłania rzeczy w rękach), rysowana po wszystkich obiektach (budynek z przodu jej nie zakryje).
-  // Tylko arytmetyka, jedno kółko i jeden fillText na elfa – tanie na klatkę.
+  // Tylko arytmetyka, jeden kwadrat i jeden drawImage na elfa – tanie na klatkę.
   function drawBusyBadge(b: Badge, now: number): void {
     if (!L) return;
     const k = L.k;
-    const fs = Math.max(34, Math.round(17 * k));          // emoji wyższe od elfa w skali planszy
+    const fs = Math.max(34, Math.round(17 * k));          // plakietka wyższa od elfa w skali planszy
     const ph = (now % BADGE_SWING_MS) / BADGE_SWING_MS;    // faza zamachu 0..1
     const hit = Math.sin(ph * Math.PI * 2);
-    const cy = b.bottom - fs * 0.62 - Math.max(0, hit) * 2 * k; // przy zamachu kółko lekko podskakuje
+    const cy = b.bottom - fs * 0.62 - Math.max(0, hit) * 2 * k; // przy zamachu plakietka lekko podskakuje
     const r = fs * 0.62 * (1 + 0.08 * Math.sin(ph * Math.PI * 4));
     ctx.globalAlpha = b.alpha;
     // Kwadratowa plakietka z grubą ramką (pikselowo jak reszta UI); mieści się w prostokącie z badgeBox.
     const s = Math.round(r * 2), bx = Math.round(b.cx - r), by = Math.round(cy - r), lw = Math.max(3, Math.round(k * 1.5));
     ctx.fillStyle = '#140D06'; ctx.fillRect(bx, by, s, s);
     ctx.fillStyle = '#FFB000'; ctx.fillRect(bx + lw, by + lw, s - 2 * lw, s - 2 * lw);
-    ctx.save();
-    ctx.translate(b.cx, cy + fs * 0.33);                  // oś obrotu przy dole kilofa – „uderzenie” w dół
-    ctx.rotate(hit * 0.5);
-    ctx.font = `${fs}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", ui-monospace, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#140D06';
-    ctx.fillText(b.badge, 0, 0);
-    ctx.restore();
+    const ps = parts(b.badge);
+    const ico = ps.find((p) => typeof p !== 'string');
+    if (ico && typeof ico !== 'string') {
+      // Ikona 16×16 w całkowitej skali (×2 przy małej planszy), obrót wokół dołu – „uderzenie” kilofem w dół.
+      const ip = Math.max(32, Math.floor(fs / 16) * 16);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(b.cx, cy + ip / 2);
+      ctx.rotate(hit * 0.35);
+      ctx.fillStyle = '#140D06';
+      drawIcon(ico.icon, -ip / 2, -ip, ip);
+      ctx.restore();
+    } else {
+      ctx.font = `bold ${Math.round(fs * 0.6)}px ${font}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#140D06';
+      ctx.fillText(b.badge, b.cx, cy);
+      ctx.textBaseline = 'alphabetic';
+    }
     ctx.globalAlpha = 1;
   }
 

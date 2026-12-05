@@ -41,7 +41,9 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   await expect(toast).toBeVisible();
   await expect(toast).toContainText('Dzień 1/4');
   await expect(toast).toHaveClass(/\binfo\b/);
-  await expect(toast.locator('.ico')).toHaveText('📻');
+  // Ikona typu = pikselowa ikona (obrazek z /assets/icons), nie emoji.
+  await expect(toast.locator('.ico .px-ico--radio')).toBeVisible();
+  await expect(toast.locator('.ico')).toHaveText('');
   expect(await fontPx(toast), 'czcionka komunikatu czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
 
   // Wjazd z boku: zaraz po pojawieniu się element jest przesunięty w lewo, po animacji stoi przy lewej krawędzi.
@@ -52,6 +54,15 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   expect(b.x).toBeGreaterThanOrEqual(0);
   expect(overlaps(b, await box(page.locator('#hud'))), 'komunikat nie zasłania HUD-u').toBe(false);
   await shot(page, testInfo, 'ekran-komunikat-dzien');
+
+  // W trakcie partii na ekranie gry nie ma ani jednego emoji / symbolu z fontu systemowego – tylko ikony pikselowe.
+  const emoji = await page.evaluate(() => {
+    const re = /[\p{Extended_Pictographic}\u2605\u2713\u2714\uFE0F]/u;
+    return [...document.querySelectorAll('body *')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && re.test(n.textContent ?? '')))
+      .map((el) => `${el.id || el.className}: ${el.textContent ?? ''}`.slice(0, 80));
+  });
+  expect(emoji, 'emoji w DOM ekranu gry').toEqual([]);
+  expect(await page.locator('#toasts .px-ico, #soundHint .px-ico, aside .px-ico').count(), 'ikony pikselowe zamiast emoji').toBeGreaterThanOrEqual(2);
 
   // Serwer trzyma komunikat 6 s – potem zjeżdża (klasa .out) i znika z DOM.
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 12_000 });
@@ -84,7 +95,7 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   const five: Toast[] = [
     { id: 9001, text: 'Stary komunikat, który już się nie mieści', tone: 'info' },
     { id: 9002, text: 'Drugi stary komunikat', tone: 'info' },
-    { id: 9003, text: 'Radio Elfów: zaczyna padać śnieg', tone: 'info' },
+    { id: 9003, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg', tone: 'info' },
     { id: 9004, text: 'Uwaga! Lód na jeziorze pęka', tone: 'warn' },
     { id: 9005, text: 'Brawo! Norma wyrobiona w 80%', tone: 'good' },
   ];
@@ -111,13 +122,18 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await expect(liveToasts(page).last()).toContainText('Norma wyrobiona'); // najnowszy na dole
   await expect(page.locator('#toasts')).not.toContainText('Stary komunikat');
 
-  const icons = { info: '📻', warn: '⚠️', good: '✅' } as const;
+  const icons = { info: 'radio', warn: 'uwaga', good: 'ok' } as const;
   for (const tone of ['info', 'warn', 'good'] as const) {
     const t = page.locator(`#toasts .toast.${tone}`);
     await expect(t).toBeVisible();
-    await expect(t.locator('.ico')).toHaveText(icons[tone]);
+    await expect(t.locator(`.ico .px-ico--${icons[tone]}`)).toBeVisible();
+    await expect(t.locator('.ico')).toHaveText('');
     expect(await fontPx(t), `czcionka komunikatu ${tone}`).toBeGreaterThanOrEqual(MIN_FONT_PX);
   }
+  // Token ikony z serwera ([[id]]) w tekście komunikatu = pikselowa ikona, a nie surowy tekst.
+  const withToken = page.locator('#toasts .toast[data-id="9103"] .txt');
+  await expect(withToken.locator('.px-ico--pogoda_zamiec')).toBeVisible();
+  await expect(withToken).toHaveText('Radio Elfów: zaczyna padać śnieg');
   await page.waitForTimeout(600); // koniec animacji wjazdu
 
   // Bez nachodzenia: na siebie, na HUD i na panel fazy (jeśli widoczny).
@@ -149,7 +165,7 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await admin(request, { cmd: 'reset' });
 });
 
-test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
+test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
 
@@ -168,7 +184,7 @@ test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto
         msg.state.weatherFx = 'none';
         msg.state.players = [{
           id: 'kopacz', nick: 'Kopacz', color: 'red', role: 'elf', slot: 0, x: spawn[0], y: spawn[1], facing: 'down',
-          connected: true, isBot: false, rtt: null, carrySprite: null, badge: busy ? '⛏️' : null, progress: null, lastActionAt: 0, lastBumpAt: 0,
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: busy ? '[[kilof]]' : null, progress: null, lastActionAt: 0, lastBumpAt: 0,
         }];
         ws.send(JSON.stringify(msg));
       } else ws.send(m);
@@ -216,6 +232,26 @@ test('kopiący elf: duży, animowany ⛏️ nad głową – widać z daleka, kto
   expect(big.n, 'plakietka w ogóle się narysowała').toBeGreaterThan(200);
   expect(big.w, 'szerokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
   expect(big.h, 'wysokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
+
+  // Na plakietce jest pikselowy kilof (sprite icon.kilof), a nie pusty kwadrat / zastępnik: w narysowanych pikselach
+  // (inne niż na planszy bez plakietki) poza ramką i bursztynowym tłem są jeszcze kolory ikony.
+  const colors = await page.evaluate(() => {
+    const w = window as unknown as { snaps: Record<string, ImageData>; __normaLabels: { kind: string; text: string; x: number; y: number; w: number; h: number }[] };
+    const r = w.__normaLabels.find((l) => l.kind === 'plakietka');
+    const img = w.snaps['busy1'], idle = w.snaps['idle'];
+    if (!r || !img || !idle) return { text: '', n: 0 };
+    const seen = new Set<string>();
+    for (let y = Math.max(0, Math.floor(r.y)); y < Math.min(img.height, r.y + r.h); y++) {
+      for (let x = Math.max(0, Math.floor(r.x)); x < Math.min(img.width, r.x + r.w); x++) {
+        const i = (y * img.width + x) * 4;
+        if (img.data[i] === idle.data[i] && img.data[i + 1] === idle.data[i + 1] && img.data[i + 2] === idle.data[i + 2]) continue; // tło planszy
+        seen.add(`${img.data[i]! >> 4},${img.data[i + 1]! >> 4},${img.data[i + 2]! >> 4}`);
+      }
+    }
+    return { text: r.text, n: seen.size };
+  });
+  expect(colors.text).toBe('[[kilof]]');
+  expect(colors.n, 'kolory kilofa na plakietce').toBeGreaterThanOrEqual(4);
 
   const moving = await diff('busy1', 'busy2');
   expect(moving.n, 'plakietka się rusza (kilof macha, poświata pulsuje)').toBeGreaterThan(50);
@@ -320,9 +356,11 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   expect(hud.y + hud.height, 'HUD zasłania planszę').toBeLessThanOrEqual(stage.height * 0.22);
   await shot(page, testInfo, 'ekran-hud-dzien');
 
-  // Ostatni dzień: plan wyrobiony (✓), górna kreska = PREMIA; zimno = niebieski pasek.
+  // Ostatni dzień: plan wyrobiony (ikona ok), górna kreska = PREMIA; zimno = niebieski pasek.
   inject.hud = dayHud(13, 5, true);
-  await expect(labels).toHaveText(['✓ PLAN', 'PREMIA']);
+  await expect(labels).toHaveText(['PLAN', 'PREMIA']);
+  await expect(labels.first().locator('.px-ico--ok'), 'wyrobiona kreska: pikselowy ptaszek').toBeVisible();
+  await expect(labels.nth(1).locator('.px-ico')).toHaveCount(0);
   await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
   await page.waitForTimeout(400); // przejście koloru paska
   const [cr, , cb] = rgb(await bg(heat.locator('.fill')));
@@ -455,7 +493,8 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
   // Przed gestem: podpowiedź, brak AudioContext, efekty nie grają (i nic nie wybucha).
-  await expect(page.locator('#soundHint')).toHaveText('🔇 kliknij, aby włączyć dźwięk');
+  await expect(page.locator('#soundHint')).toHaveText('kliknij, aby włączyć dźwięk');
+  await expect(page.locator('#soundHint .px-ico--wycisz')).toBeVisible();
   await shot(page, testInfo, 'ekran-dzwiek-podpowiedz');
   patch = (s) => { s.toasts.push({ id: 7001, text: 'Uwaga! Lód pęka', tone: 'warn' }); };
   await expect.poll(async () => (await probe(page)).cues.length).toBeGreaterThan(0);
@@ -492,7 +531,8 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
 
   // M wycisza: podpowiedź, zapamiętane w localStorage, cisza mimo zdarzeń.
   await page.keyboard.press('m');
-  await expect(page.locator('#soundHint')).toHaveText('🔇 dźwięk wyłączony (M)');
+  await expect(page.locator('#soundHint')).toHaveText('dźwięk wyłączony (M)');
+  await expect(page.locator('#soundHint .px-ico--wycisz')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('1');
   await page.waitForTimeout(500); // muzyka zaplanowana z wyprzedzeniem dogrywa
   const silent = (await probe(page)).sources;
@@ -521,7 +561,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   await admin(request, { cmd: 'reset' });
 
   // Cztery kopiące elfy ściśnięte obok siebie (sąsiednie pola), z daczami (nick właściciela pod budynkiem)
-  // i długie komunikaty radia: najgorszy przypadek dla napisów, plakietek ⛏️ i podpowiedzi dźwięku.
+  // i długie komunikaty radia: najgorszy przypadek dla napisów, plakietek z kilofem i podpowiedzi dźwięku.
   let spawn: [number, number] = [5, 5];
   await page.routeWebSocket('**/ws', (ws) => {
     const server = ws.connectToServer();
@@ -537,7 +577,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
         msg.state.panel = null;
         msg.state.players = at.map(([x, y], i) => ({
           id: `e${i}`, nick: `Elfik-${i}`, color: colors[i] ?? 'red', role: 'elf', slot: i, x, y, facing: 'down',
-          connected: true, isBot: false, rtt: null, carrySprite: null, badge: '⛏️', progress: null, lastActionAt: 0, lastBumpAt: 0,
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: '[[kilof]]', progress: null, lastActionAt: 0, lastBumpAt: 0,
         }));
         msg.state.toasts = [
           { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Komisarz liczy worki', tone: 'info' },
@@ -568,7 +608,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
 
   // Podpowiedź „kliknij, aby włączyć dźwięk” i komunikaty radia: osobno.
   const hint = page.locator('#soundHint');
-  await expect(hint).toHaveText('🔇 kliknij, aby włączyć dźwięk');
+  await expect(hint).toHaveText('kliknij, aby włączyć dźwięk');
   await expect(liveToasts(page)).toHaveCount(2);
   await page.waitForTimeout(600); // wjazd komunikatu z odbiciem (toastIn .35 s) – mierzymy pozycję spoczynkową
   const hb = await box(hint);

@@ -121,7 +121,7 @@
   #center .tbl tr.first td:first-child { box-shadow:inset 4px 0 0 var(--amber); }
   #center .tbl tr.first td:last-child { box-shadow:inset -4px 0 0 var(--amber); }
   #center .tbl tr.first td.tot { color:#ffd34d; }
-  #center .tbl .crown { color:#ffd34d; text-shadow:2px 2px 0 #000; }
+  #center .tbl .crown { margin-left:6px; }
 
   /* ---------------------------------------------------------------- komunikaty radia: czytelne z 3 m, ikona typu, wjazd z lewej skokami */
   #toasts { position:absolute; left:16px; bottom:16px; max-width:min(860px, calc(100% - 32px)); display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
@@ -130,7 +130,11 @@
     padding:10px 18px 10px 12px; font-size:clamp(24px, 2.3vw, 42px); line-height:1.2; font-weight:bold; color:var(--ink);
     text-shadow:2px 2px 0 #000; animation:toastIn .35s steps(5, end) both; }
   .toast .ico { flex:none; display:grid; place-items:center; width:1.6em; height:1.6em; font-size:.9em; background:var(--well); border:3px solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
+  /* Ikona typu komunikatu: pikselowa 16×16 w całkowitej skali (×2, na dużym TV ×3), z twardym cieniem. */
+  .toast .ico .px-ico { width:32px; height:32px; filter:drop-shadow(2px 2px 0 #000); }
+  @media (min-width:1700px) { .toast .ico .px-ico { width:48px; height:48px; } }
   .toast .txt { min-width:0; }
+  .toast .txt .px-ico, #center .px-ico, #hud .px-ico { filter:drop-shadow(2px 2px 0 #000); }
   .toast.warn { border-left-color:var(--red); } .toast.warn .ico { border-color:var(--red); background:#3a1512; }
   .toast.good { border-left-color:var(--ok); } .toast.good .ico { border-color:var(--ok); background:#11301a; }
   .toast.over { display:none; }
@@ -160,7 +164,7 @@
     </div>
     <div id="center"><div class="box" id="centerBox"></div></div>
     <div id="toasts"></div>
-    <div id="pause">PAUZA</div>
+    <div id="pause"><i class="px-ico px-ico--pauza" role="img" aria-label="pauza"></i> PAUZA</div>
     <div id="banner"></div>
     <pre id="debug"></pre>
   </div>
@@ -176,7 +180,7 @@
     <div class="muted keys"><kbd>S</kbd> start / nowa partia · <kbd>P</kbd> pauza · <kbd>D</kbd> debug<br><kbd>F</kbd> pełny ekran · <kbd>K</kbd> usuń rozłączonych · <kbd>R</kbd> reset<br>Panel admina: <span id="adminUrl">/admin</span></div>
     <div class="muted vol">
       <label>
-        <span>🎵 Muzyka</span>
+        <span><i class="px-ico px-ico--muzyka" role="img" aria-label="muzyka"></i> Muzyka</span>
         <input type="range" id="musicVolume" min="0" max="100" value="50">
         <span id="musicVolumeVal" class="v">50%</span>
       </label>
