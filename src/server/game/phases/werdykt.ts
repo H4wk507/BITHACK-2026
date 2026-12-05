@@ -85,6 +85,12 @@ export const werdykt: PhaseDef = {
     }
     return { kind: 'card', title: v.target === p.id ? 'WYDANY!' : 'WERDYKT', text: parts.join(' ') };
   },
+  phoneInfo(g, p) {
+    if (p.role === 'lud') return 'Lud';
+    const v = g.vars.verdict;
+    if (v?.target === p.id) return `WYDANY · worek ${p.vars.sack}`;
+    return `Werdykt · worek ${p.vars.sack}`;
+  },
   ludPhone(g) {
     const v = g.vars.verdict;
     const text = !v || v.target === null ? 'Nikt nie został wydany.' : `${nick(g, v.target)} wydany Komisarzowi!`;
@@ -103,9 +109,13 @@ export const werdykt: PhaseDef = {
     ];
     for (const id of v.penalized) {
       const p = g.byId(id);
-      if (p) rows.push({ label: p.nick, value: `−${g.balance.wrongVotePenalty} (zły głos)`, color: p.color });
+      if (!p) continue;
+      // Faktyczna strata (worek nie spada poniżej 0): pusty worek = „0”, a nie umowne −1.
+      const lost = v.target === id ? 0 : v.losses[id] ?? 0;
+      rows.push({ label: p.nick, value: `${lost > 0 ? `−${lost}` : '0'} (zły głos)`, color: p.color });
     }
-    const footer = v.penalized.length === 0 ? 'Nikt nie stracił punktu.' : 'Głos na kogoś, kto dziś nic nie schował = kara.';
+    const anyLost = v.penalized.some((id) => id !== v.target && (v.losses[id] ?? 0) > 0);
+    const footer = !anyLost ? 'Nikt nie stracił punktu.' : 'Głos na kogoś, kto dziś nic nie schował = kara.';
     return { title, lines, rows, footer };
   },
 };
