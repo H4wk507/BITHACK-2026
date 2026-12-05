@@ -30,6 +30,7 @@ const client = createClient<PhoneServerMessage>({
   hello: () => ({ t: 'hello', role: 'player', token, ua: navigator.userAgent }),
   onStatus: (s, retry) => {
     $('dot').className = `dot ${s}`;
+    document.body.dataset.net = s; // w poziomie belka jest schowana: stan połączenia pokazuje nagłówek (join.html)
     $('status').textContent = s === 'open' ? 'połączono' : s === 'connecting' ? (retry ? `łączę ponownie (${retry})…` : 'łączenie…') : 'rozłączono';
   },
   onReplaced: () => message('Otwarte gdzie indziej', 'Ten gracz steruje teraz z innej karty lub urządzenia. Odśwież, żeby przejąć.'),
