@@ -160,3 +160,57 @@ test('werdykt: nagłówek telefonu mówi o werdykcie i worku, a nie „puste rę
   assert.match(info0, /worek 1/, 'worek po karze');
   assert.match(s.g.phoneScreen(s.p(2)).header.info, /WYDANY/i);
 });
+
+test('werdykt: głos na samego siebie nie liczy się do większości', () => {
+  const s = scenario(3);
+  sack(s, 0, 4, 1); sack(s, 1, 4, 1); sack(s, 2, 4, 1);
+  vote(s, 0, 0); vote(s, 1, 0); vote(s, 2, null);
+  s.phase('werdykt');
+  const v = s.g.vars.verdict;
+  assert.equal(v?.votes, 1, 'liczy się tylko głos elfa 1');
+  assert.equal(v?.target, null, '1 z 2 potrzebnych');
+  assert.equal(s.p(0).vars.sack, 4);
+});
+
+test('werdykt: co widzą telefony elfów, Lud i TV (wydany, pozostali, brak większości, kara)', () => {
+  const card = (body: ReturnType<S['g']['phoneScreen']>['body']): { title: string; text: string } => {
+    assert.equal(body.kind, 'card');
+    return body.kind === 'card' ? { title: body.title, text: body.text } : { title: '', text: '' };
+  };
+  // większość: G2 (który dziś chował) wydany, bez kar
+  const s = scenario(3);
+  sack(s, 0, 2, 1); sack(s, 1, 2, 1); sack(s, 2, 5, 2);
+  vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
+  s.g.setProfile('tokenlud0', 'Widz', 'red', 'lud');
+  s.phase('werdykt');
+  assert.equal(card(s.g.phoneScreen(s.p(2)).body).title, 'WYDANY!');
+  const other = card(s.g.phoneScreen(s.p(0)).body);
+  assert.equal(other.title, 'WERDYKT');
+  assert.match(other.text, /G2 został wydany/);
+  const lud = s.g.get('tokenlud0');
+  assert.ok(lud);
+  assert.match(card(s.g.phoneScreen(lud).body).text, /G2 wydany Komisarzowi!/);
+  assert.equal(s.g.currentPhase().panel?.(s.g)?.footer, 'Nikt nie stracił punktu.');
+
+  // brak większości + zły głos: G0 głosuje na G1, który dziś nic nie schował
+  const t = scenario(3);
+  sack(t, 0, 3, 1); sack(t, 1, 3, 0); sack(t, 2, 3, 1);
+  vote(t, 0, 1); vote(t, 1, null); vote(t, 2, null);
+  t.g.setProfile('tokenlud0', 'Widz', 'red', 'lud');
+  t.phase('werdykt');
+  const penalized = card(t.g.phoneScreen(t.p(0)).body);
+  assert.match(penalized.text, /Nikt nie został wydany\./);
+  assert.match(penalized.text, new RegExp(`Kara: −${t.g.balance.wrongVotePenalty} z worka`));
+  assert.doesNotMatch(card(t.g.phoneScreen(t.p(2)).body).text, /Zły głos/, 'kara tylko u głosującego');
+  const tlud = t.g.get('tokenlud0');
+  assert.ok(tlud);
+  assert.equal(card(t.g.phoneScreen(tlud).body).text, 'Nikt nie został wydany.');
+  assert.match(t.g.currentPhase().panel?.(t.g)?.footer ?? '', /= kara/);
+});
+
+test('werdykt: elfy stoją – ruch i AKCJA zablokowane', () => {
+  const s = scenario(2);
+  s.phase('werdykt');
+  assert.equal(s.move(0, 'up'), 'locked');
+  assert.equal(s.act(0), 'locked');
+});

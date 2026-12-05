@@ -130,9 +130,10 @@ test('pauza: czas fazy stoi, skip w pauzie nie daje fazie czasu pauzy', () => {
   assert.equal(g.phaseView().remainingMs, before);
   g.skip(); // wieczór w pauzie
   const fresh = g.phaseView().remainingMs!;
+  assert.equal(fresh, g.currentPhase().durationMs(g), 'nowa faza ma pełny czas (bez czasu pauzy)');
   advance(60_000);
   g.setPaused(false);
-  assert.ok(g.phaseView().remainingMs! <= fresh, 'pauza nie wydłuża nowej fazy');
+  assert.equal(g.phaseView().remainingMs, fresh, 'pauza ani nie wydłuża, ani nie skraca nowej fazy');
 });
 
 test('pełna partia: 4 × (dzień → wieczór → werdykt) → Wigilia, ankieta, Lud widzi kartę, brak błędów', () => {
