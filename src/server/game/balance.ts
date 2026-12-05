@@ -19,6 +19,10 @@ export const BALANCE = {
   // --- boty (rdzeń)
   botStepMs: 320,           // tempo bota zbliżone do człowieka z telefonem
   botMinigameMs: [2500, 4500] as const,
+  botStashChance: 0.25 as number, // NORMA: szansa, że bot z prezentem niesie go do własnej daczy zamiast na stos
+  botHeatLowFrac: 0.4,      // NORMA: ciepło poniżej tej części heatMax = bot z pustymi rękami idzie po węgiel
+  botAvoidMs: 15000,        // NORMA: stacja nic nie zrobiła (zaślepka / zawał / brak drogi) = bot tyle czasu ją omija
+  botWanderMs: 3000,        // NORMA: nie ma dokąd iść = bot tyle czasu błąka się jak dawniej, potem znów planuje
 
   // --- ciepło (kotłownia)
   heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
