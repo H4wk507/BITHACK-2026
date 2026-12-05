@@ -4,7 +4,7 @@ import type { StationDef } from '../types.ts';
 
 export const dacza = {
   type: 'dacza',
-  label: (_g, p, obj) => (obj.slot === p.slot && p.carry === 'gift' ? 'SCHOWAJ' : null),
+  label: (_g, p, obj) => (obj.slot === p.slot && p.carry === 'gift' ? 'DO DACZY' : null),
   action(g, p, obj) {
     if (obj.slot !== p.slot) return g.emit('blocked', { pid: p.id, reason: 'to cudza dacza – nic nie przyjmie' });
     if (p.carry !== 'gift') return g.emit('blocked', { pid: p.id, reason: 'nie niesiesz prezentu' });
