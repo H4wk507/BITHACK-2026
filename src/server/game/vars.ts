@@ -21,6 +21,10 @@ export interface PlayerVars {
   survey: Record<string, number>;
   /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
   lastMinigame: string | null;
+  /** Wigilia: punkty z Przodownika Pracy dopisane temu elfowi (0 = brak; do tabeli wyników). */
+  przodownikBonus: number;
+  /** Wigilia: punkty z Premii Mikołaja dopisane temu elfowi (0 = brak; do tabeli wyników). */
+  premiaBonus: number;
 }
 
 export function defaultPlayerVars(): PlayerVars {
@@ -32,6 +36,8 @@ export function defaultPlayerVars(): PlayerVars {
     vote: null,
     survey: {},
     lastMinigame: null,
+    przodownikBonus: 0,
+    premiaBonus: 0,
   };
 }
 
