@@ -40,6 +40,8 @@ export interface GameVars {
   chestsOpened: number;
   /** Aktualne ciepło w kotłowni (0–100). */
   heat: number;
+  /** Werdykt ostatniego wieczoru (null = jeszcze nie było); liczy faza „werdykt” na wejściu. losses: id elfa → ile stracił z worka. */
+  verdict: { target: string | null; votes: number; needed: number; lostSack: number; penalized: string[]; losses: Record<string, number> } | null;
   /** Liczba prezentów na stosie (plan). */
   stack: number;
   /** Liczba prezentów w kupce przy pakowalni. */
@@ -66,6 +68,7 @@ export function defaultGameVars(): GameVars {
   return {
     chestsOpened: 0,
     heat: BALANCE.heatStart,
+    verdict: null,
     stack: 0,
     pile: 0,
     upgrades: {},

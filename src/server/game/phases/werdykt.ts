@@ -1,14 +1,111 @@
-// ZAŚLEPKA (R1): faza zarejestrowana, logikę dopisuje zadanie F4 z docs/PLAN-PRACY.md.
-// Na razie nic do niej nie prowadzi (lobby → runda → koniec to przykład rdzenia).
-// Zasady: docs/PROJEKT.md §3–6. Wzór: phases/_template.ts i phases/runda.ts.
-import type { PhaseDef } from '../types.ts';
+// WERDYKT (docs/PROJEKT.md §5.3, §9, §10): wynik głosowania z wieczoru, liczony raz na wejściu.
+// - większość WSZYSTKICH podłączonych elfów: floor(n/2)+1 (2 elfy → 2, 3 → 2, 4 → 3); remis / za mało = nikt.
+// - wydany oddaje cały worek (punkty z worka schodzą też z wyniku).
+// - każdy, kto głosował na elfa, który dziś nic nie schował (stashedToday 0), traci wrongVotePenalty z worka
+//   (nie poniżej 0) – niezależnie od tego, czy była większość.
+// - głos: p.vars.vote (id elfa albo null = NIKOGO / brak głosu); ustawia go faza „wieczor”.
+// - TV nie ujawnia worków (to robi Wigilia); kwotę straty widzi tylko sam zainteresowany na telefonie.
+import type { Game } from '../game.ts';
+import type { PhaseDef, Player } from '../types.ts';
+import { plural } from '../util.ts';
 
-export const werdykt = {
+type Verdict = NonNullable<Game['vars']['verdict']>;
+
+/** Zabierz elfowi do `amount` z worka (i tyle samo punktów); zwraca, ile faktycznie zabrano. */
+function takeFromSack(g: Game, p: Player, amount: number, reason: string): number {
+  const lost = Math.min(Math.max(0, amount), p.vars.sack);
+  if (lost <= 0) return 0;
+  p.vars.sack -= lost;
+  g.addScore(p, -lost, reason);
+  return lost;
+}
+
+function computeVerdict(g: Game): Verdict {
+  const voters = g.elves().filter((p) => p.connected);
+  const needed = Math.floor(voters.length / 2) + 1;
+  const counts = new Map<string, number>();
+  for (const v of voters) {
+    const t = v.vars.vote;
+    if (t === null || t === v.id) continue;
+    const target = g.byId(t);
+    if (!target || target.role !== 'elf') continue;
+    counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  let votes = 0;
+  for (const c of counts.values()) votes = Math.max(votes, c);
+  let target: string | null = null;
+  // Większość jest jedna (needed > n/2), więc remis na szczycie nigdy jej nie osiąga.
+  for (const [id, c] of counts) if (c >= needed) target = id;
+
+  const losses: Record<string, number> = {};
+  let lostSack = 0;
+  const reported = target === null ? undefined : g.byId(target);
+  if (reported) {
+    lostSack = takeFromSack(g, reported, reported.vars.sack, 'werdykt');
+    if (lostSack > 0) losses[reported.id] = lostSack;
+  }
+  const penalized: string[] = [];
+  for (const v of voters) {
+    const t = v.vars.vote;
+    if (t === null || !counts.has(t)) continue;
+    const target = g.byId(t);
+    if (!target || target.vars.stashedToday !== 0) continue;
+    penalized.push(v.id);
+    const lost = takeFromSack(g, v, g.balance.wrongVotePenalty, 'zły głos');
+    if (lost > 0) losses[v.id] = (losses[v.id] ?? 0) + lost;
+  }
+  return { target, votes, needed, lostSack, penalized, losses };
+}
+
+const nick = (g: Game, id: string | null): string => (id === null ? '' : g.byId(id)?.nick ?? '?');
+
+export const werdykt: PhaseDef = {
   id: 'werdykt',
   title: 'WERDYKT',
   allowMove: false,
   allowAction: false,
-  durationMs: () => null,
-  next: () => 'lobby',
-  phone: () => ({ kind: 'card', title: 'WERDYKT', text: 'Faza w budowie (F4).' }),
-} satisfies PhaseDef;
+  durationMs: (g) => g.balance.verdictSec * 1000,
+  next: (g) => (g.round < g.balance.days ? 'dzien' : 'wigilia'),
+  enter(g) {
+    const v = computeVerdict(g);
+    g.vars.verdict = v;
+    g.emit('verdict', { target: v.target, votes: v.votes, needed: v.needed, lostSack: v.lostSack, penalized: v.penalized });
+  },
+  phone(g, p) {
+    const v = g.vars.verdict;
+    if (!v) return { kind: 'card', title: 'WERDYKT', text: 'Liczymy głosy…' };
+    const parts: string[] = [];
+    if (v.target === p.id) {
+      parts.push(`Zostałeś wydany! Oddajesz cały worek: −${v.lostSack} ${plural(v.lostSack, 'prezent', 'prezenty', 'prezentów')}.`);
+    } else if (v.target === null) parts.push('Nikt nie został wydany.');
+    else parts.push(`${nick(g, v.target)} został wydany i oddaje worek.`);
+    if (v.penalized.includes(p.id)) {
+      const lost = v.target === p.id ? 0 : v.losses[p.id] ?? 0;
+      parts.push(`Zły głos: ten elf dziś nic nie schował. Kara: −${lost} z worka.`);
+    }
+    return { kind: 'card', title: v.target === p.id ? 'WYDANY!' : 'WERDYKT', text: parts.join(' ') };
+  },
+  ludPhone(g) {
+    const v = g.vars.verdict;
+    const text = !v || v.target === null ? 'Nikt nie został wydany.' : `${nick(g, v.target)} wydany Komisarzowi!`;
+    return { kind: 'card', title: 'WERDYKT', text };
+  },
+  panel(g) {
+    const v = g.vars.verdict;
+    const title = `WERDYKT · DZIEŃ ${g.round}/${g.balance.days}`;
+    if (!v) return { title, lines: ['Liczymy głosy…'], rows: [], footer: '' };
+    const reported = v.target === null ? undefined : g.byId(v.target);
+    const lines = reported
+      ? [`Wydany: ${reported.nick}. Oddaje cały worek!`]
+      : ['Brak większości – nikt nie został wydany.'];
+    const rows: { label: string; value: string; color?: Player['color'] }[] = [
+      { label: reported ? 'Głosy na wydanego' : 'Najwięcej głosów', value: `${v.votes}/${v.needed}` },
+    ];
+    for (const id of v.penalized) {
+      const p = g.byId(id);
+      if (p) rows.push({ label: p.nick, value: `−${g.balance.wrongVotePenalty} (zły głos)`, color: p.color });
+    }
+    const footer = v.penalized.length === 0 ? 'Nikt nie stracił punktu.' : 'Głos na kogoś, kto dziś nic nie schował = kara.';
+    return { title, lines, rows, footer };
+  },
+};
