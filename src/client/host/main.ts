@@ -91,7 +91,7 @@ function renderPanel(p: Panel | null): void {
   if (sig === sigs.panel) return;
   sigs.panel = sig;
   $('center').style.display = p ? 'block' : 'none';
-  if (!p) return;
+  if (!p) { layoutToasts(); return; }
   const box = $('centerBox');
   const h = document.createElement('h2'); h.textContent = p.title;
   const lines = p.lines.map((l) => { const d = document.createElement('div'); d.className = 'line'; d.textContent = l; return d; });
@@ -105,14 +105,60 @@ function renderPanel(p: Panel | null): void {
   });
   const foot = document.createElement('div'); foot.className = 'line muted'; foot.textContent = p.footer;
   box.replaceChildren(h, ...lines, ...rows, ...(p.footer ? [foot] : []));
+  layoutToasts();
 }
+
+// Komunikaty radia: czytelne z 3 m. Element na id (nowe wjeżdżają z boku, stare zjeżdżają), najwyżej TOAST_MAX
+// naraz, a gdy brak miejsca między HUD-em / panelem fazy a dołem ekranu – chowamy najstarsze (najnowszy zostaje zawsze).
+const TOAST_MAX = 3;
+const TOAST_ICON: Record<Toast['tone'], string> = { info: '📻', warn: '⚠️', good: '✅' };
+const toastEls = new Map<number, HTMLElement>();
 
 function renderToasts(list: Toast[]): void {
   const sig = list.map((t) => t.id).join(',');
   if (sig === sigs.toasts) return;
   sigs.toasts = sig;
-  $('toasts').replaceChildren(...list.map((t) => { const d = document.createElement('div'); d.className = `toast ${t.tone}`; d.textContent = `📻 ${t.text}`; return d; }));
+  const shown = list.slice(-TOAST_MAX);
+  const ids = new Set(shown.map((t) => t.id));
+  for (const [id, el] of toastEls) if (!ids.has(id)) { toastEls.delete(id); dismissToast(el); }
+  shown.forEach((t, i) => {
+    if (toastEls.has(t.id)) return;
+    const d = document.createElement('div');
+    d.className = `toast ${t.tone}`;
+    d.dataset.id = String(t.id);
+    const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = TOAST_ICON[t.tone];
+    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = t.text;
+    d.append(ico, txt);
+    // Starszy komunikat, który wrócił do limitu, wstawiamy przed nowszymi (najnowszy zawsze na dole).
+    const newer = shown.slice(i + 1).map((x) => toastEls.get(x.id)).find((el) => el !== undefined);
+    $('toasts').insertBefore(d, newer ?? null);
+    toastEls.set(t.id, d);
+  });
+  layoutToasts();
 }
+
+function dismissToast(el: HTMLElement): void {
+  el.classList.add('out');
+  el.addEventListener('animationend', () => el.remove(), { once: true });
+  window.setTimeout(() => el.remove(), 800); // gdy animacja wyłączona (prefers-reduced-motion)
+}
+
+/** Chowa najstarsze komunikaty, które nie mieszczą się pod HUD-em albo pod panelem fazy. */
+function layoutToasts(): void {
+  const live = [...$('toasts').querySelectorAll<HTMLElement>('.toast:not(.out)')];
+  for (const el of live) el.classList.remove('over');
+  const box = $('toasts').getBoundingClientRect();
+  const center = $('center');
+  const above = center.style.display === 'block' ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
+  let room = box.bottom - above - 12;
+  for (let i = live.length - 1; i >= 0; i--) {
+    const el = live[i];
+    if (!el) continue;
+    room -= el.offsetHeight + 10;
+    if (room < 0 && i < live.length - 1) el.classList.add('over');
+  }
+}
+window.addEventListener('resize', layoutToasts);
 
 // ------------------------------------------------------------------ panel boczny
 function renderQr(q: QrInfo): void {
