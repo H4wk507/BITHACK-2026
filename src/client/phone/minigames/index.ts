@@ -2,6 +2,7 @@
 import { klik } from './klik.ts';
 import { lampy } from './lampy.ts';
 import { szyb } from './szyb.ts';
+import { wagonik } from './wagonik.ts';
 import type { MinigameDef } from './types.ts';
 
-export const MINIGAMES: Readonly<Record<string, MinigameDef>> = Object.fromEntries([klik, lampy, szyb].map((m) => [m.id, m]));
+export const MINIGAMES: Readonly<Record<string, MinigameDef>> = Object.fromEntries([klik, lampy, szyb, wagonik].map((m) => [m.id, m]));
