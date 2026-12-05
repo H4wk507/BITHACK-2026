@@ -17,6 +17,24 @@ interface Layout { k: number; tw: number; th: number; at(x: number, y: number): 
 interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
 interface Flake { x: number; y: number; s: number; v: number }
 interface Badge { badge: string; cx: number; bottom: number; alpha: number }
+/** Prostokąt napisu / paska / plakietki na canvasie (piksele urządzenia). Ostatnia klatka: window.__normaLabels (testy e2e). */
+export interface LabelRect { kind: 'pasek' | 'budynek' | 'wlasciciel' | 'nick' | 'plakietka'; text: string; x: number; y: number; w: number; h: number }
+/** Napis odłożony na koniec klatki: rysowany nad wszystkimi sprite'ami, przesuwany, gdy nachodzi na inny. */
+interface Label {
+  kind: LabelRect['kind']; str: string; x: number; y: number; size: number; color?: string;
+  dirs: readonly (readonly [number, number])[];     // kolejne przesunięcia [x w szerokościach, y w wysokościach napisu]
+  under?: string;                                   // kolor kreski pod nickiem gracza
+  badge?: { badge: string; alpha: number };         // plakietka ⛏️ nad tym nickiem
+  alpha: number;
+}
+/** Przesunięcia do wypróbowania, od najbliższego: w pionie (dy) i na boki (dx), na boki „drożej” niż w pionie. */
+function offsets(dys: number[], dxs: number[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const dx of dxs) for (const dy of dys) out.push([dx, dy]);
+  return out.sort((a, b) => Math.abs(a[0]) * 2.5 + Math.abs(a[1]) - (Math.abs(b[0]) * 2.5 + Math.abs(b[1])));
+}
+const BUILDING_DIRS = offsets([0, 1, -1, 2, -2, 3, -3], [0, -0.6, 0.6]);
+const NICK_DIRS = offsets([0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12], [0, -0.6, 0.6, -1.2, 1.2]);
 
 export interface Renderer {
   setWorld(map: MapData): void;
@@ -31,6 +49,10 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   const anim = new Map<string, Anim>();
   const missing = new Set<string>();
   const badges: Badge[] = []; // plakietki nad głowami z bieżącej klatki – rysowane na końcu, nad obiektami
+  const labels: Label[] = []; // napisy z bieżącej klatki – rozkładane bez nakładania i rysowane po sprite'ach
+  const placed: LabelRect[] = [];
+  const objBars: { x: number; y: number; w: number; h: number; frac: number; fill: string }[] = [];
+  Object.assign(window, { __normaLabels: placed });
   let map: MapData | null = null;
   let blocked = new Set<string>();
   let groundKey = '';
@@ -88,6 +110,64 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.fillText(str, x, y);
   }
 
+  /** Rozmiar fontu i prostokąt tła napisu `text()` z linią bazową w (x, y). */
+  function labelBox(str: string, x: number, y: number, size: number): { fs: number; x: number; y: number; w: number; h: number } {
+    const fs = Math.max(11, Math.round(size * Math.max(L?.k ?? 1, 1.6)));
+    ctx.font = `bold ${fs}px ui-monospace, Menlo, monospace`;
+    const w = ctx.measureText(str).width;
+    return { fs, x: x - w / 2 - 5, y: y - fs, w: w + 10, h: fs + 6 };
+  }
+  const hits = (a: { x: number; y: number; w: number; h: number }): boolean =>
+    placed.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+
+  /** Plakietka ⛏️: prostokąt wokół kółka (z zapasem na pulsowanie i podskok). */
+  function badgeBox(cx: number, bottom: number): { fs: number; x: number; y: number; w: number; h: number } {
+    const k = L?.k ?? 1;
+    const fs = Math.max(34, Math.round(17 * k));
+    const r = fs * 0.62 * 1.08;
+    const cy = bottom - fs * 0.62;
+    return { fs, x: cx - r, y: cy - r - 2 * k, w: 2 * r, h: 2 * r + 2 * k };
+  }
+
+  /**
+   * Rozkład napisów bez nakładania: najpierw paski nad budynkami (stoją w miejscu), potem podpisy budynków i właścicieli,
+   * na końcu nicki elfów z plakietkami. Każdy napis próbuje kolejnych przesunięć w pionie, aż trafi na wolne miejsce
+   * (gdy żadne nie jest wolne – zostaje na swoim). Kilkadziesiąt prostokątów na klatkę – tanie.
+   */
+  function drawLabels(): void {
+    placed.length = 0;
+    for (const b of objBars) {
+      bar(b.x, b.y, b.w, b.h, b.frac, b.fill);
+      placed.push({ kind: 'pasek', text: '', x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 });
+    }
+    const order: LabelRect['kind'][] = ['budynek', 'wlasciciel', 'nick'];
+    for (const kind of order) for (const l of labels) {
+      if (l.kind !== kind) continue;
+      const base = labelBox(l.str, l.x, l.y, l.size);
+      const step = base.h + 2;
+      // Z plakietką: szerokość grupy = szersze z dwóch (nick albo kółko), żeby przesunięcie na bok ominęło sąsiada.
+      const wide = Math.max(base.w, l.badge ? badgeBox(0, 0).w : 0);
+      let dx = 0, dy = 0;
+      for (const [ox, oy] of l.dirs) {
+        const r = { x: base.x + ox * wide, y: base.y + oy * step, w: base.w, h: base.h };
+        const bb = l.badge ? badgeBox(l.x + ox * wide, r.y - 4) : null;
+        if (!hits(r) && !(bb && hits(bb))) { dx = ox * wide; dy = oy * step; break; }
+      }
+      const x = l.x + dx, y = l.y + dy;
+      placed.push({ kind: l.kind, text: l.str, x: base.x + dx, y: base.y + dy, w: base.w, h: base.h });
+      ctx.globalAlpha = l.alpha;
+      text(l.str, x, y, { size: l.size, ...(l.color ? { color: l.color } : {}) });
+      if (l.under && L) { ctx.fillStyle = l.under; ctx.fillRect(x - 12 * L.k, y + 3, 24 * L.k, 2); }
+      ctx.globalAlpha = 1;
+      if (l.badge) {
+        const bottom = base.y + dy - 4;
+        const bb = badgeBox(x, bottom);
+        placed.push({ kind: 'plakietka', text: l.badge.badge, x: bb.x, y: bb.y, w: bb.w, h: bb.h });
+        badges.push({ badge: l.badge.badge, cx: x, bottom, alpha: l.badge.alpha });
+      }
+    }
+  }
+
   function bar(x: number, y: number, w: number, h: number, frac: number, fill: string): void {
     ctx.fillStyle = '#140D06'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = '#2a1c0e'; ctx.fillRect(x, y, w, h);
@@ -122,10 +202,10 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     const [bx, by] = L.at(o.x + o.w - 1, o.y + o.h - 1);
     const label = assets.def(name)?.label ?? assets.def(o.type)?.label;
     let below = by + L.th * 0.9;
-    if (label) { text(label, (cx + bx) / 2, below, { size: 5.5, color: '#FFD89B' }); below += 9 * k; }
-    if (owner) { text(owner.nick, (cx + bx) / 2, below, { size: 5, color: COLORS[owner.color].hex }); below += 9 * k; }
-    if (ov?.bar) bar(cx - 20 * k, top - 8 * k, 40 * k, 5 * k, ov.bar.value / ov.bar.max, ov.bar.color);
-    if (ov?.badge) text(ov.badge, cx, top - 12 * k, { size: 5, color: '#9fd3ff' });
+    if (label) { labels.push({ kind: 'budynek', str: label, x: (cx + bx) / 2, y: below, size: 5.5, color: '#FFD89B', dirs: BUILDING_DIRS, alpha: 1 }); below += 9 * k; }
+    if (owner) labels.push({ kind: 'wlasciciel', str: owner.nick, x: (cx + bx) / 2, y: below, size: 5, color: COLORS[owner.color].hex, dirs: BUILDING_DIRS, alpha: 1 });
+    if (ov?.bar) objBars.push({ x: cx - 20 * k, y: top - 8 * k, w: 40 * k, h: 5 * k, frac: ov.bar.value / ov.bar.max, fill: ov.bar.color });
+    if (ov?.badge) labels.push({ kind: 'budynek', str: ov.badge, x: cx, y: top - 12 * k, size: 5, color: '#9fd3ff', dirs: NICK_DIRS, alpha: 1 });
     if (ov?.pile && ov.pile.count > 0) {
       const ps = sprite(ov.pile.sprite);
       for (let i = 0; i < Math.min(ov.pile.count, 8); i++) blit(ctx, ps, bx + L.tw * 0.45 + (i % 4) * 5 * k, by + L.th * 0.2 - Math.floor(i / 4) * 5 * k, '#d7263d');
@@ -150,9 +230,8 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top - k); top -= (it ? it.h : 8) * k + 2 * k; }
     if (p.progress !== null) { bar(cx - 10 * k, top - 4 * k, 20 * k, 3 * k, p.progress, '#c9b18f'); top -= 6 * k; }
     const ly = Math.max(20, top - 4);
-    text(p.nick, cx, ly, { size: 6.5 });
-    ctx.fillStyle = hex; ctx.fillRect(cx - 12 * k, ly + 3, 24 * k, 2);
-    if (p.badge) badges.push({ badge: p.badge, cx, bottom: ly - 6.5 * Math.max(k, 1.6) - 4, alpha: ctx.globalAlpha });
+    labels.push({ kind: 'nick', str: p.nick, x: cx, y: ly, size: 6.5, dirs: NICK_DIRS, under: hex, alpha: ctx.globalAlpha,
+      ...(p.badge ? { badge: { badge: p.badge, alpha: ctx.globalAlpha } } : {}) });
     ctx.globalAlpha = 1;
   }
 
@@ -255,7 +334,10 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     for (const p of state.players) { const a = anim.get(p.id)!; items.push({ d: a.rx + a.ry + 0.01, f: () => drawPlayer(p, a, now) }); }
     items.sort((a, b) => a.d - b.d);
     badges.length = 0;
+    labels.length = 0;
+    objBars.length = 0;
     for (const it of items) it.f();
+    drawLabels();
     for (const b of badges) drawBusyBadge(b, now);
 
     drawWeather(state.weatherFx, dt, now);
