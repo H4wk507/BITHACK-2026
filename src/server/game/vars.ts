@@ -19,6 +19,8 @@ export interface PlayerVars {
   survey: Record<string, number>;
   /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
   lastMinigame: string | null;
+  /** Ile prezentów elf schował dziś do daczy (kara za głos na „czystego”, PROJEKT.md §5.3; zeruje faza wieczoru). */
+  stashedToday: number;
 }
 
 export function defaultPlayerVars(): PlayerVars {
@@ -29,6 +31,7 @@ export function defaultPlayerVars(): PlayerVars {
     vote: null,
     survey: {},
     lastMinigame: null,
+    stashedToday: 0,
   };
 }
 
