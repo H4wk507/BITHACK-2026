@@ -59,6 +59,8 @@ export class Game {
   readonly players = new Map<string, Player>();
   phase: PhaseState;
   paused = false;
+  /** Trwa poślizg (`slide`) – blokuje zagnieżdżone poślizgi z nasłuchiwaczy `moved`. */
+  private sliding = false;
 
   private readonly fixedSeed: number | null;
   private readonly onError: (err: unknown, where: string) => void;
@@ -316,7 +318,33 @@ export class Game {
     if (!this.isFree(p.x + dx, p.y + dy, token)) { p.lastBumpAt = t; return 'bump'; }
     p.x += dx;
     p.y += dy;
+    this.emit('moved', { pid: p.id, x: p.x, y: p.y });
     return 'moved';
+  }
+
+  /**
+   * Poślizg (ślizgawica): elf jedzie do `tiles` pól w kierunku `dir` i staje przed przeszkodą / obiektem / innym elfem.
+   * Po każdym polu `moved`. Zwraca liczbę przejechanych pól. Wywołanie w trakcie poślizgu (np. z nasłuchiwacza
+   * `moved`) jest ignorowane (0) – stacja ślizgawicy nie zapętli się sama ze sobą.
+   */
+  slide(p: Player, dir: Dir, tiles: number): number {
+    if (this.sliding || p.role !== 'elf' || this.paused || !this.currentPhase().allowMove) return 0;
+    const [dx, dy] = DIRS[dir];
+    let n = 0;
+    this.sliding = true;
+    try {
+      for (let i = 0; i < tiles; i++) {
+        if (!this.isFree(p.x + dx, p.y + dy, p.token)) break;
+        if (p.minigame) this.cancelMinigame(p, 'poślizg');
+        p.x += dx;
+        p.y += dy;
+        n++;
+        this.emit('moved', { pid: p.id, x: p.x, y: p.y });
+      }
+    } finally {
+      this.sliding = false;
+    }
+    return n;
   }
 
   action(token: string): ActionResult {
