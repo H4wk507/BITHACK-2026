@@ -18,6 +18,7 @@ export const kotlownia = {
     const heatGain = g.balance.heatPerCoal;
     g.vars.heat = Math.min(g.vars.heat + heatGain, g.balance.maxHeat);
     g.emit('coal_delivered', { pid: p.id, stationId: obj.id });
+    g.stat(p, 'coalDelivered');
     p.carry = null;
     g.addScore(p, 1, obj.id);
   },
