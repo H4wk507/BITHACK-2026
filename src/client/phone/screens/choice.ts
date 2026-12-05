@@ -10,9 +10,10 @@ export function renderChoice(s: ChoiceScreen, client: NetClient, buzz: (ms: numb
   box.className = s.layout === 'row' ? 'row' : '';
   box.replaceChildren(...s.options.map((o) => {
     const b = document.createElement('button');
-    if (o.color) { const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = COLORS[o.color].hex; b.append(sw); }
+    b.className = 'px-btn px-btn--alt';
+    if (o.color) { const sw = document.createElement('span'); sw.className = 'sw px-swatch'; sw.style.background = COLORS[o.color].hex; b.append(sw); }
     b.append(document.createTextNode(o.label));
-    if (s.selected === o.id) b.classList.add('sel');
+    if (s.selected === o.id) b.classList.add('sel', 'is-sel');
     b.addEventListener('click', () => { client.send({ t: 'choose', id: o.id }); buzz(20); });
     return b;
   }));

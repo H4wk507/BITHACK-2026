@@ -374,3 +374,61 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
     await admin(request, { cmd: 'reset' });
   });
 }
+
+// ------------------------------------------------------------------ styl pikselowy
+// Każdy ekran telefonu w stylu pikselowym (assets/ui/pixel.css): kwadratowe rogi, twarde cienie, font pikselowy.
+// Zrzuty: telefon-ekran-profil.png i telefon-ekran-<faza>-<rodzaj>.png (joystick, wybór, karta).
+test('telefon: styl pikselowy na każdym ekranie (profil, joystick, wybór, karta)', async ({ browser, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  const phone = await ctx.newPage();
+  collectErrors(phone, 'telefon', errors);
+  await phone.goto('/join');
+  await phone.locator('#nick').fill('Łucja');
+  await phone.locator('#colors button:not([disabled])').nth(2).click();
+  await phone.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  /** Styl elementu: rogi, cień (twardy = bez rozmycia) i font. */
+  const px = (sel: string) => phone.locator(sel).first().evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { radius: s.borderTopLeftRadius, hardShadow: s.boxShadow === 'none' || !/\d+px \d+px [1-9]/.test(s.boxShadow), font: s.fontFamily };
+  });
+  expect((await px('body')).font, 'font pikselowy').toContain('Pixelify Sans');
+  expect(await phone.evaluate(() => document.fonts.check('16px "Pixelify Sans"')), 'font wczytany').toBe(true);
+  for (const sel of ['#go', '#goLud', '#nick', '#colors button']) expect((await px(sel)).radius, `${sel} bez zaokrągleń`).toBe('0px');
+  expect((await px('#go')).font, 'przyciski fontem nagłówków').toContain('Jersey 10');
+  expect(await phone.locator('#nick').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 'pole nicku ≥ 16 px').toBeGreaterThanOrEqual(16);
+  await shot(phone, testInfo, 'telefon-ekran-profil');
+
+  await phone.locator('#go').click();
+  await expect(phone.locator('#act')).toBeVisible();
+  await admin(request, { cmd: 'start' });
+  const seen = new Set<string>();
+  for (let i = 0; i < 12; i++) {
+    const phase = (await adminState(request)).game.phase.id;
+    await phone.waitForTimeout(400);
+    const kind = await phone.evaluate(() => ['dpad', 'choice', 'card', 'minigame'].find((k) => document.getElementById(`c-${k}`)?.style.display === 'flex') ?? '?');
+    const head = await px('#head');
+    expect(head.radius, 'nagłówek bez zaokrągleń').toBe('0px');
+    expect(head.hardShadow, 'nagłówek: twardy cień').toBe(true);
+    if (kind === 'choice') {
+      const opt = await px('#options button');
+      expect(opt.radius, 'opcja wyboru bez zaokrągleń').toBe('0px');
+      expect(opt.hardShadow, 'opcja wyboru: twardy cień').toBe(true);
+    }
+    if (kind === 'card') expect((await px('#c-card .px-card')).radius, 'karta bez zaokrągleń').toBe('0px');
+    expect(await overflow(phone), `strona nie przewija się (${phase})`).toEqual({ x: 0, y: 0 });
+    if (!seen.has(kind)) { seen.add(kind); await shot(phone, testInfo, `telefon-ekran-${phase}-${kind}`); }
+    if (phase === 'wigilia') break;
+    await admin(request, { cmd: 'skip' });
+  }
+  expect(seen.has('dpad'), 'joystick widziany').toBe(true);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await ctx.close();
+  await admin(request, { cmd: 'reset' });
+});
