@@ -1,7 +1,7 @@
 # Zadania w GitHub Issues + board, zależności natywne, przekazanie pracy w issue
 
 Data: 2026-12-05
-Status: przyjęta; „moduł” = obszar wg tech/2026-12-05-struktura-obszarow.md
+Status: przyjęta; „moduł” = obszar wg tech/2026-12-05-struktura-obszarow.md; rola lidera zniesiona – tech/2026-12-05-bez-roli-lidera.md
 Autor: lider
 Dotyczy: GitHub Issues, board „SPRINT 0”, AGENTS.md, /to-tickets
 

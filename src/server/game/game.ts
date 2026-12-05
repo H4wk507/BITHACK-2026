@@ -1,6 +1,6 @@
 // Rdzeń gry: gracze, mapa, ruch, AKCJA, minigierki, silnik faz, widoki dla TV/telefonu/admina.
 // Bez sieci i plików: testy i symulator uruchamiają go z udawanym zegarem.
-// Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszar lidera, AGENTS.md).
+// Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszary stacji i faz, AGENTS.md).
 import { COLORS, DIRS, NICK_MAX, type ColorId, type Dir, type Role } from '../../shared/constants.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';

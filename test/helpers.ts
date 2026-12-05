@@ -37,3 +37,39 @@ export function standNextTo(g: Game, token: string, objId: string): void {
   for (const [x, y, facing] of tries) if (g.isFree(x, y, token)) { p.x = x; p.y = y; p.facing = facing; return; }
   throw new Error(`nie da się stanąć przy ${objId}`);
 }
+
+/**
+ * Scenariusz: gra po starcie (2+ elfów) i krótkie kroki gracza – do testów stacji i faz.
+ * Przykład:
+ *   const s = scenario(2);
+ *   s.at(0, 'skrzynka1');
+ *   assert.equal(s.act(0), 'station');
+ *   assert.equal(s.finishMinigame(0), 'ok');
+ *   assert.equal(s.p(0).score, 1);
+ */
+export function scenario(elves = 2, map: MapData = MAP) {
+  const s = setup(elves, map);
+  const err = s.g.start();
+  if (err) throw new Error(err);
+  const tok = (i: number): string => { const t = s.tokens[i]; if (!t) throw new Error(`brak gracza ${i}`); return t; };
+  return {
+    ...s,
+    /** Postaw elfa i obok obiektu (twarzą do niego). */
+    at(i: number, objId: string): void { standNextTo(s.g, tok(i), objId); },
+    /** AKCJA elfa i. */
+    act(i: number) { return s.g.action(tok(i)); },
+    /** Ruch elfa i (zegar przesuwa się o 3 odstępy kroku – z zapasem na spowolnienia – więc ruch nie jest „za szybki”). */
+    move(i: number, dir: 'up' | 'down' | 'left' | 'right') { s.clock.t += s.g.balance.moveCooldownMs * 3; return s.g.move(tok(i), dir); },
+    /** Ukończ minigierkę elfa i po minimalnym czasie gry (jak uczciwy telefon). */
+    finishMinigame(i: number) {
+      const m = s.p(i).minigame;
+      if (!m) throw new Error(`elf ${i} nie gra w minigierkę`);
+      s.clock.t += Math.ceil(s.g.balance.minigameMinMs / s.g.speed) + 10;
+      return s.g.minigameDone(tok(i), m.attempt);
+    },
+    /** Przejdź od razu do fazy (enter() fazy się wykona). */
+    phase(id: Parameters<Game['go']>[0]): void { s.g.go(id); },
+    /** Przewiń czas gry o ms, taktami po 50 ms (jak serwer). */
+    run(ms: number, step = 50): void { for (let t = 0; t < ms; t += step) s.advance(step); },
+  };
+}

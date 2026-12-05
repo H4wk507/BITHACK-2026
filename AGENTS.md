@@ -8,25 +8,27 @@ Priorytet: działająca, grywalna gra. Czystość kodu jest drugorzędna, ALE gr
 **Przed każdym zadaniem przeczytaj `GAME.md`** (czym jest gra, zakres, „NIE robimy”), a przy logice gry także `docs/PROJEKT.md`.
 API rdzenia i struktura: `docs/TECH.md`. Jak dodać stację / fazę / minigierkę: `docs/rozbudowa.md`. Zadania: `docs/PLAN-PRACY.md`.
 
-Lider: @<login> – człowiek, który decyduje o rdzeniu (`src/server/game/game.ts`, `types.ts`, `src/server/hub.ts`, `src/shared/*`),
-`GAME.md`, strukturze repo i scala obszary w grę. „Zapytaj człowieka” = zapytaj osobę, która dała ci zadanie; sprawy wspólne rozstrzyga lider.
+„Zapytaj człowieka” = zapytaj osobę, która dała ci zadanie.
 
 ## Mapa repo
 
 - `GAME.md` – opis gry (stan aktualny). TYLKO DO ODCZYTU.
 - `docs/` – `PROJEKT.md` (zasady), `TECH.md` (technika i API), `PLAN-PRACY.md` (zadania), `rozbudowa.md`, `protocol.md`, `assets.md`.
-- `src/shared/` – typy, stałe i schematy zod wspólne dla serwera i klientów (`protocol.ts`, `screens.ts`, `map.ts`, `constants.ts`). Obszar lidera.
-- `src/server/` – `main.ts`, `http.ts`, `hub.ts` (WebSocket, protokół), `tunnel.ts`, `log.ts`, `matchlog.ts`, `config.ts`. Obszar lidera.
-- `src/server/game/game.ts`, `types.ts`, `util.ts` – rdzeń gry. Obszar lidera.
+- `src/shared/` – typy, stałe i schematy zod wspólne dla serwera i klientów (`protocol.ts`, `screens.ts`, `map.ts`, `constants.ts`). Obszar `rdzen`.
+- `src/server/` – `main.ts`, `http.ts`, `hub.ts` (WebSocket, protokół), `tunnel.ts`, `log.ts`, `matchlog.ts`, `config.ts`. Obszar `rdzen`.
+- `src/server/game/game.ts`, `types.ts`, `util.ts` – rdzeń gry. Obszar `rdzen`.
 - `src/server/game/ids.ts`, `vars.ts`, `events.ts`, `balance.ts` – listy id, stan z typami, zdarzenia, liczby (zmiany addytywne, zasada 6).
 - `src/server/game/stations/<typ>.ts` – jedna stacja = jeden plik (szablon `_template.ts`), rejestr `index.ts`.
 - `src/server/game/phases/<id>.ts` – jedna faza = jeden plik (szablon `_template.ts`), rejestr `index.ts`.
 - `src/server/game/bots.ts`, `map.ts` (+ generator), `tools/sim.ts` – boty, mapa, symulacja balansu.
 - `src/client/phone/` – telefon: `main.ts`, `screens/*`, `minigames/<id>.ts` (szablon `_template.ts`, rejestr `index.ts`).
 - `src/client/host/` – ekran gry: `main.ts` (HUD, panele, klawisze), `render.ts` (plansza), `assets.ts`. `src/client/admin/` – panel admina.
-- `src/client/common/net.ts` – połączenie, walidacja wiadomości, przechwytywanie błędów (obszar lidera).
+- `src/client/common/net.ts` – połączenie, walidacja wiadomości, przechwytywanie błędów (obszar `rdzen`).
 - `public/` – `host.html`, `join.html`, `admin.html`, `assets/` (PNG + `manifest.json`), `build/` (generowane, nie commitujemy).
-- `content/` – dane bez kodu (mapa zapasowa). `test/` – testy. `tools/` – `verify.sh`, `build-client.ts`, `dev.ts`, `sim.ts`, `make-placeholders.ts`.
+- `content/` – dane bez kodu (mapa zapasowa). `test/` – testy logiki, kontraktów, niezmienników i smoke test (sekcja „Testy”).
+- `e2e/` – testy w prawdziwej przeglądarce (Playwright, `playwright.config.ts`): pełna partia na ekranie gry i telefonach, każda minigierka.
+- `tools/` – `verify.sh`, `check-rules.ts` (strażnik zasad), `build-client.ts`, `dev.ts`, `sim.ts`, `sim-diff.ts`, `make-placeholders.ts`,
+  `hooks/` (hooki Claude Code z `.claude/settings.json`). `.github/workflows/ci.yml` – CI na każdy PR.
 - `docs/decisions/` – zapis decyzji: DLACZEGO coś działa tak, a nie inaczej. Jeden plik = jedna decyzja.
   `tech/` – techniczne, `design/` – o grze (gameplay, balans, „feel”, zakres).
 - `.claude/skills/` – skille agentów (sekcja „Skille”). `.agents/skills` to symlink do tego folderu.
@@ -47,19 +49,21 @@ Obszar = jednostka pracy i własności (odpowiednik modułu). Nazwa obszaru = et
 | `ekran` | `src/client/host/*`, `public/host.html` |
 | `admin` | `src/client/admin/*`, `public/admin.html` |
 | `grafika` | `public/assets/`, `tools/make-placeholders.ts` |
-| `testy` | `test/*` (poza testem własnego obszaru, który pisze właściciel) |
-| `rdzen` (lider) | `src/shared/*`, `src/server/*.ts`, `src/server/game/{game,types,util}.ts`, rejestry `index.ts`, `src/client/common/*`, `package.json`, `tsconfig*.json` |
+| `testy` | `test/*`, `e2e/*` (poza testem własnego obszaru, który pisze właściciel) |
+| `rdzen` | `src/shared/*`, `src/server/*.ts`, `src/server/game/{game,types,util}.ts`, rejestry `index.ts`, `src/client/common/*`, `package.json`, `tsconfig*.json`, narzędzia i CI (`tools/`, `.github/`, `.claude/settings.json`) |
+
+Granice sprawdza maszynowo `npm run rules` (`tools/check-rules.ts`, też w CI): obszar bierze z nazwy brancha `<obszar>/<opis>`.
 
 ## Twarde zasady (MUST)
 
 1. Pracujesz WYŁĄCZNIE w plikach obszaru wskazanego w zadaniu. Jeśli zadanie go nie wskazuje – zapytaj, zanim cokolwiek zmienisz.
-   Wyjątki: nowy plik w `docs/decisions/` (zasada 10), test swojego obszaru w `test/`, addytywne wpisy w `ids.ts`, `vars.ts`,
+   Wyjątki: nowy plik w `docs/decisions/` (zasada 10), test swojego obszaru (`test/<obszar>.test.ts`, `e2e/<obszar>.spec.ts`), addytywne wpisy w `ids.ts`, `vars.ts`,
    `events.ts`, `balance.ts` i jedna linia w rejestrze `index.ts` dla Twojej stacji / fazy / minigierki.
 2. Nowa stacja / faza / minigierka powstaje przez skopiowanie szablonu (`_template.ts`) – kroki w `docs/rozbudowa.md`.
 3. Stacje i fazy NIE importują się nawzajem. Komunikacja wyłącznie przez API rdzenia (`g`), zdarzenia (`g.emit` / `g.bus.on`),
    stan w `vars.ts` i liczby w `balance.ts`.
 4. Telefon i ekran gry nie znają zasad: rysują to, co przysłał serwer (`PhoneScreen`, `HostState`). Logika gry tylko na serwerze.
-5. Rdzeń i protokół są obszarem lidera. Jeśli potrzebujesz nowej wiadomości, pola w `HostState`/`PhoneScreen` albo metody `Game`:
+5. Rdzeń i protokół to obszar `rdzen`. Jeśli pracujesz w innym obszarze, a potrzebujesz nowej wiadomości, pola w `HostState`/`PhoneScreen` albo metody `Game`:
    ZATRZYMAJ SIĘ, opisz propozycję (nazwa, typy, kto wysyła, kto odbiera) i poczekaj na decyzję człowieka.
 6. `ids.ts`, `vars.ts`, `events.ts`, `balance.ts`: zmiany wyłącznie addytywne (nowe klucze z wartością domyślną).
    Zmiana istniejącej wartości w `balance.ts` = zmiana balansu: `npm run sim` przed i po, wynik w opisie PR.
@@ -93,13 +97,47 @@ Obszar = jednostka pracy i własności (odpowiednik modułu). Nazwa obszaru = et
 - Podmiana = nowy PNG pod tą samą nazwą; nowa grafika = wpis w `public/assets/manifest.json` (`file`, `anchor`, opcjonalnie `tint`, `label`).
 - Szczegóły: `docs/assets.md`. Placeholdery: `npm run placeholders`.
 
+## Testy (MUST)
+
+Każda zmiana zachowania gry przychodzi z testem. Test ma sprawdzać to, co widzi gracz (punkty, stan, ekran),
+a nie szczegóły implementacji.
+
+1. **Zmiana logiki** (stacja, faza, rdzeń, boty, mapa, pogoda) = test w `test/` dla nowego zachowania.
+   Plik testu swojego obszaru: `test/<obszar>.test.ts` (np. `test/stacja-kopalnia.test.ts`). Do testów stacji i faz
+   używaj `scenario()` z `test/helpers.ts` (gra po starcie, `at` / `act` / `finishMinigame` / `phase` / `run`).
+2. **Poprawka błędu** = najpierw test, który bez poprawki NIE przechodzi, potem poprawka.
+3. **Zmiana telefonu / ekranu gry** (`telefon`, `ekran`) = test e2e w `e2e/<obszar>.spec.ts` albo rozszerzenie `e2e/gra.spec.ts`
+   (obszar `testy`/`rdzen`), gdy zmienia przepływ gracza. Po `npm run e2e` OBEJRZYJ zrzuty w `test-results/zrzuty/`.
+4. **Minigierka**: test własny nie jest wymagany – `e2e/minigierki.spec.ts` sprawdza automatycznie każdą z rejestru
+   (rysuje się, przeżywa chaotyczne tapnięcia, przyciski ≥ 44 px, sprząta timery i nasłuchiwacze). Obejrzyj jej zrzut.
+5. **Stacje i fazy** dostają za darmo testy kontraktowe (`test/kontrakty.test.ts`) i niezmienniki partii botów
+   (`test/niezmienniki.test.ts`). To siatka bezpieczeństwa, a nie zamiennik testu zachowania z punktu 1.
+6. **Nie osłabiaj testów**: zakaz `.only`, `.skip`, `todo`, usuwania asercji i zmieniania oczekiwań tylko po to, żeby przeszło.
+   Gdy test jest naprawdę zły – napisz w PR, dlaczego go zmieniasz.
+7. Zmiana bez testu tylko świadomie (np. sam tekst / CSS): etykieta PR `bez-testu` + uzasadnienie w opisie PR.
+
+Automaty, które tego pilnują: `npm run rules` (zmiana kodu bez zmian w `test/` / `e2e/` = błąd), CI na każdy PR
+i hooki Claude Code (`.claude/settings.json`: typy po każdej edycji, `verify.sh --quick` przed końcem tury).
+
 ## Weryfikacja – przed każdym commitem
 
-    tools/verify.sh
+    tools/verify.sh            # pełna: reguły, typy, testy logiki, smoke test przez sieć, e2e w przeglądarce
+    tools/verify.sh --quick    # kilka sekund: reguły, typy, testy logiki – do częstego sprawdzania w trakcie pracy
 
-Sprawdza typy (`npm run typecheck`: serwer i klient osobno), testy logiki (`npm test`) i smoke test całej gry przez sieć (`npm run smoke`).
+Kroki idą wszystkie, a na końcu jest podsumowanie; pełne wyjście każdego kroku: `logs/verify-<krok>.log`.
+Gdy smoke padnie – kontekst (stan gry, ekrany telefonów, ostatnie zdarzenia) jest w `logs/smoke-report.json`;
+gdy e2e – zrzuty w `test-results/zrzuty/`, ślad w `npx playwright show-report`. Pierwszy raz: `npx playwright install chromium`.
 Jeśli coś nie przechodzi – napraw, nie obchodź. Zielona weryfikacja ≠ dobra gra: na koniec
 powiedz człowiekowi, co konkretnie ma sprawdzić, grając (np. „ekran gry + 2 telefony, wejdź do kopalni”).
+
+## CI
+
+Każdy PR: `.github/workflows/ci.yml` – reguły, typy i testy, smoke, e2e (zrzuty jako artefakt), a gdy PR zmienia
+`src/server/game` albo `content/` – komentarz z porównaniem symulacji botów main → PR (balans). PR bez zielonego CI nie jest gotowy.
+
+    gh pr checks                     # stan
+    gh run view <id> --log-failed    # co padło
+    gh run download <id>             # zrzuty e2e i logi
 
 ## Git
 
@@ -114,11 +152,11 @@ Repo `H4wk507/BITHACK-2026`, board „SPRINT 0”: https://github.com/users/H4wk
 (kolumny `TODO → In progress → Review → Done`). Używaj `gh` – repo wykrywa sam z `git remote`.
 
 - **Jedno issue = jeden obszar.** Pierwsza linia treści: `**Obszar:** <obszar>` (lista w sekcji „Obszary”).
-  Funkcja dotykająca kilku obszarów to: issue na kontrakt dla lidera (wiadomość w protokole, metoda rdzenia,
+  Funkcja dotykająca kilku obszarów to: issue na kontrakt w obszarze `rdzen` (wiadomość w protokole, metoda rdzenia,
   zdarzenie) + osobne issue na każdy obszar, zablokowane przez kontrakt. Obszar robisz i testujesz na
   atrapach (test jednostkowy, boty, `/admin`) – nie czekasz na inne obszary.
 - **Treść:** co ma działać z perspektywy gracza + sekcja „Gotowe, gdy:” z checklistą
-  (zawsze z punktem `tools/verify.sh przechodzi`).
+  (zawsze z punktami: test nowego zachowania – sekcja „Testy” – i `tools/verify.sh przechodzi`).
 - **Etykiety:** `mod:<obszar>`, `tech`, `design`. Brakującą etykietę obszaru utwórz:
   `gh label create "mod:<obszar>" --color 5319E7`.
 - **Zależności** – natywne relacje GitHuba, nie tekst w treści:
@@ -129,7 +167,7 @@ Repo `H4wk507/BITHACK-2026`, board „SPRINT 0”: https://github.com/users/H4wk
   Na boardzie lądują same (automatyzacja), w kolumnie `TODO`.
 - **Start pracy:** nie bierz issue z otwartymi blokadami. Przypisz się:
   `gh issue edit <n> --add-assignee @me`. Kolumnę `In progress` ustawia człowiek.
-- **PR:** w opisie `Closes #<n>` – po merge'u issue się zamyka i przechodzi do `Done`.
+- **PR:** w opisie `Closes #<n>` i jakie testy dodałeś – po merge'u issue się zamyka i przechodzi do `Done`.
 - **Przekazanie pracy:** kończysz sesję, a zadanie nie jest skończone → komentarz w issue
   (`gh issue comment <n> --body-file <plik>`): co zrobione, co zostało, ślepe uliczki,
   następny krok, nazwa brancha. Kto przejmuje, zaczyna od `gh issue view <n> --comments`.
@@ -153,7 +191,7 @@ te same skille widzą Codex, Gemini CLI, Copilot i Cursor.
 
 ## Code review (gdy poproszono)
 
-Przejrzyj `git diff main...HEAD` pod kątem:
+Przejrzyj `git diff main...HEAD` (po `npm run rules`, które łapie granice, importy, `any` i brak testów) pod kątem:
 
 1. naruszeń granic obszarów i zmian w rdzeniu, `src/shared/*`, protokole, `package.json` bez uzgodnienia,
 2. typów: `any`, `as` obchodzące typy, dane z zewnątrz bez schematu zod, nieobsłużone `undefined`,
@@ -161,7 +199,8 @@ Przejrzyj `git diff main...HEAD` pod kątem:
 4. crashy: brak obsługi rozłączenia, dzielenie przez zero, pusta lista w `rng.pick`,
 5. wycieków: timery i nasłuchiwacze bez sprzątania (minigierki!), rosnące tablice bez limitu,
 6. kosztownych operacji w takcie serwera albo w pętli rysowania,
-7. liczb w kodzie zamiast w `balance.ts`.
+7. liczb w kodzie zamiast w `balance.ts`,
+8. testów: czy test sprawdza nowe zachowanie (a nie tylko „nie wybucha”) i czy nie osłabiono istniejących.
    Raportuj tylko konkretne problemy z plikiem i linią.
 
 ## Kiedy pytać człowieka
