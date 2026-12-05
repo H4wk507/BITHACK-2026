@@ -241,3 +241,12 @@ test('R1: każde id fazy i stacji ma definicję w rejestrze', async () => {
   for (const id of PHASE_IDS) assert.equal(PHASES[id].id, id);
   for (const t of STATION_TYPES) assert.equal(STATIONS[t].type, t);
 });
+
+test('R4: liczby celu dnia odtwarzają tabelę z PROJEKT.md §5', () => {
+  const scaled = (elves: 2 | 3 | 4) => BALANCE.goals.map(([plan, upper]) => [Math.ceil(plan * BALANCE.goalScale[elves]), Math.ceil(upper * BALANCE.goalScale[elves])]);
+  assert.deepEqual(scaled(4), [[6, 8], [9, 12], [12, 15], [15, 18]]);
+  assert.deepEqual(scaled(3), [[5, 6], [7, 9], [9, 12], [12, 14]]);
+  assert.equal(BALANCE.goals.length, BALANCE.days);
+  assert.equal(BALANCE.minigameLevelByDay.length, BALANCE.days);
+  assert.equal(BALANCE.hazardsByDay.length, BALANCE.days);
+});
