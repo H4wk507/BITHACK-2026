@@ -1,7 +1,7 @@
 # Otwórz szyb: czytelniej i łatwiej na poziomie 3
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona w części o liczbach, karze i podpowiedzi przez 2026-12-06-szyb-male-ekrany.md
 Autor: @jaqbp
 Dotyczy: `src/client/phone/minigames/szyb.ts`, `docs/PROJEKT.md` §6, zmienia część o szybie w `2026-12-05-minigierki-z-decyzja.md`
 

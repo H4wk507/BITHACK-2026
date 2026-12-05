@@ -1,8 +1,9 @@
 // „Otwórz szyb”: tapnij liczby 1…N po kolei (szukanie wzrokiem).
 // Pomyłka = krótka kara (plansza zablokowana, widać odliczanie), postęp zostaje.
-// Poziomy 1/2/3: 6/7/8 liczb; na 1–2 następna liczba lekko świeci, na 3 trzeba jej szukać samemu (kara krótsza).
-// Bez liczby-wabika (za trudne na koniec – playtest). Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md,
-// docs/decisions/design/2026-12-05-szyb-czytelniej-latwiej.md
+// Poziomy 1/2/3: 5/6/7 liczb, następna liczba zawsze lekko świeci; kara: poziom 1 tylko wstrząs, 2–3 blokada 1 s.
+// Bez liczby-wabika. Czytelne od 320×568, w pionie i w poziomie.
+// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-szyb-czytelniej-latwiej.md,
+// docs/decisions/design/2026-12-06-szyb-male-ekrany.md
 import type { IconId } from '../../../shared/icons.ts';
 import type { MinigameDef } from './types.ts';
 
@@ -16,41 +17,43 @@ function iconEl(id: IconId): HTMLElement {
 }
 
 /** Liczba kafelków na poziom 1/2/3. */
-const COUNT = [6, 7, 8] as const;
-/** Siatka 3 kolumny × wiersze na poziom (więcej pól niż liczb = puste dziury). */
-const ROWS = [3, 3, 4] as const;
-const COLS = 3;
-/** Kara za pomyłkę na poziom 1/2/3 (ms). Na 3 krótsza, bo brak podpowiedzi. */
-const PENALTY_MS = [2000, 2000, 1000] as const;
-/** Do którego poziomu następna liczba świeci (podpowiedź dla nowych). */
-const HINT_UP_TO_LEVEL = 2;
+const COUNT = [5, 6, 7] as const;
+/** Pola planszy: 8 (pion: 3 kolumny, poziom: 4×2) – zawsze więcej pól niż liczb, więc są puste dziury. */
+const SLOTS = 8;
+/** Kara za pomyłkę na poziom 1/2/3 (ms). Na 1 bez blokady (tylko wstrząs), dalej 1 s. */
+const PENALTY_MS = [0, 1000, 1000] as const;
 /** Serwer odrzuca wynik szybszy niż balance.minigameMinMs (1,5 s); szybki gracz kończy poziom 1 w ~1,2 s, więc wynik czeka. */
 const MIN_DONE_MS = 1600;
 
 // Style tylko tej minigierki (prefiks szb-), wstrzykiwane przy montowaniu i usuwane w sprzątaniu.
 // Pikselowo jak public/assets/ui/pixel.css: tokeny z zapasowymi wartościami (działa też bez pixel.css).
 // Animacje przez `transform` (pojedyncze `translate`/`scale` wymagają iOS 14.5+).
+// Układ zależy od kształtu pola minigierki (container query), nie od ekranu: pion = nagłówek nad planszą 3 kolumny,
+// poziom (niski telefon) = nagłówek z boku, plansza 4×2. Kafelek zna oba miejsca (--pr/--pc i --lr/--lc).
 const HEAD_FONT = "var(--px-font-head, var(--px-font, ui-monospace, Menlo, Consolas, monospace))";
 const SHADOW = 'var(--px-shadow, 4px 4px 0 #000)';
 const CSS = `
-.szb { font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); font-synthesis:none; position:absolute; inset:0;
-  display:flex; flex-direction:column; gap:10px; padding:10px; box-sizing:border-box; }
-.szb-head { flex:none; display:flex; align-items:center; gap:12px; }
-.szb-next { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:92px; height:92px; box-sizing:border-box;
+.szb { position:absolute; inset:0; container:szb / size; }
+.szb-in { font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); font-synthesis:none; height:100%;
+  display:flex; flex-direction:column; gap:8px; padding:8px; box-sizing:border-box; }
+.szb-head { flex:none; display:flex; align-items:center; gap:10px; }
+.szb-next { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; width:84px; height:76px; box-sizing:border-box;
   background:var(--me, #FFB000); color:var(--bg, #140D06); border:4px solid #000; box-shadow:${SHADOW}; font-weight:bold; line-height:1; }
-.szb-next small { font-size:12px; letter-spacing:1px; margin-bottom:6px; }
-.szb-next b { font-family:${HEAD_FONT}; font-size:72px; line-height:.75; }
+.szb-next small { font-size:14px; margin-bottom:4px; }
+.szb-next b { font-family:${HEAD_FONT}; font-size:56px; line-height:.75; }
 .szb-next.ok { background:var(--ink, #F3E6C8); color:var(--green, #2E8B57); }
-.szb-next .px-ico { display:block; width:48px; height:48px; }
+.szb-next .px-ico { display:block; width:40px; height:40px; }
 .szb-side { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
-.szb-tip { font-size:20px; font-weight:bold; color:var(--ink, #F3E6C8); line-height:1.2; }
-.szb-pips { display:flex; gap:5px; }
-.szb-pips i { flex:1; height:16px; max-width:34px; background:var(--bg-3, #2A1C0E); border:2px solid #000; }
+.szb-tip { font-size:20px; font-weight:bold; color:var(--ink, #F3E6C8); line-height:1.15; }
+.szb-pips { display:flex; gap:4px; }
+.szb-pips i { flex:1; height:14px; max-width:34px; background:var(--bg-3, #2A1C0E); border:2px solid #000; }
 .szb-pips i.on { background:var(--me, #FFB000); }
-.szb-area { flex:1; min-height:0; display:flex; align-items:center; container-type:size; }
-.szb-board { position:relative; box-sizing:border-box; width:100%; height:100%; display:grid; gap:12px; padding:0 4px 4px 0; }
+.szb-area { flex:1; min-height:0; min-width:0; display:flex; align-items:center; container-type:size; }
+.szb-board { --cols:3; --rows:3; position:relative; box-sizing:border-box; width:100%; height:min(100%, 120cqw); display:grid; gap:8px; padding:0 4px 4px 0;
+  grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); grid-template-rows:repeat(var(--rows), minmax(0, 1fr)); }
 .szb-board.shake { animation:szb-shake .28s steps(4); }
-.szb-t { font-family:${HEAD_FONT}; font-size:clamp(48px, 18vmin, 88px); font-size:clamp(44px, min(30vmin, var(--szb-fit, 30vmin)), 140px); font-weight:bold; line-height:1; min-height:64px; padding:0;
+.szb-t { grid-row:var(--pr); grid-column:var(--pc); font-family:${HEAD_FONT}; font-size:48px;
+  font-size:clamp(32px, min(100cqw / var(--cols), 100cqh / var(--rows)) * .62, 120px); font-weight:bold; line-height:1; min-height:0; min-width:0; padding:0;
   border:4px solid #000; border-radius:0; background:var(--line, #3A2A18); color:var(--ink, #F3E6C8); text-shadow:3px 3px 0 #000;
   box-shadow:inset 3px 3px 0 rgba(255,255,255,.12), inset -3px -3px 0 rgba(0,0,0,.35), ${SHADOW};
   touch-action:none; -webkit-tap-highlight-color:transparent; }
@@ -58,13 +61,29 @@ const CSS = `
 .szb-t.done { transform:translate(2px, 2px); box-shadow:var(--px-shadow-sm, 2px 2px 0 #000); background:var(--bg, #140D06);
   border-color:var(--bg-3, #2A1C0E); color:var(--line, #3A2A18); text-shadow:none; animation:none; }
 .szb-t.bad { animation:szb-bad .4s steps(1); }
-.szb-lock { position:absolute; inset:0 4px 4px 0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px;
+.szb-lock { position:absolute; inset:0 4px 4px 0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:6px;
   background:rgba(20,13,6,.85); border:4px solid var(--red, #C8372D); color:var(--ink, #F3E6C8); font-weight:bold; text-align:center; }
 .szb-lock.on { display:flex; animation:szb-flash .3s steps(2); }
-.szb-lock .szb-left { font-family:${HEAD_FONT}; font-size:clamp(60px, 22vmin, 104px); line-height:1; color:#FF8A70; text-shadow:4px 4px 0 #000; }
-.szb-lock .lbl { font-size:22px; letter-spacing:3px; background:var(--red, #C8372D); padding:2px 10px; box-shadow:${SHADOW}; }
-.szb-lock .bar { width:60%; height:16px; background:var(--red-dark, #7A1F19); border:3px solid #000; box-shadow:${SHADOW}; }
+.szb-lock .szb-left { font-family:${HEAD_FONT}; font-size:56px; font-size:clamp(32px, 30cqh, 104px); line-height:1; color:#FF8A70; text-shadow:4px 4px 0 #000; }
+.szb-lock .lbl { font-size:20px; letter-spacing:2px; background:var(--red, #C8372D); padding:2px 10px; box-shadow:${SHADOW}; }
+.szb-lock .bar { width:60%; height:14px; background:var(--red-dark, #7A1F19); border:3px solid #000; box-shadow:${SHADOW}; }
 .szb-lock .bar i { display:block; height:100%; background:var(--red, #C8372D); transform-origin:left; }
+@container szb (orientation: landscape) {
+  .szb-in { flex-direction:row; }
+  .szb-head { flex-direction:column; align-items:stretch; width:112px; }
+  .szb-next { width:auto; height:auto; flex:1; max-height:96px; }
+  .szb-side { flex:none; gap:6px; }
+  .szb-tip { font-size:16px; }
+  .szb-pips i { height:10px; }
+  .szb-board { --cols:4; --rows:2; height:100%; }
+  .szb-t { grid-row:var(--lr); grid-column:var(--lc); }
+}
+@container szb (orientation: landscape) and (max-height: 180px) {
+  .szb-in { padding:6px; }
+  .szb-next b { font-size:44px; }
+  .szb-next small { margin-bottom:2px; }
+  .szb-tip { display:none; }
+}
 @keyframes szb-shake { 25% { transform:translateX(-10px); } 50% { transform:translateX(8px); } 75% { transform:translateX(-4px); } }
 @keyframes szb-pulse { 50% { background:var(--bg-3, #2A1C0E); border-color:var(--ink, #F3E6C8); } }
 @keyframes szb-bad { 0% { background:var(--red, #C8372D); color:var(--bg, #140D06); } }
@@ -77,21 +96,19 @@ export const szyb: MinigameDef = {
   title: 'OTWÓRZ SZYB',
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
-    const n = COUNT[lvl - 1] ?? 6;
-    const rows = ROWS[lvl - 1] ?? 3;
-    const penaltyMs = PENALTY_MS[lvl - 1] ?? 2000;
-    const hints = lvl <= HINT_UP_TO_LEVEL;
+    const n = COUNT[lvl - 1] ?? 5;
+    const penaltyMs = PENALTY_MS[lvl - 1] ?? 1000;
     root.innerHTML = '';
 
     const style = document.createElement('style');
     style.textContent = CSS;
     const wrap = document.createElement('div');
     wrap.className = 'szb';
-    wrap.innerHTML = `<div class="szb-head">
+    wrap.innerHTML = `<div class="szb-in"><div class="szb-head">
         <div class="szb-next"><small>NASTĘPNA</small><b></b></div>
         <div class="szb-side"><div class="szb-tip">Tapnij liczby po kolei</div><div class="szb-pips"></div></div>
       </div>
-      <div class="szb-area"><div class="szb-board"><div class="szb-lock"><span class="lbl">POMYŁKA!</span><span class="szb-left"></span><span class="bar"><i></i></span></div></div></div>`;
+      <div class="szb-area"><div class="szb-board"><div class="szb-lock"><span class="lbl">POMYŁKA!</span><span class="szb-left"></span><span class="bar"><i></i></span></div></div></div></div>`;
     root.append(style, wrap);
     const q = <T extends Element>(sel: string): T => {
       const el = wrap.querySelector<T>(sel);
@@ -106,19 +123,13 @@ export const szyb: MinigameDef = {
     const lock = q<HTMLDivElement>('.szb-lock');
     const lockNum = q<HTMLElement>('.szb-lock .szb-left');
     const lockBar = q<HTMLElement>('.szb-lock .bar i');
-    board.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
-    board.style.gridTemplateRows = `repeat(${rows}, minmax(56px, 1fr))`;
-    // Kafelki mniej więcej kwadratowe na wysokim ekranie (jednostki kontenera; bez nich plansza wypełnia całą wysokość).
-    board.style.setProperty('height', `min(100%, calc(100cqw * ${rows} / ${COLS} * 1.2))`);
-    // Liczba ma się mieścić w kafelku także w poziomie (niski ekran).
-    board.style.setProperty('--szb-fit', `calc(100cqh / ${rows} * 0.8)`);
 
     const pips: HTMLElement[] = [];
     for (let i = 0; i < n; i++) { const p = document.createElement('i'); pips.push(p); pipsBox.append(p); }
 
     // Liczby 1..n rozrzucone po losowych polach siatki.
     const slots: number[] = [];
-    for (let i = 0; i < COLS * rows; i++) slots.push(i);
+    for (let i = 0; i < SLOTS; i++) slots.push(i);
     for (let i = slots.length - 1; i > 0; i--) {
       const j = Math.floor(ctx.rng() * (i + 1));
       const a = slots[i], b = slots[j];
@@ -133,8 +144,11 @@ export const szyb: MinigameDef = {
       b.className = 'szb-t';
       b.textContent = String(v);
       b.dataset['v'] = String(v);
-      b.style.gridRow = String(Math.floor(slot / COLS) + 1);
-      b.style.gridColumn = String((slot % COLS) + 1);
+      // Pion: 3 kolumny, poziom: 4 kolumny – ten sam porządek pól (po obrocie liczby nie tasują się od nowa).
+      b.style.setProperty('--pr', String(Math.floor(slot / 3) + 1));
+      b.style.setProperty('--pc', String((slot % 3) + 1));
+      b.style.setProperty('--lr', String(Math.floor(slot / 4) + 1));
+      b.style.setProperty('--lc', String((slot % 4) + 1));
       tiles.set(v, b);
       board.append(b);
     }
@@ -147,7 +161,7 @@ export const szyb: MinigameDef = {
     const show = (): void => {
       nextNum.textContent = String(Math.min(next, n));
       pips.forEach((p, i) => p.classList.toggle('on', i < next - 1));
-      if (hints) tiles.forEach((t, v) => t.classList.toggle('hint', v === next));
+      tiles.forEach((t, v) => t.classList.toggle('hint', v === next));
     };
 
     const stopTimer = (): void => { if (timer !== null) { clearInterval(timer); timer = null; } };
@@ -157,10 +171,11 @@ export const szyb: MinigameDef = {
       el.classList.add(cls);
     };
     const penalty = (tapped: HTMLElement): void => {
-      lockedUntil = performance.now() + penaltyMs;
       ctx.buzz([80, 40, 80]);
       restart(board, 'shake');
       restart(tapped, 'bad');
+      if (penaltyMs <= 0) return; // poziom 1: tylko wstrząs, bez blokady
+      lockedUntil = performance.now() + penaltyMs;
       lockBar.style.animation = 'none';
       void lockBar.offsetWidth;
       lockBar.style.animation = `szb-drain ${penaltyMs}ms linear forwards`;
