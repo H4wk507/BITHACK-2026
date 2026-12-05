@@ -34,7 +34,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build --silent && node --import tsx src/server/main.ts --lan',
     url: `http://127.0.0.1:${E2E_PORT}/health`,
-    env: { PORT: String(E2E_PORT), SEED: '1', TUNNEL: '0' },
+    env: { PORT: String(E2E_PORT), SEED: '1', TUNNEL: '0', MAP: 'fallback' },
     reuseExistingServer: false,
     timeout: 60_000,
     stdout: 'ignore', // log serwera: logs/game-*.log; tu tylko błędy startu

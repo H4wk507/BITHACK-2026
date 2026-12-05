@@ -7,6 +7,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const env = process.env;
 const num = (v: string | undefined): number | null => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
+/** Losowa mapa na partię, chyba że MAP=fallback. SEED jej nie wyłącza: ten sam SEED = te same mapy kolejnych partii. */
+export function randomMapFromEnv(e: NodeJS.ProcessEnv): boolean {
+  return e.MAP !== 'fallback';
+}
+
 export const config = {
   root: ROOT,
   publicDir: path.join(ROOT, 'public'),
@@ -23,6 +28,8 @@ export const config = {
   /** SPEED=10 przyspiesza czas gry (smoke testy), SEED=123 wymusza losowanie. */
   speed: num(env.SPEED) ?? 1,
   seed: num(env.SEED),
+  /** Każda partia na nowej mapie z seeda partii (B2). MAP=fallback = zawsze content/map.json (smoke, e2e, CI). */
+  randomMap: randomMapFromEnv(env),
   debug: Boolean(env.DEBUG),
 
   tickMs: 50,
