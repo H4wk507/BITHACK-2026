@@ -233,3 +233,11 @@ test('prędkość: zmiana przelicza pozostały czas fazy', () => {
   g.tick();
   assert.ok(g.round !== round || g.phase.id !== 'runda', 'faza skończyła się w przeliczonym czasie');
 });
+
+test('R1: każde id fazy i stacji ma definicję w rejestrze', async () => {
+  const { PHASE_IDS, STATION_TYPES } = await import('../src/server/game/ids.ts');
+  const { PHASES } = await import('../src/server/game/phases/index.ts');
+  const { STATIONS } = await import('../src/server/game/stations/index.ts');
+  for (const id of PHASE_IDS) assert.equal(PHASES[id].id, id);
+  for (const t of STATION_TYPES) assert.equal(STATIONS[t].type, t);
+});
