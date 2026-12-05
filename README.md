@@ -9,6 +9,8 @@ przed pierwszą zmianą. **Czym jest gra: [GAME.md](GAME.md).**
 - [Godot **4.7.2-stable**](https://godotengine.org/download/archive/) – wersja standardowa
   (bez .NET). Renderer: Compatibility.
 - Bash: na Windowsie Git Bash.
+- Windows: przed klonowaniem włącz **Tryb dewelopera** i `git config --global core.symlinks true`
+  (repo ma jeden symlink: `.agents/skills`, patrz niżej).
 - Opcjonalnie: [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)
   (`pip install "gdtoolkit==4.*"`) – formatowanie i lint GDScript.
 
@@ -57,3 +59,11 @@ GODOT=/Applications/Godot.app/Contents/MacOS/Godot tools/verify.sh
 # Windows (Git Bash) – użyj wersji *_console.exe, żeby było widać wyjście
 GODOT=/c/Godot/Godot_v4.7.2-stable_win64_console.exe tools/verify.sh
 ```
+
+## Zadania i skille agentów
+
+- Zadania: GitHub Issues + board [SPRINT 0](https://github.com/users/H4wk507/projects/4).
+  Zasady (etykiety, zależności, przekazanie pracy): `AGENTS.md`, sekcja „GitHub: issues i board”.
+- Skille: `.claude/skills/` – opis w [.claude/skills/README.md](.claude/skills/README.md).
+  `.agents/skills` to symlink do tego folderu, więc te same skille działają w Claude Code,
+  Codexie, Gemini CLI, Copilocie i Cursorze.

@@ -23,6 +23,7 @@ która dała ci zadanie; sprawy wspólne rozstrzyga lider.
 - `tools/` – `new_module.sh`, `check_module_boundaries.sh`, `verify.sh`.
 - `docs/decisions/` – zapis decyzji: DLACZEGO coś działa tak, a nie inaczej. Jeden plik = jedna decyzja.
   `tech/` – techniczne, `design/` – o grze (gameplay, balans, „feel”, zakres).
+- `.claude/skills/` – skille agentów (sekcja „Skille”). `.agents/skills` to symlink do tego folderu.
 
 ## Twarde zasady (MUST)
 
@@ -46,6 +47,7 @@ która dała ci zadanie; sprawy wspólne rozstrzyga lider.
    `AGENTS.md`, `GAME.md`, chyba że zadanie wprost tego wymaga. Potrzebujesz nowej akcji
    wejścia albo warstwy fizyki? Zaproponuj ją człowiekowi, tak jak sygnał.
 8. Nie dodawaj addonów ani zależności. Nie commituj `.godot/`. Pliki `*.uid` i `*.import` commituj.
+   Nie twórz symlinków – jedyny dozwolony to `.agents/skills`.
 9. Nie refaktoruj niczego poza zakresem zadania.
 10. Decyzje: zanim zmienisz coś w danym obszarze, przejrzyj `docs/decisions/`
     (`grep -ril "<moduł albo temat>" docs/decisions`) – nie cofaj zapisanych decyzji bez pytania.
@@ -88,6 +90,49 @@ powiedz człowiekowi, co konkretnie ma sprawdzić, grając.
 - Małe PR-y, merge co 1–2 h. Tytuł PR: `[<moduł>] <co>`.
 - Commity krótkie, w trybie rozkazującym (`Add dash ability`).
 - Konflikty: zachowaj obie zmiany, potem `tools/verify.sh`.
+
+## GitHub: issues i board
+
+Repo `H4wk507/BITHACK-2026`, board „SPRINT 0”: https://github.com/users/H4wk507/projects/4
+(kolumny `TODO → In progress → Review → Done`). Używaj `gh` – repo wykrywa sam z `git remote`.
+
+- **Jedno issue = jeden obszar:** `modules/<moduł>/` albo obszar lidera (`core/`, `main/`,
+  `project.godot`). Pierwsza linia treści: `**Moduł:** modules/<moduł>/`.
+  Funkcja dotykająca kilku modułów to: issue na kontrakt dla lidera (sygnał/grupa w `core/`)
+  + osobne issue na każdy moduł, zablokowane przez kontrakt. Moduł robisz i testujesz na
+  atrapach w swojej scenie testowej – nie czekasz na inne moduły.
+- **Treść:** co ma działać z perspektywy gracza + sekcja „Gotowe, gdy:” z checklistą
+  (zawsze z punktem `tools/verify.sh przechodzi`).
+- **Etykiety:** `mod:<moduł>`, `tech`, `design`. Brakującą etykietę modułu utwórz:
+  `gh label create "mod:<moduł>" --color 5319E7`.
+- **Zależności** – natywne relacje GitHuba, nie tekst w treści:
+  `gh issue create ... --blocked-by 1,2` albo `gh issue edit 3 --add-blocked-by 1`.
+  Otwarte blokady: `gh api 'repos/{owner}/{repo}/issues/<n>' --jq .issue_dependencies_summary.blocked_by`
+  (0 = można zaczynać). Grupowanie: `gh issue create --parent <n>` (sub-issue).
+- **Zakładanie issues:** tylko gdy człowiek o to prosi (albo przez `/to-tickets`).
+  Na boardzie lądują same (automatyzacja), w kolumnie `TODO`.
+- **Start pracy:** nie bierz issue z otwartymi blokadami. Przypisz się:
+  `gh issue edit <n> --add-assignee @me`. Kolumnę `In progress` ustawia człowiek.
+- **PR:** w opisie `Closes #<n>` – po merge'u issue się zamyka i przechodzi do `Done`.
+- **Przekazanie pracy:** kończysz sesję, a zadanie nie jest skończone → komentarz w issue
+  (`gh issue comment <n> --body-file <plik>`): co zrobione, co zostało, ślepe uliczki,
+  następny krok, nazwa brancha. Kto przejmuje, zaczyna od `gh issue view <n> --comments`.
+  Stan pracy idzie do issue, a nie do `docs/` – w `docs/decisions/` są tylko trwałe decyzje.
+
+## Skille
+
+Folder: `.claude/skills/` (opis: `.claude/skills/README.md`). `.agents/skills` to symlink –
+te same skille widzą Codex, Gemini CLI, Copilot i Cursor.
+
+- `/grill-me` – przesłuchanie planu rundami pytań. Do wypełniania `GAME.md` i przed większą funkcją.
+- `/to-tickets` – plan → issues z natywnymi blokadami. Konfiguracja dla tego repo
+  (NIE uruchamiaj `/setup-matt-pocock-skills`):
+  - tracker: GitHub Issues tego repo, zasady jak w sekcji „GitHub: issues i board”,
+  - etykiety: `mod:<moduł>` / `tech` / `design` zamiast `ready-for-agent`,
+  - „pionowy wycinek” = coś grywalnego od początku do końca, ale ticket nie przekracza granicy
+    modułu – funkcję między modułami dziel na kontrakt + tickety modułów (jak wyżej),
+  - słownik i decyzje: `GAME.md` i `docs/decisions/` (nie ma `GLOSSARY.md` ani `docs/adr/`).
+- `/adversarial-review` – po skończeniu zmiany, przed otwarciem PR.
 
 ## Code review (gdy poproszono)
 
