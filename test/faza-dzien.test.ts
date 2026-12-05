@@ -98,3 +98,33 @@ test('dzień: koniec dnia (po czasie) czyści ręce, kupka zostaje', () => {
   assert.equal(s.p(1).carry, null);
   assert.ok(s.g.vars.pile >= 3, 'kupka przy pakowalni zostaje na jutro');
 });
+
+test('dzień: pogoda startuje na początku dnia – dzień 1 spokojny, potem wybór Ludu albo losowo', () => {
+  const s = norma(2);
+  const events: GameEvents['weather_set'][] = [];
+  s.g.bus.on('weather_set', (e: GameEvents['weather_set']) => events.push(e));
+
+  // Dzień 1: spokojnie, nawet gdy ktoś coś wybrał.
+  s.g.vars.nextWeather = 'mroz';
+  s.phase('dzien');
+  assert.equal(s.g.vars.weather, null);
+  assert.equal(s.g.modifiers.weatherFx, 'none');
+  assert.equal(s.g.modifiers.heatDecayMult, 1);
+  assert.deepEqual(events.map((e) => [e.day, e.weather]), [[1, null]]);
+
+  // Dzień 2: wybór Ludu z wieczora obowiązuje (mróz = szybszy spadek ciepła, śnieg na TV).
+  s.g.vars.nextWeather = 'mroz';
+  s.phase('dzien');
+  assert.equal(s.g.vars.weather, 'mroz');
+  assert.equal(s.g.vars.nextWeather, null, 'wybór zużyty');
+  assert.equal(s.g.modifiers.heatDecayMult, s.g.balance.mrozHeatDecayMult);
+  assert.equal(s.g.modifiers.weatherFx, 'snow');
+  assert.deepEqual(events.at(-1), { day: 2, weather: 'mroz', by: 'lud', cracked: 0 });
+
+  // Dzień 3 bez wyboru: jakaś pogoda losowo, inna niż wczoraj.
+  s.phase('dzien');
+  assert.ok(s.g.vars.weather !== null && s.g.vars.weather !== 'mroz', `pogoda dnia 3: ${s.g.vars.weather}`);
+  assert.equal(events.at(-1)?.day, 3);
+  assert.equal(events.at(-1)?.by, 'los');
+  assert.notEqual(s.g.modifiers.weatherFx, 'none');
+});

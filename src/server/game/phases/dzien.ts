@@ -1,10 +1,11 @@
 // Faza „dzien” (F1 + F2, docs/PROJEKT.md §5.1–5.2): 90 s pracy na mapie.
-// Start dnia: numer dnia, pusty stos, cel dnia (PLAN i górna kreska) wg liczby elfów.
+// Start dnia: numer dnia, pogoda dnia (weather.ts), pusty stos, cel dnia (PLAN i górna kreska) wg liczby elfów.
 // Koniec dnia: rzeczy w rękach przepadają („zabiera Komisarz”), kupka przy pakowalni zostaje.
 // Ocena dnia (plan / ulepszenie / Premia) jest w fazie „wieczor” – czyta g.vars.dayPlan i g.vars.dayUpper.
 import type { Game } from '../game.ts';
 import type { ItemId } from '../ids.ts';
 import type { PhaseDef } from '../types.ts';
+import { startDayWeather } from '../weather.ts';
 
 const ITEM_NAMES: Record<ItemId, string> = { coal: 'węgiel', gift: 'prezent' };
 const UPGRADE_NAMES: Record<string, string> = { piec: 'lepszy piec', tasma: 'szybsza taśma', kilof: 'nowy kilof' };
@@ -30,6 +31,8 @@ export const dzien = {
   next: () => 'wieczor',
   enter(g) {
     g.round++;
+    // Pogoda dnia (B3): dzień 1 spokojny, potem wybór Ludu (g.vars.nextWeather) albo losowo.
+    startDayWeather(g);
     g.vars.stack = 0;
     const [plan, upper] = dayGoal(g, g.round);
     g.vars.dayPlan = plan;
