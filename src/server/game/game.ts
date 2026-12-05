@@ -2,6 +2,7 @@
 // Bez sieci i plików: testy i symulator uruchamiają go z udawanym zegarem.
 // Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszary stacji i faz, AGENTS.md).
 import { COLORS, DIRS, NICK_MAX, type ColorId, type Dir, type Role } from '../../shared/constants.ts';
+import { icon } from '../../shared/icons.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';
 import type { HostState, PhaseView, PlayerView } from '../../shared/protocol.ts';
@@ -609,7 +610,7 @@ export class Game {
     const players: PlayerView[] = this.elves().map((p) => ({
       id: p.id, nick: p.nick, color: p.color, role: p.role, slot: p.slot, x: p.x, y: p.y, facing: p.facing,
       connected: p.connected, isBot: p.isBot, rtt: p.rtt, carrySprite: p.carry ? `item.${p.carry}` : null,
-      badge: p.minigame ? '⛏️' : null, progress: p.progress, lastActionAt: p.lastActionAt, lastBumpAt: p.lastBumpAt,
+      badge: p.minigame ? icon('kilof') : null, progress: p.progress, lastActionAt: p.lastActionAt, lastBumpAt: p.lastBumpAt,
     }));
     return {
       phase: this.phaseView(), hud, panel, players, spectators: this.spectators().length, overlays,

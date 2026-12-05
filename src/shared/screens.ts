@@ -93,7 +93,7 @@ export const HudMeterSchema = z.object({
 export type HudMeter = z.infer<typeof HudMeterSchema>;
 
 export const HudSchema = z.object({
-  /** Druga linia pod nazwą fazy, np. „dzień 2/4 · 🥶 mróz”. */
+  /** Druga linia pod nazwą fazy, np. „dzień 2/4 · [[pogoda_mroz]] mróz” (tokeny ikon: src/shared/icons.ts). */
   subtitle: z.string(),
   meters: z.array(HudMeterSchema).max(4),
 });
