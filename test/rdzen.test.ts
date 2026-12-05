@@ -10,6 +10,7 @@ import path from 'node:path';
 import { PHASE_IDS, STATION_TYPES } from '../src/server/game/ids.ts';
 import { BALANCE } from '../src/server/game/balance.ts';
 import { MAP, ROOT, scenario } from './helpers.ts';
+import { ICON_IDS, icon, splitIcons, stripIcons } from '../src/shared/icons.ts';
 
 test('R10: lód jeziora (_) jest przechodni, a odwilż robi z niego przerębel', () => {
   const ground = MAP.ground.map((row, y) => (y === 5 ? row.slice(0, 5) + '_' + row.slice(6) : row));
@@ -192,4 +193,41 @@ test('R6: zero przykładu – tylko fazy i stacje NORMY, mapa i grafiki bez skrz
   assert.equal(MAP.objects.filter((o) => o.type === 'skrzynka').length, 0, 'mapa zapasowa bez skrzynek');
   assert.ok(!fs.readFileSync(path.join(ROOT, 'public/assets/manifest.json'), 'utf8').includes('skrzynka'), 'manifest bez skrzynki');
   assert.ok(!fs.existsSync(path.join(ROOT, 'src/client/phone/minigames/klik.ts')), 'bez minigierki klik');
+});
+
+// ------------------------------------------------------------------ ikony pikselowe zamiast emoji: tokeny [[id]]
+
+test('ikony: splitIcons dzieli tekst na kawałki tekstu i ikony', () => {
+  assert.deepEqual(splitIcons(''), []);
+  assert.deepEqual(splitIcons('bez ikon'), ['bez ikon']);
+  assert.deepEqual(splitIcons('[[kilof]]'), [{ icon: 'kilof' }]);
+  assert.deepEqual(splitIcons('dzień 2/4 · [[pogoda_mroz]] mróz'), ['dzień 2/4 · ', { icon: 'pogoda_mroz' }, ' mróz']);
+  assert.deepEqual(splitIcons('[[ok]][[gwiazda]] brawo'), [{ icon: 'ok' }, { icon: 'gwiazda' }, ' brawo']);
+  assert.deepEqual(splitIcons('a [[uwaga]]'), ['a ', { icon: 'uwaga' }]);
+});
+
+test('ikony: nieznany albo niepełny token zostaje tekstem', () => {
+  assert.deepEqual(splitIcons('[[smok]] i [[ok]]'), ['[[smok]] i ', { icon: 'ok' }]);
+  assert.deepEqual(splitIcons('[[Kilof]] [kilof] [[kilof] [[ ok ]]'), ['[[Kilof]] [kilof] [[kilof] [[ ok ]]']);
+  assert.deepEqual(splitIcons('x [[nie]] [[znam]] y'), ['x [[nie]] [[znam]] y']);
+  // wielokrotne wywołania nie psują się przez stan wyrażenia z flagą g
+  for (let i = 0; i < 3; i++) assert.deepEqual(splitIcons('[[radio]] Partia'), [{ icon: 'radio' }, ' Partia']);
+});
+
+test('ikony: każde id ma token, stripIcons usuwa tylko znane tokeny', () => {
+  for (const id of ICON_IDS) assert.deepEqual(splitIcons(icon(id)), [{ icon: id }], id);
+  assert.equal(new Set(ICON_IDS).size, ICON_IDS.length, 'id bez powtórzeń');
+  assert.equal(stripIcons('[[zaspa]] Zaspa na drodze [[smok]]'), 'Zaspa na drodze [[smok]]');
+});
+
+test('ikony: elf w minigierce ma nad głową ikonę kilofa (token), a nie emoji', () => {
+  const s = scenario(2);
+  const kop = s.g.objectsOfType('kopalnia')[0];
+  assert.ok(kop, 'mapa zapasowa ma kopalnię');
+  s.at(0, kop.id);
+  s.act(0);
+  const stats = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
+  const badge = s.g.hostState(stats).players.find((v) => v.id === s.p(0).id)?.badge;
+  assert.equal(badge, '[[kilof]]');
+  assert.deepEqual(splitIcons(badge ?? ''), [{ icon: 'kilof' }]);
 });

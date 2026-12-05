@@ -76,7 +76,7 @@ export const PlayerViewSchema = z.object({
   rtt: z.number().nullable(),
   /** Nazwa sprite'a rzeczy nad głową (np. „item.coal”) albo null. */
   carrySprite: z.string().nullable(),
-  /** Mała ikonka nad głową (np. „⛏️” w trakcie minigierki). */
+  /** Mała ikonka nad głową: token ikony (np. „[[kilof]]” w trakcie minigierki, src/shared/icons.ts). */
   badge: z.string().nullable(),
   /** Pasek postępu nad głową (0..1) albo null. */
   progress: z.number().min(0).max(1).nullable(),
