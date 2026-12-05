@@ -447,6 +447,8 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await page.addInitScript(installAudioStub);
 
   collectErrors(page, 'ekran', errors);
+  const musicReqs: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/assets/music/')) musicReqs.push(r.url()); });
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
@@ -457,11 +459,14 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await expect.poll(async () => (await probe(page)).cues.length).toBeGreaterThan(0);
   expect(await probe(page)).toMatchObject({ ctxCount: 0, sources: 0, cues: [{ cue: 'alarm', audible: false }] });
 
+  expect(musicReqs, 'plik muzyki (12 MB) nie jest pobierany przed gestem').toEqual([]);
+
   // Gest (kliknięcie) odblokowuje dźwięk: podpowiedź znika, gra cicha muzyka w tle.
   await page.mouse.click(400, 400);
   await expect(page.locator('#soundHint')).toBeHidden();
   expect((await probe(page)).ctxCount).toBe(1);
   await expect.poll(async () => (await probe(page)).sources, 'muzyka w tle').toBeGreaterThan(0);
+  await expect.poll(() => musicReqs.length, 'muzyka z pliku pobrana po geście').toBe(1);
 
   // Każde zdarzenie w stanie = swój efekt.
   const expectCue = async (cue: string, p: (s: HostState) => void): Promise<void> => {
