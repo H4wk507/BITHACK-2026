@@ -58,8 +58,8 @@ export interface GameEvents {
   /** Werdykt: wydany elf (null = brak większości), ile stracił, kto dostał karę za zły głos. */
   verdict: { target: string | null; votes: number; needed: number; lostSack: number; penalized: string[] };
   // --- NORMA: pogoda i utrudnienia (id z WEATHER_IDS / HAZARD_IDS w ids.ts)
-  /** Pogoda ustalona na dzień (by: kto wybrał). */
-  weather_set: { day: number; weather: string | null; by: 'lud' | 'los' };
+  /** Pogoda ustalona na dzień (null = spokojnie; by: kto wybrał; cracked: ile pól jeziora pękło przy odwilży, weather.ts). */
+  weather_set: { day: number; weather: string | null; by: 'lud' | 'los'; cracked: number };
   hazard_start: { hazard: string; until: number | null; tiles: [number, number][] };
   hazard_end: { hazard: string };
   // --- ruch (dla ślizgawicy); tylko szyna, NIE trafia do dziennika meczu (BUS_ONLY w src/server/matchlog.ts)

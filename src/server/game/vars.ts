@@ -74,6 +74,8 @@ export interface GameVars {
   dayUpper: number;
   /** Odkopywanie zaspy: id zaspy → id elfa przy każdej AKCJI (długość = liczba AKCJI, licznik wspólny dla zaspy). */
   zaspaDigs: Record<string, string[]>;
+  /** Pola jeziora pęknięte przez odwilż ([x, y]); zamarzają z powrotem na starcie następnego dnia (weather.ts). */
+  crackedIce: [number, number][];
 }
 
 export function defaultGameVars(): GameVars {
@@ -94,5 +96,6 @@ export function defaultGameVars(): GameVars {
     dayPlan: 0,
     dayUpper: 0,
     zaspaDigs: {},
+    crackedIce: [],
   };
 }

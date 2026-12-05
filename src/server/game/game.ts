@@ -26,13 +26,17 @@ export interface GameOptions {
   onError?: (err: unknown, where: string) => void;
 }
 
-/** Mnożniki zasad na czas dnia (ustawia pogoda na starcie dnia). Czyszczone na starcie partii i w lobby. */
+/** Mnożniki zasad na czas dnia (ustawia pogoda na starcie dnia, weather.ts). Czyszczone na starcie partii i w lobby. */
 export interface GameModifiers {
   /** Mnożnik odstępu między krokami elfa (zamieć: 1,4 = 40% wolniej). */
   moveCooldownMult: number;
+  /** Mnożnik spadku ciepła w kotłowni (mróz: 1,5, odwilż: 0,6). Kotłownia mnoży przez niego swój spadek. */
+  heatDecayMult: number;
+  /** Efekt pogody na całym ekranie TV (HostState.weatherFx). */
+  weatherFx: HostState['weatherFx'];
 }
 
-export const defaultModifiers = (): GameModifiers => ({ moveCooldownMult: 1 });
+export const defaultModifiers = (): GameModifiers => ({ moveCooldownMult: 1, heatDecayMult: 1, weatherFx: 'none' });
 
 export type MoveResult = 'moved' | 'bump' | 'too_fast' | 'not_joined' | 'locked';
 export type ActionResult = 'station' | 'none' | 'locked' | 'not_joined' | 'busy';
@@ -582,7 +586,7 @@ export class Game {
     return {
       phase: this.phaseView(), hud, panel, players, spectators: this.spectators().length, overlays,
       dynamicTiles: [...this.dynamic].map(([k, sprite]) => { const [x, y] = k.split(',').map(Number) as [number, number]; return [x, y, sprite]; }),
-      toasts: this.toasts.filter((t) => t.until > this.now()).map(({ id, text, tone }) => ({ id, text, tone })), weatherFx: 'none', stats,
+      toasts: this.toasts.filter((t) => t.until > this.now()).map(({ id, text, tone }) => ({ id, text, tone })), weatherFx: this.modifiers.weatherFx, stats,
     };
   }
 
