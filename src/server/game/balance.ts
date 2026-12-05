@@ -1,6 +1,8 @@
 // WSZYSTKIE liczby gry w jednym miejscu. Balans = zmiana wartości tutaj (sprawdź: npm run sim).
 // Nowa liczba = nowy klucz (zmiany addytywne, AGENTS.md zasada 6).
 
+import type { MineMinigameId } from './ids.ts';
+
 export const BALANCE = {
   // --- przebieg (rdzeń)
   rounds: 2,                // PRZYKŁAD: liczba rund (docelowo dni: 4)
@@ -47,6 +49,9 @@ export const BALANCE = {
 
   // --- minigierki w kopalni (§6): poziom wg dnia (dni 3–4 = poziom 3), minimum 1
   minigameLevelByDay: [1, 2, 3, 3] as const,
+  // Minigierki, które kopalnia losuje: TYLKO te, które są już w rejestrze telefonu (src/client/phone/minigames/index.ts),
+  // inaczej telefon pokaże „Brak minigierki”. Po merge'u lampy / wagonik / skala dopisz id tutaj.
+  mineMinigames: ['szyb'] as readonly MineMinigameId[],
 
   // --- pogoda (§7): od dnia 2, Lud wybiera z 2 kart
   weatherFromDay: 2,
