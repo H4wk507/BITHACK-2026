@@ -9,6 +9,20 @@ import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 import * as sound from './sound.ts';
 
+// Muzyka w tle: pętla z pliku .wav z regulatorem głośności. Gra ją sound.ts (Web Audio): plik pobierany dopiero
+// po pierwszym geście, przez fetch w całości (bez strumieniowania <audio>, które przerywa żądania), a M ją wycisza.
+function initMusic(): void {
+  sound.setFileMusic('assets/music/bg.wav', 0.5);
+  const volSlider = document.getElementById('musicVolume') as HTMLInputElement | null;
+  const volVal = document.getElementById('musicVolumeVal');
+  if (volSlider && volVal) {
+    volSlider.addEventListener('input', () => {
+      sound.setFileMusicVolume(volSlider.valueAsNumber / 100);
+      volVal.textContent = `${volSlider.value}%`;
+    });
+  }
+}
+
 const canvas = $<HTMLCanvasElement>('c');
 let state: HostState | null = null;
 let stateAt = 0;
@@ -243,3 +257,4 @@ loadAssets((level, msg) => client.log(level, msg))
   .catch((err: unknown) => client.log('error', `nie wczytano grafik: ${err instanceof Error ? err.message : String(err)}`));
 
 client.log('info', 'ekran gry załadowany', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
+initMusic();

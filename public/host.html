@@ -119,6 +119,13 @@
     <div id="players"></div>
     <div id="lud" class="muted"></div>
     <div class="muted"><kbd>S</kbd> start / nowa partia · <kbd>P</kbd> pauza · <kbd>D</kbd> debug<br><kbd>F</kbd> pełny ekran · <kbd>K</kbd> usuń rozłączonych · <kbd>R</kbd> reset<br>Panel admina: <span id="adminUrl">/admin</span></div>
+    <div class="muted" style="margin-top:16px; padding-top:16px; border-top:1px solid #2a1c0e;">
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim);">
+        <span>🎵 Muzyka</span>
+        <input type="range" id="musicVolume" min="0" max="100" value="50" style="flex:1; accent-color:var(--amber);">
+        <span id="musicVolumeVal" style="min-width:2.5ch; text-align:right;">50%</span>
+      </label>
+    </div>
   </aside>
 </div>
 <script type="module" src="build/host.js"></script>
