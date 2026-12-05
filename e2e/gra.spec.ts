@@ -1,5 +1,5 @@
 // E2E: ekran gry + 2 telefony w prawdziwej przeglądarce. Dołączenie, krzyżak, AKCJA przy stacji, minigierka
-// (palcem), koniec partii. Sprawdza brak błędów w przeglądarkach i na serwerze, zapisuje zrzuty ekranu.
+// (palcem), koniec partii (Wigilia). Sprawdza brak błędów w przeglądarkach i na serwerze, zapisuje zrzuty ekranu.
 import { test, expect, devices, type Page } from '@playwright/test';
 import { BLOCKING_GROUND, type MapObject } from '../src/shared/map.ts';
 import { isStationType } from '../src/server/game/ids.ts';
@@ -46,7 +46,7 @@ async function playMinigame(phone: Page, maxMs: number): Promise<boolean> {
   return !(await mg.isVisible());
 }
 
-test('ekran gry + 2 telefony: dołączenie, ruch, AKCJA przy stacji, minigierka, koniec partii', async ({ browser, page, request }, testInfo) => {
+test('ekran gry + 2 telefony: dołączenie, ruch, AKCJA przy stacji, minigierka, Wigilia', async ({ browser, page, request }, testInfo) => {
   const since = Date.now();
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
@@ -113,16 +113,23 @@ test('ekran gry + 2 telefony: dołączenie, ruch, AKCJA przy stacji, minigierka,
       const finished = await playMinigame(p0, 15_000);
       if (!finished) await p0.locator('#mgCancel').tap();
       await expect(p0.locator('#c-minigame')).toBeHidden();
+      // Wygrana minigierka w kopalni = węgiel w rękach (niesiony dalej do kotłowni, która jest następna na liście).
+      if (finished && obj.type === 'kopalnia') await expect.poll(async () => (await me()).carry).toBe('coal');
     }
   }
 
-  // Do końca partii (pomijamy fazy), panel końca na ekranie gry.
-  for (let i = 0; i < 20 && (await adminState(request)).game.phase.id !== 'koniec'; i++) await admin(request, { cmd: 'skip' });
-  expect((await adminState(request)).game.phase.id).toBe('koniec');
+  // Do Wigilii (pomijamy fazy), panel wyników na ekranie gry.
+  for (let i = 0; i < 20 && (await adminState(request)).game.phase.id !== 'wigilia'; i++) await admin(request, { cmd: 'skip' });
+  expect((await adminState(request)).game.phase.id).toBe('wigilia');
   await expect(page.locator('#centerBox')).toBeVisible();
   await page.waitForTimeout(500);
-  await shot(page, testInfo, 'ekran-koniec');
-  await shot(p0, testInfo, 'telefon-koniec');
+  await shot(page, testInfo, 'ekran-wigilia');
+  await shot(p0, testInfo, 'telefon-wigilia');
+
+  // Klawisz S na ekranie gry w Wigilii = nowa partia (powrót do poczekalni).
+  await page.keyboard.press('s');
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('lobby');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
   expect(errors, 'błędy w przeglądarkach').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);

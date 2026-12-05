@@ -19,5 +19,5 @@ test('schemat łapie złe mapy', () => {
 test('osiągalność wykrywa zamkniętą stację', () => {
   const ground = MAP.ground.map((row, y) => [...row].map((c, x) => ((x <= 3 && y <= 3) && !(x <= 2 && y <= 2) ? '#' : c)).join(''));
   const problems = checkReachability({ ...MAP, ground });
-  assert.ok(problems.some((p) => p.includes('skrzynka1')), problems.join('; '));
+  assert.ok(problems.some((p) => p.includes('dacza0')), problems.join('; '));
 });

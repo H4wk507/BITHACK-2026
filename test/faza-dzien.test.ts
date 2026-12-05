@@ -5,8 +5,8 @@ import { scenario } from './helpers.ts';
 import type { GameEvents } from '../src/server/game/events.ts';
 
 /**
- * Gra po starcie, cofnięta przed dzień 1. Do R6 start partii prowadzi do przykładowej fazy „runda”
- * (ona też zwiększa g.round), więc zerujemy licznik – jak po lobby w docelowym przepływie lobby → dzien.
+ * Gra po starcie (lobby → dzień 1), cofnięta przed dzień 1: zerujemy licznik dni, żeby każdy test
+ * sam wchodził w dzień (s.phase('dzien')) i sprawdzał enter() od początku.
  */
 function norma(elves: number) {
   const s = scenario(elves);

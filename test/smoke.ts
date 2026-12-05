@@ -1,5 +1,5 @@
 // Smoke test całego systemu przez sieć: serwer (osobny port, bez tunelu, przyspieszony czas), strony i grafiki,
-// ekran gry + 2 telefony (w tym minigierka) + Lud + 2 boty grają pełną partię; dziennik, podsumowanie, brak błędów,
+// ekran gry + 2 telefony (górnik z minigierką, tragarz prezentów) + Lud + 2 boty grają pełną partię NORMY; dziennik, podsumowanie, brak błędów,
 // odporność na złe wiadomości i ochrona panelu admina. Uruchom: npm run smoke
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { HostServerMessageSchema, PhoneServerMessageSchema, type HostState } from '../src/shared/protocol.ts';
 import type { PhoneScreen } from '../src/shared/screens.ts';
+import { MapDataSchema, type MapObject } from '../src/shared/map.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Wolny port od systemu: kilka smoke testów naraz (np. równoległe worktree) nie kłóci się o port.
@@ -56,9 +57,6 @@ const finish = async (code: number): Promise<never> => {
   process.exit(code);
 };
 setTimeout(() => { console.log(`\x1b[31mTIMEOUT smoke testu\x1b[0m\n${serverOut.slice(-2000)}`); failed.push('timeout'); void finish(1); }, 120_000).unref();
-// Ruchy telefonów z seedem: ten sam przebieg przy każdym uruchomieniu (powtarzalne porażki).
-let rngState = 12345;
-const rand = (): number => { rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; };
 
 interface Conn { ws: WebSocket; inbox: { t: string; [k: string]: unknown }[]; lastState: HostState | null; lastScreen: PhoneScreen | null; onScreen: ((s: PhoneScreen) => void) | null; invalid: number; send(o: unknown): void; wait(t: string, ms?: number): Promise<{ t: string; [k: string]: unknown } | null> }
 
@@ -115,7 +113,9 @@ try {
   ok((await admin({ cmd: 'teleport', pid: 'x', x: 1.5, y: 2 })).ok === false, 'admin: walidacja parametrów (x nie całkowite)');
 
   const host = await connect({ t: 'hello', role: 'host', ua: 'smoke' }, 'host');
-  ok(!!(await host.wait('world')), 'ekran gry dostaje mapę');
+  const worldMsg = await host.wait('world');
+  ok(!!worldMsg, 'ekran gry dostaje mapę');
+  const world = MapDataSchema.parse(worldMsg?.map);
   await sleep(200);
   ok(!!host.lastState, 'ekran gry dostaje stan');
 
@@ -137,7 +137,10 @@ try {
   for (let i = 0; i < 2; i++) ok((await admin({ cmd: 'add_bot' })).ok, `admin: bot ${i + 1}`);
   ok((await admin({ cmd: 'start' })).ok, 'admin: start partii');
 
-  // Telefony grają: minigierki kończą po 2 s (minimum serwera ~1,5 s gry przy SPEED 15 to ~0,1 s), głosują, odpowiadają na ankietę.
+  // Telefony grają w NORMĘ (sterowane skryptem przez teleport z /admin + AKCJA z telefonu – powtarzalnie):
+  // Smoke0 = górnik: kopalnia → minigierka → węgiel → kotłownia. Smoke1 = tragarz: kupka przy pakowalni → stos
+  // (pierwszy prezent partii do własnej daczy). Wieczorem głosują (ostatnia opcja = NIKOGO), na Wigilii odpowiadają na ankietę.
+  // Minigierki kończą po 0,3 s (minimum serwera ~1,5 s gry przy SPEED 15 to ~0,1 s).
   let minigamesDone = 0;
   for (const ph of phones) {
     ph.onScreen = (s) => {
@@ -145,36 +148,63 @@ try {
       if (s.body.kind === 'choice') ph.send({ t: 'choose', id: s.body.options[s.body.options.length - 1]?.id ?? '' });
     };
   }
-  // Telefony stają obok skrzynek (inaczej losowy spacer czasem nie trafia i test jest niestabilny).
-  const live = (await (await fetch(`${BASE}/admin/state`)).json()) as { game: { players: { id: string; nick: string }[] } };
-  const chests: [number, number][] = [[2, 2], [11, 11]];
-  for (const [i, [cx, cy]] of chests.entries()) {
-    const pid = live.game.players.find((p) => p.nick === `Smoke${i}`)?.id ?? '';
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if ((await admin({ cmd: 'teleport', pid, x: cx + dx, y: cy + dy })).ok) break;
+  interface LivePlayer { id: string; nick: string; slot: number | null; carry: string | null; minigame: string | null }
+  interface Live { game: { phase: { id: string }; vars: { pile?: number }; players: LivePlayer[] } }
+  const liveState = async (): Promise<Live> => (await (await fetch(`${BASE}/admin/state`)).json()) as Live;
+  /** Postaw elfa obok obiektu (pierwsze wolne pole przy boku). */
+  const stand = async (pid: string, o: MapObject): Promise<boolean> => {
+    for (let dx = -1; dx <= o.w; dx++) for (let dy = -1; dy <= o.h; dy++) {
+      const edge = (dx === -1 || dx === o.w) !== (dy === -1 || dy === o.h); // pole przy boku, bez narożników
+      if (edge && (await admin({ cmd: 'teleport', pid, x: o.x + dx, y: o.y + dy })).ok) return true;
+    }
+    return false;
+  };
+  const objOf = (type: string, slot?: number | null): MapObject | undefined => world.objects.find((o) => o.type === type && (slot === undefined || o.slot === slot));
+  let playing = true;
+  let stashed = false;
+  async function play(i: number, ph: Conn, role: 'gornik' | 'tragarz'): Promise<void> {
+    while (playing) {
+      await sleep(40);
+      const live = await liveState();
+      const me = live.game.players.find((p) => p.nick === `Smoke${i}`);
+      if (!me || live.game.phase.id !== 'dzien' || me.minigame) continue;
+      let target: MapObject | undefined;
+      if (me.carry === 'coal') target = objOf('kotlownia');
+      else if (me.carry === 'gift') target = !stashed ? objOf('dacza', me.slot) : objOf('stos');
+      else if (role === 'gornik') target = objOf('kopalnia');
+      else if ((live.game.vars.pile ?? 0) > 0) target = objOf('pakowalnia');
+      if (!target || !(await stand(me.id, target))) continue;
+      if (me.carry === 'gift' && target.type === 'dacza') stashed = true;
+      ph.send({ t: 'action' });
+    }
   }
-  const walkers = phones.map((ph) => setInterval(() => { ph.send({ t: 'move', dir: (['up', 'down', 'left', 'right'] as const)[Math.floor(rand() * 4)] }); ph.send({ t: 'action' }); }, 140));
+  const players = [play(0, phones[0]!, 'gornik'), play(1, phones[1]!, 'tragarz')];
 
-  const phasesSeen = new Set<string>();
+  const phasesSeen: string[] = [];
   let end: HostState | null = null;
   for (let i = 0; i < 900 && !end; i++) {
     const st = host.lastState;
-    if (st) { phasesSeen.add(st.phase.id); if (st.phase.id === 'koniec') end = st; }
+    if (st) { if (phasesSeen[phasesSeen.length - 1] !== st.phase.id) phasesSeen.push(st.phase.id); if (st.phase.id === 'wigilia') end = st; }
     await sleep(100);
   }
-  walkers.forEach(clearInterval);
-  ok(!!end, `partia doszła do końca (fazy: ${[...phasesSeen].join(' → ')})`);
-  ok(end?.panel?.rows.length === 4, 'panel końca ma 4 elfów');
+  playing = false;
+  await Promise.all(players);
+  ok(!!end, `partia doszła do Wigilii (fazy: ${phasesSeen.join(' → ')})`);
+  ok(phasesSeen.filter((ph) => ph !== 'lobby')[0] === 'dzien', 'start partii = dzień 1');
+  ok(phasesSeen.includes('werdykt'), 'był wieczór z głosowaniem i werdykt (plan dnia wykonany)');
+  ok(end?.panel?.rows.length === 4, 'panel Wigilii ma 4 elfów');
   ok(minigamesDone > 0, `telefony ukończyły minigierki (${minigamesDone})`);
   await sleep(600);
 
-  const st = (await (await fetch(`${BASE}/admin/state`)).json()) as { matchFile: string; logFile: string; game: { matchId: string; players: { score: number }[] } };
-  ok(st.game.players.some((p) => p.score > 0), 'ktoś zdobył punkty (skrzynki → minigierka → punkt)');
+  const st = (await (await fetch(`${BASE}/admin/state`)).json()) as { matchFile: string; logFile: string; game: { matchId: string; players: { nick: string; score: number; stats: Record<string, number> }[] } };
+  ok(st.game.players.some((p) => p.score > 0), 'ktoś zdobył punkty (worek z daczy / Przodownik Pracy)');
+  ok((st.game.players.find((p) => p.nick === 'Smoke0')?.stats['coalMined'] ?? 0) > 0, 'górnik z telefonu wykopał węgiel (minigierka → węgiel)');
   ok(!!st.matchFile && fs.existsSync(st.matchFile), 'dziennik meczu zapisany');
   const lines = fs.readFileSync(st.matchFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { type: string });
   const types = new Set(lines.map((l) => l.type));
-  ok(['match_start', 'phase', 'positions', 'minigame_start', 'minigame_done', 'match_end'].every((t) => types.has(t)), `dziennik ma kluczowe zdarzenia (${types.size} typów)`);
-  // Nagroda za minigierkę: skrzynka (przykład) albo węgiel z kopalni (NORMA). Boty z działającą kotłownią nie chodzą już do skrzynek.
-  ok(types.has('chest_opened') || types.has('coal_mined'), 'minigierka daje nagrodę w dzienniku (chest_opened albo coal_mined)');
+  const key = ['match_start', 'phase', 'positions', 'minigame_start', 'minigame_done', 'coal_mined', 'coal_delivered', 'gift_spawned', 'gift_picked', 'gift_stacked', 'gift_stashed', 'day_result', 'vote', 'verdict', 'match_end'];
+  const absent = key.filter((t) => !types.has(t));
+  ok(!absent.length, `dziennik ma kluczowe zdarzenia NORMY (${types.size} typów)${absent.length ? `: brak ${absent.join(', ')}` : ''}`);
   ok(types.has('survey'), 'ankieta z telefonu w dzienniku');
   ok(fs.existsSync(path.join(path.dirname(st.matchFile), `summary-${st.game.matchId}.json`)), 'podsumowanie partii zapisane');
   ok(host.invalid + phones.reduce((a, p) => a + p.invalid, 0) === 0, 'wszystkie wiadomości serwera zgodne ze schematami');

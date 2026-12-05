@@ -155,15 +155,6 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   sprites['chars/elf.png'] = img;
 }
 
-{ // PRZYKŁAD: skrzynka 1x1: 24x24, stopa w (12, 20)
-  const img = new Img(24, 24);
-  img.poly([[2, 12], [12, 17], [12, 23], [2, 18]], '#7A5230');
-  img.poly([[22, 12], [12, 17], [12, 23], [22, 18]], '#94663D');
-  img.poly([[12, 7], [22, 12], [12, 17], [2, 12]], '#B07A45');
-  img.rect(11, 14, 2, 6, '#FFD34D');
-  img.outline('#2A1A0C');
-  sprites['objects/skrzynka.png'] = img;
-}
 { // zaspa (pole zablokowane w trakcie gry) 32x24, stopa w (16, 16)
   const img = new Img(32, 24);
   img.poly([[2, 16], [8, 8], [16, 5], [24, 8], [30, 16], [16, 22]], '#F7FBFF');

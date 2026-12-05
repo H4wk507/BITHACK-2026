@@ -5,8 +5,6 @@ import type { MineMinigameId } from './ids.ts';
 
 export const BALANCE = {
   // --- przebieg (rdzeń)
-  rounds: 2,                // PRZYKŁAD: liczba rund (docelowo dni: 4)
-  roundSec: 60,             // PRZYKŁAD: długość rundy (docelowo dzień: 90 s)
   lobbyMinElves: 2,
   maxElves: 4,
 
@@ -84,9 +82,6 @@ export const BALANCE = {
   // --- stos Mikołaja: od ilu prezentów kolejny etap sprite'a (stos_1, stos_2, stos_3); 0 prezentów = stos_0
   stackStageFrom: [1, 5, 10] as const,
 
-  // --- PRZYKŁAD: stacja „skrzynka”
-  chestPoints: 1,
-  chestMinigameLevel: 1,
 } as const;
 
 export type Balance = typeof BALANCE;

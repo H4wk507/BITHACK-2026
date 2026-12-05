@@ -5,7 +5,11 @@ import { MapDataSchema, type MapData } from '../src/shared/map.ts';
 import { Game } from '../src/server/game/game.ts';
 import { generateMap, checkReachability } from '../src/server/game/map.ts';
 import { randomMapFromEnv } from '../src/server/config.ts';
-import { MAP, scenario } from './helpers.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { PHASE_IDS, STATION_TYPES } from '../src/server/game/ids.ts';
+import { BALANCE } from '../src/server/game/balance.ts';
+import { MAP, ROOT, scenario } from './helpers.ts';
 
 test('R10: lód jeziora (_) jest przechodni, a odwilż robi z niego przerębel', () => {
   const ground = MAP.ground.map((row, y) => (y === 5 ? row.slice(0, 5) + '_' + row.slice(6) : row));
@@ -166,4 +170,26 @@ test('R9: nasłuchiwacz moved wołający slide nie zapętla się', () => {
   assert.equal(s.p(0).x, x + 2, 'krok + jeden poślizg, bez poślizgu z poślizgu');
   assert.equal(calls, 2);
   assert.deepEqual(s.errors, []);
+});
+
+// ------------------------------------------------------------------ R6: pełna partia NORMY zamiast przykładu
+
+test('R6: start partii = dzień 1 z celem dnia; TV pokazuje numer dnia także wieczorem', () => {
+  const s = scenario(2);
+  assert.equal(s.g.phase.id, 'dzien');
+  assert.equal(s.g.round, 1);
+  assert.ok(s.g.vars.dayPlan > 0, 'plan dnia ustawiony');
+  s.g.skip();
+  assert.equal(s.g.phase.id, 'wieczor');
+  const stats = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
+  assert.match(s.g.hostState(stats).hud.subtitle, /dzień 1\/4/);
+});
+
+test('R6: zero przykładu – tylko fazy i stacje NORMY, mapa i grafiki bez skrzynek, bez minigierki „klik”', () => {
+  assert.deepEqual([...PHASE_IDS], ['lobby', 'dzien', 'wieczor', 'werdykt', 'wigilia']);
+  assert.deepEqual([...STATION_TYPES], ['kopalnia', 'kotlownia', 'pakowalnia', 'stos', 'dacza', 'zaspa']);
+  for (const k of ['rounds', 'roundSec', 'chestPoints', 'chestMinigameLevel']) assert.ok(!(k in BALANCE), `balance bez ${k}`);
+  assert.equal(MAP.objects.filter((o) => o.type === 'skrzynka').length, 0, 'mapa zapasowa bez skrzynek');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'public/assets/manifest.json'), 'utf8').includes('skrzynka'), 'manifest bez skrzynki');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src/client/phone/minigames/klik.ts')), 'bez minigierki klik');
 });

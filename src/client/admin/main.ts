@@ -48,7 +48,7 @@ async function refresh(): Promise<void> {
   } catch { $('hdr').innerHTML = `<span class="bad">serwer nie odpowiada (${++failures})</span>`; return; }
   const g = s.game;
   const rem = g.phase.remainingMs === null ? '∞' : `${Math.ceil(g.phase.remainingMs / 1000)} s`;
-  $('hdr').innerHTML = `faza <b>${esc(g.phase.id)}</b> ${g.paused ? '<span class="bad">PAUZA</span>' : ''} · runda ${g.round} · zostało ${rem} · mecz ${esc(g.matchId ?? '–')} · seed ${g.seed} · speed ${g.speed}`;
+  $('hdr').innerHTML = `faza <b>${esc(g.phase.id)}</b> ${g.paused ? '<span class="bad">PAUZA</span>' : ''} · dzień ${g.round} · zostało ${rem} · mecz ${esc(g.matchId ?? '–')} · seed ${g.seed} · speed ${g.speed}`;
   $('players').innerHTML = `<tr><th>gracz</th><th>rola</th><th>pole</th><th>ręce</th><th>punkty</th><th>minigierka</th><th>rtt</th><th>bezcz.</th><th>statystyki</th><th></th></tr>`
     + g.players.map((p) => `<tr><td><span class="sw" style="background:${COLORS[p.color].hex}"></span>${esc(p.nick)}${p.isBot ? ' <i>(bot)</i>' : ''}${p.connected ? '' : ' <span class="bad">offline</span>'}</td>
       <td>${esc(p.role)}</td><td>${p.x},${p.y}</td><td>${esc(p.carry ?? '–')}</td><td><b>${p.score}</b></td><td>${esc(p.minigame ?? '–')}</td><td>${p.rtt ?? '–'}</td>

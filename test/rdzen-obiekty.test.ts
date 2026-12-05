@@ -45,11 +45,11 @@ test('obiekt: dodana stacja działa z AKCJĄ, usunięcie przerywa minigierkę pr
   const { g, tokens, p } = setup(2);
   g.start();
   const [x, y] = freeTile(g);
-  assert.ok(g.addObject(obj('skrzynkaX', x, y, 'skrzynka')));
-  standNextTo(g, tokens[0]!, 'skrzynkaX');
+  assert.ok(g.addObject(obj('kopalniaX', x, y, 'kopalnia')));
+  standNextTo(g, tokens[0]!, 'kopalniaX');
   assert.equal(g.action(tokens[0]!), 'station');
-  assert.equal(p(0).minigame?.stationId, 'skrzynkaX');
-  assert.ok(g.removeObject('skrzynkaX'));
+  assert.equal(p(0).minigame?.stationId, 'kopalniaX');
+  assert.ok(g.removeObject('kopalniaX'));
   assert.equal(p(0).minigame, null, 'minigierka przerwana');
 });
 

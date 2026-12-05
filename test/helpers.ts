@@ -39,13 +39,13 @@ export function standNextTo(g: Game, token: string, objId: string): void {
 }
 
 /**
- * Scenariusz: gra po starcie (2+ elfów) i krótkie kroki gracza – do testów stacji i faz.
+ * Scenariusz: gra po starcie (2+ elfów) – faza „dzien”, dzień 1 – i krótkie kroki gracza; do testów stacji i faz.
  * Przykład:
  *   const s = scenario(2);
- *   s.at(0, 'skrzynka1');
+ *   s.at(0, 'kopalnia');
  *   assert.equal(s.act(0), 'station');
  *   assert.equal(s.finishMinigame(0), 'ok');
- *   assert.equal(s.p(0).score, 1);
+ *   assert.equal(s.p(0).carry, 'coal');
  */
 export function scenario(elves = 2, map: MapData = MAP) {
   const s = setup(elves, map);
