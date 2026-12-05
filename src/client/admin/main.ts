@@ -53,7 +53,7 @@ async function refresh(): Promise<void> {
     + g.players.map((p) => `<tr><td><span class="sw" style="background:${COLORS[p.color].hex}"></span>${esc(p.nick)}${p.isBot ? ' <i>(bot)</i>' : ''}${p.connected ? '' : ' <span class="bad">offline</span>'}</td>
       <td>${esc(p.role)}</td><td>${p.x},${p.y}</td><td>${esc(p.carry ?? '–')}</td><td><b>${p.score}</b></td><td>${esc(p.minigame ?? '–')}</td><td>${p.rtt ?? '–'}</td>
       <td>${p.isBot ? '–' : `${p.idleS}s`}</td><td>${esc(JSON.stringify(p.stats))}</td>
-      <td><button data-act="score" data-pid="${p.id}" data-delta="1">+1</button> <button data-act="score" data-pid="${p.id}" data-delta="-1">−1</button> <button data-act="tp" data-pid="${p.id}">teleport</button></td></tr>`).join('');
+      <td><button class="px-btn px-btn--sm px-btn--good" data-act="score" data-pid="${p.id}" data-delta="1">+1</button> <button class="px-btn px-btn--sm px-btn--danger" data-act="score" data-pid="${p.id}" data-delta="-1">−1</button> <button class="px-btn px-btn--sm px-btn--alt" data-act="tp" data-pid="${p.id}">teleport</button></td></tr>`).join('');
   $('state').innerHTML = `<pre>${esc(JSON.stringify(g.vars, null, 1))}</pre>`;
   const n = s.net;
   $('net').innerHTML = `połączenia ${n.conns} (ekranów: ${n.hosts}) · wiad. ${n.stats.msgsIn}↓ ${n.stats.msgsOut}↑ · złe ${n.stats.badMsgs} · za szybkie ${n.stats.tooFast} · takt max ${n.stats.tickMsMax} ms<br>QR: ${esc(n.qr?.url)} (${esc(n.qr?.tunnel)})<br>LAN: ${esc(n.qr?.lanUrl)} · klucz hosta: ${esc(s.hostKey)}`;
