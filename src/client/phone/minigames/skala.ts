@@ -1,11 +1,54 @@
-// Zapasowa „Rozbij skałę”: tapnij skałę N razy (8/10/12), skała pęka wizualnie.
-// Decyzja: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md (bez zmian względem PROJEKT.md §6).
+// Zapasowa „Rozbij skałę”: tapnij skałę N razy (8/9/10), rysy rosną z każdym uderzeniem, na końcu skała pęka na pół.
+// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-skala-czytelniej-latwiej.md
 import type { MinigameDef } from './types.ts';
 
-const HITS = [8, 10, 12] as const;
-const CRACKS = 6; // ile rys widać przy prawie rozbitej skale
+const HITS = [8, 9, 10] as const;
+/** Skała to bitmapa W×H „pikseli” rysowana prostokątami SVG (crispEdges = pixel art w każdej skali). */
+const W = 24;
+const H = 20;
+/** Ile rys rozchodzi się ze środka. */
+const CRACKS = 5;
+/** Okruchy przy jednym uderzeniu. */
+const CHIPS = 6;
 /** Serwer odrzuca wynik szybszy niż balance.minigameMinMs (1,5 s). Szybkie tapanie mieści się w ~1 s, więc wynik czeka. */
 const MIN_DONE_MS = 1600;
+
+const SHADOW = 'var(--px-shadow, 4px 4px 0 #000)';
+const HEAD_FONT = 'var(--px-font-head, var(--px-font, ui-monospace, Menlo, Consolas, monospace))';
+// Style tylko tej minigierki (prefiks skl-), wstrzykiwane przy montowaniu i usuwane w sprzątaniu.
+// Animacje przez `transform` (pojedyncze `translate`/`scale` wymagają iOS 14.5+).
+const CSS = `
+.skl { font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); font-synthesis:none; position:absolute; inset:0;
+  display:flex; flex-direction:column; gap:10px; padding:10px; box-sizing:border-box; }
+.skl-head { flex:none; display:flex; align-items:center; gap:12px; }
+.skl-count { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:112px; height:92px; padding:0 8px;
+  box-sizing:border-box; background:var(--me, #FFB000); color:var(--bg, #140D06); border:4px solid #000; box-shadow:${SHADOW}; font-weight:bold; }
+.skl-count small { font-size:12px; letter-spacing:1px; margin-bottom:6px; }
+.skl-count b { font-family:${HEAD_FONT}; font-size:64px; line-height:.75; white-space:nowrap; }
+.skl-count b span { font-size:.55em; }
+.skl-count.ok { background:var(--green, #2E8B57); color:var(--ink, #F3E6C8); }
+.skl-count.pop { animation:skl-pop .15s steps(2); }
+.skl-side { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.skl-tip { font-size:20px; font-weight:bold; color:var(--ink, #F3E6C8); line-height:1.2; }
+.skl-pips { display:flex; gap:4px; }
+.skl-pips i { flex:1; height:16px; max-width:30px; background:var(--bg-3, #2A1C0E); border:2px solid #000; }
+.skl-pips i.on { background:var(--me, #FFB000); }
+.skl-stage { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; touch-action:none;
+  -webkit-tap-highlight-color:transparent; cursor:pointer; }
+.skl-rock { width:min(92%, 120vh); max-height:100%; image-rendering:pixelated; shape-rendering:crispEdges; overflow:visible; }
+.skl-rock.hit { animation:skl-hit .2s steps(3); }
+.skl-rock g { transition:transform .35s steps(5); transform-box:fill-box; transform-origin:50% 100%; }
+.skl-rock.broken .skl-l { transform:translate(-1px, 0) rotate(-5deg); }
+.skl-rock.broken .skl-r { transform:translate(1px, 0) rotate(5deg); }
+.skl-chip { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; background:var(--dim, #A67C4E); box-shadow:3px 3px 0 #000;
+  pointer-events:none; animation:skl-fly .45s steps(6) forwards; }
+@keyframes skl-hit { 33% { transform:translate(-6px, 3px) scale(.95); } 66% { transform:translate(5px, -2px) scale(.98); } }
+@keyframes skl-pop { 50% { transform:scale(1.12); } }
+@keyframes skl-fly { to { transform:translate(var(--dx), var(--dy)); opacity:0; } }
+`;
+
+/** Kolory skały (paleta pixel.css: kamień = chłodne szarości jak dotąd + kontur czarny). */
+const C = { out: '#000', hi: '#B9BEC6', base: '#8A8F98', mid: '#6E737C', lo: '#4E525A', crack: '#140D06' };
 
 export const skala: MinigameDef = {
   id: 'skala',
@@ -18,67 +61,182 @@ export const skala: MinigameDef = {
     let doneTimer: ReturnType<typeof setTimeout> | null = null;
     root.innerHTML = '';
 
-    const info = document.createElement('div');
-    info.className = 'mg-info';
+    const style = document.createElement('style');
+    style.textContent = CSS;
+    const wrap = document.createElement('div');
+    wrap.className = 'skl';
+    wrap.innerHTML = `<div class="skl-head">
+        <div class="skl-count"><small>UDERZENIA</small><b></b></div>
+        <div class="skl-side"><div class="skl-tip">Tapnij skałę, aż pęknie</div><div class="skl-pips"></div></div>
+      </div>
+      <div class="skl-stage"></div>`;
+    root.append(style, wrap);
+    const q = <T extends Element>(sel: string): T => {
+      const el = wrap.querySelector<T>(sel);
+      if (!el) throw new Error(`skala: brak ${sel}`);
+      return el;
+    };
+    const countBox = q<HTMLDivElement>('.skl-count');
+    const countNum = q<HTMLElement>('.skl-count b');
+    const tip = q<HTMLDivElement>('.skl-tip');
+    const pipsBox = q<HTMLDivElement>('.skl-pips');
+    const stage = q<HTMLDivElement>('.skl-stage');
+    const pips: HTMLElement[] = [];
+    for (let i = 0; i < need; i++) { const p = document.createElement('i'); pips.push(p); pipsBox.append(p); }
+
+    // --- kształt skały: głaz z płaskim spodem i nierównym, przechylonym czubkiem (ctx.rng), schodkowy jak pixel art
+    const TOP = 2 + Math.floor(ctx.rng() * 2);
+    const lean = (ctx.rng() - 0.5) * 6;
+    const raw: number[] = [];
+    for (let y = 0; y < H; y++) raw.push(ctx.rng() - 0.5);
+    const inside: boolean[][] = [];
+    for (let y = 0; y < H; y++) {
+      const row: boolean[] = [];
+      const t = (y - TOP) / (H - 1 - TOP);
+      let half = -1;
+      if (t >= 0) {
+        const k = t < 0.55 ? Math.sqrt(1 - ((0.55 - t) / 0.55) ** 2) : 1 - ((t - 0.55) / 0.45) ** 4 * 0.3;
+        const noise = ((raw[y - 1] ?? 0) + (raw[y] ?? 0) + (raw[y + 1] ?? 0)) / 3;
+        half = Math.round(k * (W / 2 - 1.5) + noise * 1.6);
+      }
+      const mid = W / 2 + Math.round(lean * (1 - Math.max(0, t)));
+      for (let x = 0; x < W; x++) row.push(x >= mid - half && x < mid + half);
+      inside.push(row);
+    }
+    const isIn = (x: number, y: number): boolean => inside[y]?.[x] ?? false;
+
+    // --- rysy: losowe błądzenie od środka na zewnątrz, kratka po kratce
+    const crackSteps: [number, number][][] = [];
+    const cx = Math.floor(W / 2), cy = Math.floor((H + TOP) / 2);
+    for (let i = 0; i < CRACKS; i++) {
+      let a = (i / CRACKS) * Math.PI * 2 + ctx.rng() * 0.8;
+      let fx = cx, fy = cy;
+      const path: [number, number][] = [];
+      for (let s = 0; s < 20; s++) {
+        a += (ctx.rng() - 0.5) * 1.1; // zygzak: kierunek błądzi
+        fx += Math.cos(a); fy += Math.sin(a);
+        const x = Math.round(fx), y = Math.round(fy);
+        // Rysa kończy się przed konturem (kontur zostaje czarny).
+        if (!isIn(x, y) || !isIn(x + 1, y) || !isIn(x - 1, y) || !isIn(x, y + 1) || !isIn(x, y - 1)) break;
+        const last = path[path.length - 1];
+        if (!last || last[0] !== x || last[1] !== y) path.push([x, y]);
+      }
+      crackSteps.push(path);
+    }
+    // Kolejność odsłaniania: rysy rosną równo, wszystkie naraz od środka.
+    const crackOrder: [number, number][] = [];
+    for (let s = 0; s < 20; s++) for (const p of crackSteps) { const c = p[s]; if (c) crackOrder.push(c); }
+
+    // --- rysowanie: dwie połówki (lewa / prawa) w osobnych grupach, żeby na końcu się rozjechały
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 200 200');
-    svg.style.cssText = 'position:absolute; left:50%; top:52%; width:min(80%, 60vh); translate:-50% -50%; touch-action:none; transition:scale .06s;';
-    const rock = document.createElementNS(NS, 'polygon');
-    rock.setAttribute('points', '30,150 22,95 55,40 110,22 160,48 182,105 165,160 95,182');
-    rock.setAttribute('fill', '#8A8F98');
-    rock.setAttribute('stroke', '#5b5f66');
-    rock.setAttribute('stroke-width', '6');
-    svg.append(rock);
-
-    // Rysy: losowe łamane od środka, odsłaniane z każdym uderzeniem.
-    const cracks: SVGPolylineElement[] = [];
-    for (let i = 0; i < CRACKS; i++) {
-      const a = (i / CRACKS) * Math.PI * 2 + ctx.rng() * 0.6;
-      const pts: string[] = ['100,100'];
-      for (let s = 1; s <= 3; s++) {
-        const r = 24 * s + ctx.rng() * 10;
-        const j = (ctx.rng() - 0.5) * 0.5;
-        pts.push(`${(100 + Math.cos(a + j) * r).toFixed(1)},${(100 + Math.sin(a + j) * r).toFixed(1)}`);
+    svg.setAttribute('viewBox', `-1 -1 ${W + 2} ${H + 2}`);
+    svg.setAttribute('class', 'skl-rock');
+    const gl = document.createElementNS(NS, 'g');
+    gl.setAttribute('class', 'skl-l');
+    const gr = document.createElementNS(NS, 'g');
+    gr.setAttribute('class', 'skl-r');
+    svg.append(gl, gr);
+    // Linia podziału lekko zygzakiem (kolumna zależna od wiersza).
+    const splitX = (y: number): number => cx + (y % 4 < 2 ? 0 : 1);
+    const rect = (g: SVGGElement, x: number, y: number, w: number, fill: string): SVGRectElement => {
+      const r = document.createElementNS(NS, 'rect');
+      r.setAttribute('x', String(x)); r.setAttribute('y', String(y));
+      r.setAttribute('width', String(w)); r.setAttribute('height', '1');
+      r.setAttribute('fill', fill);
+      g.append(r);
+      return r;
+    };
+    const shade = (x: number, y: number): string => {
+      if (!isIn(x, y)) {
+        const edge = isIn(x - 1, y) || isIn(x + 1, y) || isIn(x, y - 1) || isIn(x, y + 1);
+        return edge ? C.out : '';
       }
-      const pl = document.createElementNS(NS, 'polyline');
-      pl.setAttribute('points', pts.join(' '));
-      pl.setAttribute('fill', 'none');
-      pl.setAttribute('stroke', '#1f150b');
-      pl.setAttribute('stroke-width', '5');
-      pl.setAttribute('stroke-linejoin', 'round');
-      pl.style.display = 'none';
-      cracks.push(pl);
-      svg.append(pl);
+      if (!isIn(x, y - 1) || !isIn(x - 1, y)) return C.hi;
+      if (!isIn(x, y + 2) || !isIn(x + 2, y)) return C.lo;
+      if (!isIn(x, y + 3) || !isIn(x + 3, y)) return C.mid;
+      return ctx.rng() < 0.12 ? C.mid : C.base;
+    };
+    for (let y = -1; y <= H; y++) {
+      // Sąsiednie kratki w tym samym kolorze łączymy w jeden prostokąt (mniej elementów).
+      let runX = -1, runC = '', runG: SVGGElement = gl;
+      const flush = (endX: number): void => { if (runC) rect(runG, runX, y, endX - runX, runC); runC = ''; };
+      for (let x = -1; x <= W; x++) {
+        const c = shade(x, y);
+        const g = x < splitX(y) ? gl : gr;
+        if (c !== runC || g !== runG) { flush(x); runX = x; runC = c; runG = g; }
+      }
+      flush(W + 1);
     }
-    root.append(info, svg);
-    const showInfo = (): void => { info.textContent = `Uderzenia: ${hits} / ${need}`; };
+    const crackRects = crackOrder.map(([x, y]) => {
+      const r = rect(x < splitX(y) ? gl : gr, x, y, 1, C.crack);
+      r.style.display = 'none';
+      return r;
+    });
+    stage.append(svg);
 
-    let bounce: ReturnType<typeof setTimeout> | null = null;
+    const show = (): void => {
+      countNum.innerHTML = `${hits}<span>/${need}</span>`;
+      pips.forEach((p, i) => p.classList.toggle('on', i < hits));
+      const visible = Math.round((hits / need) * crackRects.length);
+      crackRects.forEach((r, i) => { r.style.display = i < visible ? '' : 'none'; });
+    };
+    const restart = (el: Element, cls: string): void => {
+      el.classList.remove(cls);
+      void el.getBoundingClientRect(); // restart animacji
+      el.classList.add(cls);
+    };
+    const chips = (px: number, py: number, n: number, spread: number): void => {
+      for (let i = 0; i < n; i++) {
+        const d = document.createElement('i');
+        d.className = 'skl-chip';
+        const a = ctx.rng() * Math.PI * 2;
+        const r = spread * (0.5 + ctx.rng() * 0.7);
+        d.style.left = `${px}px`;
+        d.style.top = `${py}px`;
+        d.style.setProperty('--dx', `${Math.round(Math.cos(a) * r)}px`);
+        d.style.setProperty('--dy', `${Math.round(Math.sin(a) * r - spread * 0.3)}px`);
+        if (ctx.rng() < 0.4) d.style.background = C.base;
+        stage.append(d);
+      }
+    };
+
     const onTap = (e: PointerEvent): void => {
       e.preventDefault();
       if (hits >= need) return;
       hits++;
-      ctx.buzz(15);
-      const visible = Math.floor((hits / need) * CRACKS);
-      cracks.forEach((c, i) => { c.style.display = i < visible ? '' : 'none'; });
-      svg.style.scale = '0.94';
-      if (bounce !== null) clearTimeout(bounce);
-      bounce = setTimeout(() => { svg.style.scale = '1'; bounce = null; }, 60);
+      const sb = stage.getBoundingClientRect();
+      const px = e.clientX - sb.left, py = e.clientY - sb.top;
+      restart(svg, 'hit');
+      restart(countBox, 'pop');
+      show();
       if (hits >= need) {
-        rock.setAttribute('fill', '#46A758');
-        info.textContent = 'ROZBITA!';
+        ctx.buzz([30, 30, 60]);
+        svg.classList.add('broken');
+        chips(sb.width / 2, sb.height / 2, CHIPS * 3, Math.min(sb.width, sb.height) * 0.5);
+        countBox.classList.add('ok');
+        tip.textContent = 'ROZBITA!';
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
         return;
       }
-      showInfo();
+      ctx.buzz(15);
+      chips(px, py, CHIPS, 70);
     };
-    svg.addEventListener('pointerdown', onTap);
-    showInfo();
+    const onAnimEnd = (e: AnimationEvent): void => {
+      const t = e.target;
+      if (t instanceof HTMLElement && t.classList.contains('skl-chip')) t.remove();
+      else if (t === svg) svg.classList.remove('hit');
+      else if (t === countBox) countBox.classList.remove('pop');
+    };
+    stage.addEventListener('pointerdown', onTap);
+    wrap.addEventListener('animationend', onAnimEnd);
+    show();
     return () => {
-      svg.removeEventListener('pointerdown', onTap);
-      if (bounce !== null) clearTimeout(bounce);
+      stage.removeEventListener('pointerdown', onTap);
+      wrap.removeEventListener('animationend', onAnimEnd);
       if (doneTimer !== null) clearTimeout(doneTimer);
+      style.remove();
+      wrap.remove();
     };
   },
 };
