@@ -1,0 +1,336 @@
+/*
+ * NORMA – wspólny styl pikselowy (TV, telefon, admin). Opis i zasady: public/assets/ui/STYL.md.
+ * Link w HTML (przed własnym <style>):  <link rel="stylesheet" href="assets/ui/pixel.css">
+ * Tokeny (--*) są globalne, komponenty mają prefiks .px-, a styl bazowy włącza się klasą .px-ui na <body>.
+ * Kolory = paleta grafik public/assets/_paleta.gpl. Zero zaokrągleń, zero rozmycia: twarde krawędzie i cienie.
+ */
+
+/* ------------------------------------------------------------------ fonty (SIL OFL, licencje obok plików) */
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('fonts/PixelifySans.woff2') format('woff2');
+  font-weight: 400 700; /* font zmienny: 400 tekst, 700 pogrubienie */
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Jersey 10';
+  src: url('fonts/Jersey10.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ tokeny */
+:root {
+  /* fonty: tekst (czytelny, polskie znaki) i nagłówki / liczby (wąski, gruby) */
+  --px-font: 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace;
+  --px-font-head: 'Jersey 10', 'Pixelify Sans', ui-monospace, Menlo, monospace;
+
+  /* paleta (_paleta.gpl) */
+  --bg: #140D06;        /* tło / kontur */
+  --bg-2: #1F150B;      /* wypełnienie paneli */
+  --bg-3: #2A1C0E;      /* tory pasków, wnętrza pól */
+  --line: #3A2A18;      /* ramki drugorzędne */
+  --ink: #F3E6C8;       /* tekst / papier */
+  --dim: #A67C4E;       /* tekst drugorzędny */
+  --amber: #FFB000;     /* akcent */
+  --gold: #FFD34D;      /* złoto / światło */
+  --fire: #FF7A1A;      /* ogień, „ciepło” */
+  --red: #C8372D;       /* czerwień Partii */
+  --red-dark: #7A1F19;  /* czerwień ciemna */
+  --green: #2E8B57;     /* choinka – „dobrze” */
+  --green-dark: #1F5E3B;
+  --ice: #A9D3F0;
+  --water: #3E7DB8;     /* „zimno” */
+  --snow: #DCE7F1;
+  --coal: #2B2B2B;
+  --black: #000;
+  --me: var(--amber);   /* kolor gracza – ustawia klient (style.setProperty('--me', hex)) */
+
+  /* siatka: wszystko w wielokrotnościach jednego „piksela” interfejsu */
+  --px: 4px;
+  --px-bw: var(--px);                               /* grubość ramki */
+  --px-shadow: var(--px) var(--px) 0 var(--black);  /* twardy cień, bez rozmycia */
+  --px-shadow-sm: calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--black);
+  --px-bevel: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 rgba(0, 0, 0, .28), inset var(--px) var(--px) 0 rgba(255, 255, 255, .28);
+}
+
+/* ------------------------------------------------------------------ baza (opt-in: <body class="px-ui">) */
+.px-ui {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--px-font);
+  font-size: 18px;
+  line-height: 1.3;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-synthesis: none;
+}
+.px-ui *, .px-ui *::before, .px-ui *::after { border-radius: 0 !important; }
+.px-ui button, .px-ui input, .px-ui select, .px-ui textarea { font-family: inherit; }
+.px-ui :focus-visible { outline: var(--px) solid var(--amber); outline-offset: 2px; }
+.px-ui kbd { font-family: var(--px-font); background: var(--bg-3); color: var(--ink); border: 2px solid var(--line); padding: 0 4px; box-shadow: var(--px-shadow-sm); }
+.px-ui ::selection { background: var(--amber); color: var(--bg); }
+
+/* grafiki zawsze ostre (sprite'y 1:1 skalowane ×2, ×3…) */
+canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixelated; }
+
+/* ------------------------------------------------------------------ utility */
+/* Schodkowe rogi (1 „piksel” wycięty w każdym rogu). UWAGA: clip-path obcina też box-shadow –
+   cień daj rodzicowi przez .px-drop (filter), a nie temu samemu elementowi. --px-c = wielkość schodka. */
+.px-notch {
+  --px-c: var(--px);
+  clip-path: polygon(
+    0 var(--px-c), var(--px-c) var(--px-c), var(--px-c) 0,
+    calc(100% - var(--px-c)) 0, calc(100% - var(--px-c)) var(--px-c), 100% var(--px-c),
+    100% calc(100% - var(--px-c)), calc(100% - var(--px-c)) calc(100% - var(--px-c)), calc(100% - var(--px-c)) 100%,
+    var(--px-c) 100%, var(--px-c) calc(100% - var(--px-c)), 0 calc(100% - var(--px-c)));
+}
+/* Dwa schodki (większe elementy: przyciski na telefonie, panele na TV). */
+.px-notch-2 {
+  --px-c: var(--px);
+  clip-path: polygon(
+    0 calc(var(--px-c) * 2), var(--px-c) calc(var(--px-c) * 2), var(--px-c) var(--px-c), calc(var(--px-c) * 2) var(--px-c), calc(var(--px-c) * 2) 0,
+    calc(100% - var(--px-c) * 2) 0, calc(100% - var(--px-c) * 2) var(--px-c), calc(100% - var(--px-c)) var(--px-c), calc(100% - var(--px-c)) calc(var(--px-c) * 2), 100% calc(var(--px-c) * 2),
+    100% calc(100% - var(--px-c) * 2), calc(100% - var(--px-c)) calc(100% - var(--px-c) * 2), calc(100% - var(--px-c)) calc(100% - var(--px-c)), calc(100% - var(--px-c) * 2) calc(100% - var(--px-c)), calc(100% - var(--px-c) * 2) 100%,
+    calc(var(--px-c) * 2) 100%, calc(var(--px-c) * 2) calc(100% - var(--px-c)), var(--px-c) calc(100% - var(--px-c)), var(--px-c) calc(100% - var(--px-c) * 2), 0 calc(100% - var(--px-c) * 2));
+}
+/* Twardy cień przez filtr: działa razem z .px-notch na dziecku (cień idzie po wyciętym kształcie). */
+.px-drop { filter: drop-shadow(var(--px) var(--px) 0 var(--black)); }
+/* Szachownica 2×2 (dithering) – półcień bez przezroczystości, np. tło pod panelem. */
+.px-dither {
+  background-image: conic-gradient(rgba(0, 0, 0, .35) 25%, transparent 0 50%, rgba(0, 0, 0, .35) 0 75%, transparent 0);
+  background-size: calc(var(--px) * 2) calc(var(--px) * 2);
+}
+.px-head { font-family: var(--px-font-head); font-weight: 400; letter-spacing: .06em; }
+.px-dim { color: var(--dim); }
+/* Kwadracik koloru gracza (lista graczy, tabela wyników). Kolor: style.background albo --me. */
+.px-swatch { display: inline-block; flex: none; width: 1em; height: 1em; background: var(--me); border: calc(var(--px) / 2) solid var(--black); box-shadow: var(--px-shadow-sm); vertical-align: middle; }
+
+/* ------------------------------------------------------------------ .px-title – nagłówek */
+.px-title {
+  margin: 0;
+  font-family: var(--px-font-head);
+  font-weight: 400;
+  font-size: 2em;
+  line-height: 1;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  text-shadow: calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--red-dark), var(--px) var(--px) 0 var(--black);
+}
+.px-title--sm { font-size: 1.4em; text-shadow: calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--black); }
+
+/* ------------------------------------------------------------------ .px-btn – przycisk */
+.px-btn {
+  --btn-bg: var(--amber);
+  --btn-ink: var(--bg);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  min-height: 44px;
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  font-family: var(--px-font-head);
+  font-weight: 400;
+  font-size: 1.25em;
+  line-height: 1;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--btn-ink);
+  background: var(--btn-bg);
+  border: var(--px-bw) solid var(--black);
+  border-radius: 0;
+  box-shadow: var(--px-bevel), var(--px-shadow);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.px-btn:hover { filter: brightness(1.08); }
+/* wciśnięty: zjeżdża o 2 px, cień się kurczy (.down-pressed / .is-down dla przycisków z pointerdown) */
+.px-btn:active, .px-btn.is-down, .px-btn.down-pressed {
+  transform: translate(calc(var(--px) / 2), calc(var(--px) / 2));
+  box-shadow: inset var(--px) var(--px) 0 rgba(0, 0, 0, .28), var(--px-shadow-sm);
+  filter: none;
+}
+.px-btn:disabled, .px-btn.is-off {
+  --btn-bg: var(--line);
+  --btn-ink: var(--dim);
+  cursor: default;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+  background-image: conic-gradient(rgba(0, 0, 0, .25) 25%, transparent 0 50%, rgba(0, 0, 0, .25) 0 75%, transparent 0);
+  background-size: calc(var(--px) * 2) calc(var(--px) * 2);
+}
+.px-btn--alt { --btn-bg: var(--line); --btn-ink: var(--ink); }
+.px-btn--danger { --btn-bg: var(--red); --btn-ink: var(--ink); }
+.px-btn--good { --btn-bg: var(--green); --btn-ink: var(--ink); }
+.px-btn--me { --btn-bg: var(--me); --btn-ink: var(--bg); }
+.px-btn--sm { min-height: 32px; font-size: 1em; padding: var(--px) calc(var(--px) * 2); box-shadow: var(--px-shadow-sm); }
+.px-btn--sm:active, .px-btn--sm.is-down { box-shadow: none; }
+.px-btn--block { display: flex; width: 100%; }
+.px-btn.is-sel { outline: var(--px) solid var(--ink); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ .px-panel – okno / ramka */
+.px-panel {
+  background: var(--bg-2);
+  color: var(--ink);
+  border: var(--px-bw) solid var(--line);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 calc(var(--px) / 2) var(--black), var(--px-shadow);
+  padding: calc(var(--px) * 3) calc(var(--px) * 4);
+}
+.px-panel--accent { border-color: var(--amber); }
+.px-panel--red { border-color: var(--red); }
+.px-panel--glass { background: rgba(20, 13, 6, .9); } /* nad planszą (HUD TV) */
+/* Pasek tytułowy panelu: <div class="px-panel"><div class="px-panel__head">TYTUŁ</div>…</div> */
+.px-panel__head {
+  margin: calc(var(--px) * -3) calc(var(--px) * -4) calc(var(--px) * 3);
+  padding: var(--px) calc(var(--px) * 4);
+  background: var(--line);
+  color: var(--amber);
+  font-family: var(--px-font-head);
+  font-size: 1.2em;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-bottom: calc(var(--px) / 2) solid var(--black);
+}
+.px-panel--accent > .px-panel__head { background: var(--amber); color: var(--bg); }
+.px-panel--red > .px-panel__head { background: var(--red); color: var(--ink); }
+
+/* ------------------------------------------------------------------ .px-card – kartka papieru (karta zdarzenia, dekret) */
+.px-card {
+  background: var(--ink);
+  color: var(--bg);
+  border: var(--px-bw) solid var(--black);
+  border-radius: 0;
+  box-shadow: inset calc(var(--px) * -1) calc(var(--px) * -1) 0 #D8C7A0, var(--px-shadow);
+  padding: calc(var(--px) * 4);
+}
+.px-card .px-title { color: var(--red); text-shadow: calc(var(--px) / 2) calc(var(--px) / 2) 0 rgba(0, 0, 0, .25); }
+.px-card--stamp { border-top: calc(var(--px) * 3) solid var(--red); }
+
+/* ------------------------------------------------------------------ .px-bar – pasek z kreskami (miernik) */
+/* <div class="px-bar"><div class="px-bar__fill" style="width:40%"></div><div class="px-bar__mark" style="left:70%"></div></div> */
+.px-bar {
+  --bar-h: calc(var(--px) * 5);
+  --bar-fill: var(--amber);
+  position: relative;
+  height: var(--bar-h);
+  background: var(--bg-3);
+  border: calc(var(--px) / 2) solid var(--black);
+  border-radius: 0;
+  box-shadow: inset 0 var(--px) 0 rgba(0, 0, 0, .45), var(--px-shadow-sm);
+}
+.px-bar__fill {
+  height: 100%;
+  background-color: var(--bar-fill);
+  /* segmenty co 3 „piksele” + jasna górna krawędź = pasek z klocków */
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .3) 0 var(--px), transparent var(--px)),
+    repeating-linear-gradient(90deg, transparent 0 calc(var(--px) * 3), rgba(0, 0, 0, .3) calc(var(--px) * 3) calc(var(--px) * 4));
+  transition: width .3s steps(6), background-color .3s;
+}
+.px-bar--good { --bar-fill: var(--green); }
+.px-bar--warm { --bar-fill: var(--fire); }
+.px-bar--cold { --bar-fill: var(--water); }
+.px-bar--bad { --bar-fill: var(--red); }
+.px-bar__mark {
+  position: absolute;
+  top: calc(var(--px) * -1.5);
+  bottom: calc(var(--px) * -1.5);
+  width: var(--px);
+  margin-left: calc(var(--px) / -2);
+  background: var(--ink);
+  box-shadow: 0 0 0 calc(var(--px) / 2) var(--black);
+}
+.px-bar__mark.is-hit { background: var(--gold); }
+
+/* ------------------------------------------------------------------ .px-badge – plakietka */
+.px-badge {
+  display: inline-block;
+  padding: 0 calc(var(--px) * 1.5);
+  font-family: var(--px-font-head);
+  font-size: .9em;
+  line-height: 1.35;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bg);
+  background: var(--amber);
+  border: calc(var(--px) / 2) solid var(--black);
+  border-radius: 0;
+  box-shadow: var(--px-shadow-sm);
+}
+.px-badge--red { background: var(--red); color: var(--ink); }
+.px-badge--good { background: var(--green); color: var(--ink); }
+.px-badge--dim { background: var(--line); color: var(--ink); }
+.px-badge--me { background: var(--me); color: var(--bg); }
+
+/* ------------------------------------------------------------------ .px-input – pole tekstowe */
+.px-input {
+  width: 100%;
+  min-height: 44px;
+  padding: calc(var(--px) * 2) calc(var(--px) * 3);
+  font-family: var(--px-font);
+  font-size: 1.2em;
+  color: var(--ink);
+  background: #0B0703;
+  border: var(--px-bw) solid var(--dim);
+  border-radius: 0;
+  box-shadow: inset var(--px) var(--px) 0 var(--black);
+  outline: none;
+  caret-color: var(--amber);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.px-input::placeholder { color: var(--dim); opacity: .7; }
+.px-input:focus { border-color: var(--amber); }
+.px-input:disabled { opacity: .5; }
+.px-input--sm { min-height: 32px; width: auto; font-size: 1em; padding: 2px var(--px); box-shadow: inset calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--black); border-width: calc(var(--px) / 2); }
+
+/* ------------------------------------------------------------------ .px-toast – komunikat */
+/* <div class="px-toast px-toast--warn"><span class="px-toast__ico">⚠️</span><span>tekst</span></div> */
+.px-toast {
+  --toast-c: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--px) * 3);
+  padding: calc(var(--px) * 2) calc(var(--px) * 4) calc(var(--px) * 2) calc(var(--px) * 2);
+  background: var(--bg);
+  color: var(--ink);
+  border: var(--px-bw) solid var(--black);
+  border-left: calc(var(--px) * 3) solid var(--toast-c);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 calc(var(--px) / 2) var(--line), var(--px-shadow);
+  font-family: var(--px-font);
+  font-weight: 700;
+  text-shadow: calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--black);
+}
+.px-toast__ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  font-size: .9em;
+  background: var(--bg-3);
+  border: calc(var(--px) * .75) solid var(--toast-c);
+  text-shadow: none;
+}
+.px-toast--warn { --toast-c: var(--red); }
+.px-toast--good { --toast-c: var(--green); }
+/* Wjazd schodkowy (steps) – ruch „klatkami” jak w starych grach. */
+.px-toast--in { animation: px-toast-in .3s steps(5) both; }
+@keyframes px-toast-in { from { transform: translateX(-110%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .px-toast--in { animation: none; } }
+
+/* ------------------------------------------------------------------ tabela (admin, wyniki) */
+.px-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.px-table th { font-family: var(--px-font-head); font-weight: 400; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: left; border-bottom: calc(var(--px) / 2) solid var(--amber); padding: 2px calc(var(--px) * 1.5); }
+.px-table td { padding: 2px calc(var(--px) * 1.5); border-bottom: 2px dotted var(--line); }
