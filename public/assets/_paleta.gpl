@@ -1,0 +1,31 @@
+GIMP Palette
+Name: NORMA
+Columns: 8
+#
+ 20  13   6	tło / kontur
+243 230 200	tekst / papier
+255 176   0	akcent
+200  55  45	czerwień Partii
+122  31  25	czerwień ciemna
+232 240 247	śnieg jasny
+220 231 241	śnieg
+201 214 227	śnieg cień
+169 211 240	lód
+ 62 125 184	woda
+183 168 148	droga
+143 129 112	droga cień
+107 111 120	skała
+ 46 139  87	choinka
+ 31  94  59	choinka cień
+ 90  58  34	drewno ciemne
+139  90  43	drewno
+176 122  69	drewno jasne
+107  46  42	cegła cień
+140  59  51	cegła
+255 122  26	ogień
+255 211  77	złoto / światło
+242 201 160	skóra
+ 43  43  43	węgiel
+255 255 255	biel
+255   0 255	KOLOR GRACZA (magenta)
+180   0 180	KOLOR GRACZA cień

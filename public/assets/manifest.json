@@ -1,22 +1,262 @@
 {
   "_opis": "Spis grafik. anchor = piksel trafiający w środek pola (obiekty wielopolowe: środek podstawy). tint = magenta → kolor gracza/właściciela. label = podpis pod obiektem na mapie. Zasady: docs/assets.md.",
-  "tile": [32, 16],
+  "tile": [
+    32,
+    16
+  ],
   "sprites": {
-    "ground.snow_a": { "file": "tiles/snow_a.png", "anchor": [16, 8] },
-    "ground.snow_b": { "file": "tiles/snow_b.png", "anchor": [16, 8] },
-    "ground.road":   { "file": "tiles/road.png",   "anchor": [16, 8] },
-    "ground.ice":    { "file": "tiles/ice.png",    "anchor": [16, 8] },
-    "ground.rock":   { "file": "tiles/rock.png",   "anchor": [16, 8] },
-    "tree":          { "file": "objects/tree.png", "anchor": [16, 44] },
-    "zaspa":         { "file": "objects/zaspa.png", "anchor": [16, 16] },
-    "skrzynka":      { "file": "objects/skrzynka.png", "anchor": [12, 20], "label": "SKRZYNKA" },
-    "kopalnia":      { "file": "objects/kopalnia.png",   "anchor": [32, 56], "label": "KOPALNIA" },
-    "kotlownia":     { "file": "objects/kotlownia.png",  "anchor": [32, 56], "label": "KOTŁOWNIA" },
-    "pakowalnia":    { "file": "objects/pakowalnia.png", "anchor": [32, 56], "label": "PAKOWALNIA" },
-    "magazyn":       { "file": "objects/magazyn.png",    "anchor": [32, 56], "label": "STOS MIKOŁAJA" },
-    "dacza":         { "file": "objects/dacza.png", "anchor": [16, 32], "tint": true },
-    "elf":           { "file": "chars/elf.png", "anchor": [8, 23], "tint": true },
-    "item.coal":     { "file": "items/coal.png", "anchor": [4, 8] },
-    "item.gift":     { "file": "items/gift.png", "anchor": [4, 8] }
+    "ground.snow_a": {
+      "file": "tiles/snow_a.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "ground.snow_b": {
+      "file": "tiles/snow_b.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "ground.road": {
+      "file": "tiles/road.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "ground.ice": {
+      "file": "tiles/ice.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "ground.rock": {
+      "file": "tiles/rock.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "tree": {
+      "file": "objects/tree.png",
+      "anchor": [
+        16,
+        44
+      ]
+    },
+    "zaspa": {
+      "file": "objects/zaspa.png",
+      "anchor": [
+        16,
+        16
+      ]
+    },
+    "skrzynka": {
+      "file": "objects/skrzynka.png",
+      "anchor": [
+        12,
+        20
+      ],
+      "label": "SKRZYNKA"
+    },
+    "kopalnia": {
+      "file": "objects/kopalnia.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "KOPALNIA"
+    },
+    "kotlownia": {
+      "file": "objects/kotlownia.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "KOTŁOWNIA"
+    },
+    "pakowalnia": {
+      "file": "objects/pakowalnia.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "PAKOWALNIA"
+    },
+    "magazyn": {
+      "file": "objects/magazyn.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
+    "dacza": {
+      "file": "objects/dacza.png",
+      "anchor": [
+        16,
+        32
+      ],
+      "tint": true
+    },
+    "elf": {
+      "file": "chars/elf.png",
+      "anchor": [
+        8,
+        23
+      ],
+      "tint": true
+    },
+    "item.coal": {
+      "file": "items/coal.png",
+      "anchor": [
+        4,
+        8
+      ]
+    },
+    "item.gift": {
+      "file": "items/gift.png",
+      "anchor": [
+        4,
+        8
+      ]
+    },
+    "ground.przerebel": {
+      "file": "tiles/przerebel.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "ground.slizgawica": {
+      "file": "tiles/slizgawica.png",
+      "anchor": [
+        16,
+        8
+      ]
+    },
+    "stos_0": {
+      "file": "objects/stos_0.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
+    "stos_1": {
+      "file": "objects/stos_1.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
+    "stos_2": {
+      "file": "objects/stos_2.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
+    "stos_3": {
+      "file": "objects/stos_3.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "STOS MIKOŁAJA"
+    },
+    "kotlownia_piec": {
+      "file": "objects/kotlownia_piec.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "KOTŁOWNIA"
+    },
+    "pakowalnia_tasma": {
+      "file": "objects/pakowalnia_tasma.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "PAKOWALNIA"
+    },
+    "pakowalnia_awaria": {
+      "file": "objects/pakowalnia_awaria.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "PAKOWALNIA"
+    },
+    "kopalnia_kilof": {
+      "file": "objects/kopalnia_kilof.png",
+      "anchor": [
+        32,
+        56
+      ],
+      "label": "KOPALNIA"
+    },
+    "icon.pogoda_mroz": {
+      "file": "icons/pogoda_mroz.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.pogoda_zamiec": {
+      "file": "icons/pogoda_zamiec.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.pogoda_odwilz": {
+      "file": "icons/pogoda_odwilz.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.wegiel": {
+      "file": "icons/wegiel.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.prezent": {
+      "file": "icons/prezent.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.cieplo": {
+      "file": "icons/cieplo.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.worek": {
+      "file": "icons/worek.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.kilof": {
+      "file": "icons/kilof.png",
+      "anchor": [
+        8,
+        8
+      ]
+    }
   }
 }

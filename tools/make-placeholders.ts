@@ -37,6 +37,13 @@ class Img {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     this.px.set(rgba(hex), (y * this.w + x) * 4);
   }
+  /** Piksel półprzezroczysty (szablony z siatką). alpha 0–255. */
+  setA(x: number, y: number, hex: string, alpha: number): void {
+    x = Math.round(x); y = Math.round(y);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const [r, g, b] = rgba(hex);
+    this.px.set([r ?? 0, g ?? 0, b ?? 0, alpha], (y * this.w + x) * 4);
+  }
   get(x: number, y: number): number { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.px[(y * this.w + x) * 4 + 3]! : 0; }
   rect(x: number, y: number, w: number, h: number, hex: string): void { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, hex); }
   poly(pts: [number, number][], hex: string): void {
@@ -111,11 +118,11 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   img.rect(42, 62, 6, 6, '#D7263D'); img.rect(44, 62, 2, 6, '#FFD34D'); img.rect(14, 63, 6, 5, '#3E8ED0');
   img.outline(edge); sprites['objects/pakowalnia.png'] = img;
 }
-{ // magazyn Partii: szary beton, czerwona gwiazda
+{ // (stary magazyn – zastąpiony przez stos_*; zostawiony tylko jako wzór)
   const { img, edge } = building({ wallL: '#7D7F86', wallR: '#9A9DA5', roof: '#C8372D', edge: '#2A2A2E', H: 26 });
   img.poly([[32, 14], [36, 20], [32, 26], [28, 20]], '#FFD34D');
   img.rect(22, 58, 20, 13, '#4A4C52'); img.rect(22, 63, 20, 1, '#2A2A2E');
-  img.outline(edge); sprites['objects/magazyn.png'] = img;
+  img.outline(edge); void img;
 }
 { // dacza 1x1: 32x40, stopa w (16, 32). Dach w magencie = kolor właściciela.
   const img = new Img(32, 40);
@@ -164,6 +171,112 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   img.outline('#9FB3C8');
   sprites['objects/zaspa.png'] = img;
 }
+
+// ================================================================ grafiki z planu gry (docs/PROJEKT.md)
+
+{ // kafle: przerębel (woda po pęknięciu lodu) i ślizgawica (błyszczący lód) – 32x16, środek (16, 8)
+  const water = new Img(32, 16); diamond(water, 16, 8, 32, 16, '#2E5E8C'); diamond(water, 16, 8, 26, 12, '#3E7DB8');
+  water.rect(10, 7, 5, 1, '#9FD3FF'); water.rect(18, 9, 4, 1, '#9FD3FF');
+  sprites['tiles/przerebel.png'] = water;
+  const slide = new Img(32, 16); diamond(slide, 16, 8, 32, 16, '#BFE3F7'); diamond(slide, 16, 8, 26, 12, '#DFF3FF');
+  for (const [x, y] of [[9, 6], [15, 8], [21, 7]] as const) slide.rect(x, y, 3, 1, '#FFFFFF');
+  sprites['tiles/slizgawica.png'] = slide;
+}
+
+{ // STOS MIKOŁAJA w 4 etapach (2x2 pola, 64x72, środek podstawy 32,56): pusta platforma → góra prezentów
+  const GIFTS: [number, number, string][] = [
+    [22, 46, '#D7263D'], [34, 48, '#3E8ED0'], [28, 40, '#46A758'], [40, 42, '#F5C518'], [16, 42, '#8E4EC6'],
+    [26, 34, '#E93D82'], [36, 36, '#D7263D'], [31, 28, '#3E8ED0'], [20, 36, '#F76B15'], [42, 32, '#46A758'], [31, 22, '#F5C518'],
+  ];
+  const counts = [0, 3, 7, 11];
+  counts.forEach((n, stage) => {
+    const img = new Img(64, 72);
+    diamond(img, 32, 56, 64, 32, '#6B4A2B');           // drewniany podest
+    diamond(img, 32, 56, 56, 28, '#8B5E34');
+    img.rect(52, 26, 2, 30, '#3A2A18'); img.poly([[54, 26], [62, 29], [54, 32]], '#C8372D'); // flaga Partii
+    for (const [x, y, c] of GIFTS.slice(0, n)) { img.rect(x, y, 8, 7, c); img.rect(x + 3, y, 2, 7, '#FFD34D'); img.rect(x, y + 3, 8, 1, '#FFD34D'); }
+    img.outline('#2A1A0C');
+    sprites[`objects/stos_${stage}.png`] = img;
+  });
+}
+
+{ // ulepszone budynki i awaria (te same wymiary co bazowe: 64x72, środek podstawy 32,56)
+  const kot = building({ wallL: '#6B2E2A', wallR: '#8C3B33', roof: '#4A4A4A', edge: '#2A0F0C', H: 26 }).img; // lepszy piec: 2 kominy, mocny ogień
+  kot.rect(40, 0, 8, 30, '#5A3A2E'); kot.rect(50, 6, 6, 24, '#5A3A2E');
+  for (const x of [8, 18, 40, 50]) { kot.rect(x, 44, 7, 8, '#FF7A1A'); kot.rect(x + 1, 46, 5, 4, '#FFD34D'); }
+  kot.outline('#2A0F0C'); sprites['objects/kotlownia_piec.png'] = kot;
+
+  const pak = building({ wallL: '#7A5230', wallR: '#94663D', roof: '#2E8B57', edge: '#2A1A0C', H: 24 }).img; // szybsza taśma
+  pak.poly([[32, 18], [34, 18], [34, 46], [32, 46]], '#D7263D'); pak.rect(8, 32, 48, 2, '#D7263D');
+  pak.poly([[40, 70], [64, 58], [64, 62], [40, 74]], '#4A4A4A'); for (let i = 0; i < 4; i++) pak.rect(44 + i * 5, 64 - i * 2, 3, 2, '#FFD34D');
+  pak.outline('#2A1A0C'); sprites['objects/pakowalnia_tasma.png'] = pak;
+
+  const awa = building({ wallL: '#5E5E5E', wallR: '#767676', roof: '#4F5F55', edge: '#222222', H: 24 }).img; // awaria: szaro, czerwony X
+  awa.poly([[22, 20], [26, 20], [42, 40], [38, 40]], '#E5484D'); awa.poly([[38, 20], [42, 20], [26, 40], [22, 40]], '#E5484D');
+  awa.outline('#222222'); sprites['objects/pakowalnia_awaria.png'] = awa;
+
+  const kop = building({ wallL: '#5B5F66', wallR: '#767B84', roof: '#8E939C', edge: '#24262A', H: 20 }).img; // nowy kilof: znak z kilofami
+  kop.poly([[22, 70], [42, 70], [38, 54], [26, 54]], '#111');
+  kop.rect(30, 10, 2, 20, '#8B5A2B'); kop.rect(25, 10, 12, 3, '#C9D6E3');
+  kop.rect(44, 58, 10, 5, '#8B5A2B'); kop.rect(46, 50, 6, 8, '#2B2B2B');
+  kop.outline('#24262A'); sprites['objects/kopalnia_kilof.png'] = kop;
+}
+
+{ // ikony 16x16 (HUD, telefon, karty pogody)
+  const icon = (): Img => new Img(16, 16);
+  const mroz = icon(); for (const [dx, dy] of [[0, -6], [0, 6], [-6, 0], [6, 0], [-4, -4], [4, 4], [-4, 4], [4, -4]] as const) { mroz.rect(8 + Math.sign(dx) * 1, 8 + Math.sign(dy) * 1, 1, 1, '#9FD3FF'); for (let t = 1; t <= 6; t++) mroz.set(8 + (dx * t) / 6, 8 + (dy * t) / 6, '#9FD3FF'); }
+  mroz.set(8, 8, '#FFFFFF'); sprites['icons/pogoda_mroz.png'] = mroz;
+  const zam = icon(); for (const y of [4, 8, 12]) zam.rect(1, y, 10 + (y % 8), 1, '#DCE7F1'); for (const [x, y] of [[13, 3], [12, 9], [14, 13]] as const) zam.rect(x, y, 2, 2, '#FFFFFF'); sprites['icons/pogoda_zamiec.png'] = zam;
+  const odw = icon(); odw.poly([[8, 1], [13, 9], [11, 14], [5, 14], [3, 9]], '#3E8ED0'); odw.rect(6, 7, 2, 3, '#9FD3FF'); odw.outline('#1E3A5F'); sprites['icons/pogoda_odwilz.png'] = odw;
+  const weg = icon(); weg.poly([[2, 12], [5, 4], [11, 3], [14, 11], [8, 14]], '#2B2B2B'); weg.rect(6, 6, 2, 2, '#5B5F66'); weg.outline('#000000'); sprites['icons/wegiel.png'] = weg;
+  const pre = icon(); pre.rect(2, 5, 12, 10, '#D7263D'); pre.rect(7, 5, 2, 10, '#FFD34D'); pre.rect(2, 9, 12, 2, '#FFD34D'); pre.rect(4, 2, 3, 3, '#FFD34D'); pre.rect(9, 2, 3, 3, '#FFD34D'); pre.outline('#3A0A10'); sprites['icons/prezent.png'] = pre;
+  const cie = icon(); cie.poly([[8, 1], [13, 9], [12, 14], [4, 14], [3, 9]], '#F76B15'); cie.poly([[8, 6], [11, 11], [10, 14], [6, 14], [5, 11]], '#FFD34D'); sprites['icons/cieplo.png'] = cie;
+  const wor = icon(); wor.poly([[4, 4], [12, 4], [14, 13], [2, 13]], '#A0693A'); wor.rect(6, 2, 4, 3, '#8B5A2B'); wor.rect(5, 4, 6, 1, '#5A3A22'); wor.outline('#2A1A0C'); sprites['icons/worek.png'] = wor;
+  const kil = icon(); for (let t = 0; t < 12; t++) kil.set(3 + t, 13 - t, '#8B5A2B'); kil.poly([[6, 2], [14, 2], [14, 4], [6, 4]], '#C9D6E3'); kil.outline('#24262A'); sprites['icons/kilof.png'] = kil;
+}
+
+// ================================================================ szablony do LibreSprite (_szablony/)
+// Półprzezroczyste prowadnice: romb podstawy (turkus), punkt kotwicy (czerwony), oś środka (szara).
+// W LibreSprite: otwórz szablon, rysuj na NOWEJ warstwie nad nim, przed eksportem ukryj warstwę szablonu.
+const templates: Record<string, Img> = {};
+function template(w: number, h: number, footprints: [number, number, number, number?][], anchor: [number, number]): Img {
+  const img = new Img(w, h);
+  for (let y = 0; y < h; y++) img.setA(Math.floor(w / 2), y, '#808080', 70);
+  for (const [cx, cy, tw] of footprints) {
+    // obrys rombu 2:1 (piksel po pikselu, jak w izometrii pixel art)
+    for (let x = 0; x <= tw / 2; x++) {
+      const dy = Math.floor(x / 2);
+      for (const [sx, sy] of [[cx - tw / 2 + x, cy - dy], [cx + tw / 2 - x, cy - dy], [cx - tw / 2 + x, cy + dy], [cx + tw / 2 - x, cy + dy]] as const) img.setA(sx, sy, '#00E5FF', 170);
+    }
+  }
+  img.setA(anchor[0], anchor[1], '#FF0000', 255);
+  return img;
+}
+templates['_szablony/kafel_32x16.png'] = template(32, 16, [[16, 8, 32, 16]], [16, 8]);
+templates['_szablony/budynek_2x2_64x72.png'] = template(64, 72, [[32, 56, 64, 32], [16, 48, 32, 16], [48, 48, 32, 16], [16, 64, 32, 16], [48, 64, 32, 16]], [32, 56]);
+templates['_szablony/obiekt_1x1_32x48_drzewo.png'] = template(32, 48, [[16, 44, 32, 16]], [16, 44]);
+templates['_szablony/obiekt_1x1_32x40_dacza.png'] = template(32, 40, [[16, 32, 32, 16]], [16, 32]);
+templates['_szablony/obiekt_1x1_32x24_zaspa.png'] = template(32, 24, [[16, 16, 32, 16]], [16, 16]);
+templates['_szablony/postac_16x24_elf.png'] = template(16, 24, [], [8, 23]);
+templates['_szablony/przedmiot_8x8.png'] = template(8, 8, [], [4, 8 - 1]);
+templates['_szablony/ikona_16x16.png'] = template(16, 16, [], [8, 8]);
+Object.assign(sprites, templates);
+
+// ================================================================ paleta (LibreSprite: Palette → Load, format .gpl)
+const PALETTE: [string, string][] = [
+  ['#140D06', 'tło / kontur'], ['#F3E6C8', 'tekst / papier'], ['#FFB000', 'akcent'], ['#C8372D', 'czerwień Partii'], ['#7A1F19', 'czerwień ciemna'],
+  ['#E8F0F7', 'śnieg jasny'], ['#DCE7F1', 'śnieg'], ['#C9D6E3', 'śnieg cień'], ['#A9D3F0', 'lód'], ['#3E7DB8', 'woda'],
+  ['#B7A894', 'droga'], ['#8F8170', 'droga cień'], ['#6B6F78', 'skała'], ['#2E8B57', 'choinka'], ['#1F5E3B', 'choinka cień'],
+  ['#5A3A22', 'drewno ciemne'], ['#8B5A2B', 'drewno'], ['#B07A45', 'drewno jasne'], ['#6B2E2A', 'cegła cień'], ['#8C3B33', 'cegła'],
+  ['#FF7A1A', 'ogień'], ['#FFD34D', 'złoto / światło'], ['#F2C9A0', 'skóra'], ['#2B2B2B', 'węgiel'], ['#FFFFFF', 'biel'],
+  ['#FF00FF', 'KOLOR GRACZA (magenta)'], ['#B400B4', 'KOLOR GRACZA cień'],
+];
+const gpl = ['GIMP Palette', 'Name: NORMA', 'Columns: 8', '#', ...PALETTE.map(([hex, name]) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `${String((n >> 16) & 255).padStart(3)} ${String((n >> 8) & 255).padStart(3)} ${String(n & 255).padStart(3)}\t${name}`;
+})].join('\n') + '\n';
+const palFile = path.join(ASSETS, '_paleta.gpl');
+if (!fs.existsSync(palFile) || FORCE) { fs.writeFileSync(palFile, gpl); console.log('zapisano: _paleta.gpl'); }
 
 // ---------------------------------------------------------------- zapis
 let written = 0;
