@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORMA · admin</title>
+<style>
+  body { margin:0; background:#0f1115; color:#e6e6e6; font:13px/1.4 ui-monospace, Menlo, monospace; }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:#181b22; border-bottom:1px solid #2a2f3a; flex-wrap:wrap; }
+  header b { color:#FFB000; }
+  main { display:grid; grid-template-columns:1.4fr 1fr; gap:12px; padding:12px; }
+  section { background:#151820; border:1px solid #2a2f3a; border-radius:8px; padding:10px; overflow:auto; }
+  h3 { margin:0 0 8px; color:#9fb4d8; font-size:13px; text-transform:uppercase; letter-spacing:1px; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:4px 6px; border-bottom:1px solid #232733; text-align:left; white-space:nowrap; }
+  th { color:#8a93a6; font-weight:normal; }
+  button { font:inherit; background:#232a36; color:#e6e6e6; border:1px solid #3a4456; border-radius:5px; padding:5px 9px; cursor:pointer; }
+  button:hover { background:#2d3646; }
+  button.warn { border-color:#7a3a3a; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
+  .ev { color:#9aa4b5; } .ev b { color:#e6e6e6; }
+  .warn-t { color:#f5c518; } .err-t { color:#ff7b72; }
+  input, select { font:inherit; background:#0f1115; color:#e6e6e6; border:1px solid #3a4456; border-radius:4px; padding:4px; width:60px; }
+  select { width:auto; }
+  #msg { color:#9fe870; }
+  .bad { color:#ff7b72; }
+</style>
+</head>
+<body>
+<header>
+  <span>NORMA · <b>panel admina</b></span>
+  <span id="hdr"></span>
+  <span id="msg"></span>
+</header>
+<main>
+  <div style="display:flex; flex-direction:column; gap:12px">
+    <section>
+      <h3>Sterowanie</h3>
+      <div class="row">
+        <button data-cmd="start">▶ start</button>
+        <button data-cmd="skip">⏭ pomiń fazę</button>
+        <button data-cmd="pause">⏸ pauza</button>
+        <button data-cmd="resume">⏵ wznów</button>
+        <button data-cmd="lobby">↩ do lobby</button>
+        <button data-cmd="reset" class="warn">✖ reset (wyrzuca graczy)</button>
+        <button id="shot">📷 zrzut ekranu TV</button>
+      </div>
+      <div class="row">
+        bot: <select id="botRole"><option value="">auto</option><option>gornik</option><option>pakowacz</option><option>zlodziej</option><option>mieszany</option></select>
+        <button id="addBot">+ bot</button>
+        <button data-cmd="remove_bots">usuń boty</button>
+        <button data-cmd="kick_disconnected">usuń rozłączonych</button>
+      </div>
+      <div class="row">
+        ciepło: <input id="heat" type="number" value="100"> <button id="setHeat">ustaw</button>
+        prędkość gry: <input id="speed" type="number" value="1" step="0.5"> <button id="setSpeed">ustaw</button>
+      </div>
+    </section>
+    <section>
+      <h3>Gracze</h3>
+      <table id="players"></table>
+    </section>
+    <section>
+      <h3>Ostatnie zdarzenia gry</h3>
+      <div id="events"></div>
+    </section>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:12px">
+    <section><h3>Stan</h3><div id="state"></div></section>
+    <section><h3>Sieć</h3><div id="net"></div></section>
+    <section><h3>Problemy (ostrzeżenia i błędy)</h3><div id="problems"></div></section>
+    <section><h3>Pliki</h3><div id="files"></div></section>
+  </div>
+</main>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

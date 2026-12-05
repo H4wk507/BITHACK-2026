@@ -1,0 +1,23 @@
+{
+  "name": "norma-poc-mapa",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NORMA PoC: stacje na mapie (chodzenie, kopanie, pakowanie, kradzież do daczy)",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "lan": "TUNNEL=0 node server/index.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/smoke.js",
+    "check": "npm test && npm run smoke",
+    "sim": "node tools/sim.js",
+    "placeholders": "node tools/make-placeholders.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}
