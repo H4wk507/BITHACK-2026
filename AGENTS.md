@@ -15,6 +15,7 @@ są nienaruszalne.
 - `main/` – składanie modułów w grę. Edytuje tylko lider.
 - `tools/` – `new_module.sh`, `check_module_boundaries.sh`, `verify.sh`.
 - `docs/decisions/` – zapis decyzji: DLACZEGO coś działa tak, a nie inaczej. Jeden plik = jedna decyzja.
+  `tech/` – techniczne, `design/` – o grze (gameplay, balans, „feel”, zakres).
 
 ## Twarde zasady (MUST)
 
@@ -41,10 +42,12 @@ są nienaruszalne.
 9. Nie refaktoruj niczego poza zakresem zadania.
 10. Decyzje: zanim zmienisz coś w danym obszarze, przejrzyj `docs/decisions/`
     (`grep -ril "<moduł albo temat>" docs/decisions`) – nie cofaj zapisanych decyzji bez pytania.
-    Gdy podejmujesz decyzję, której nie widać z kodu, a ktoś mógłby ją później „naprawić”
-    (wybór podejścia, obejście błędu Godota, kontrakt), dodaj plik
-    `docs/decisions/RRRR-MM-DD-opis.md` z `_template.md`. Istniejących plików nie przepisuj:
-    nowa decyzja zastępuje starą, a w starej zmieniasz tylko linię `Status`.
+    Gdy podejmujesz decyzję techniczną, której nie widać z kodu, a ktoś mógłby ją później
+    „naprawić” (wybór podejścia, obejście błędu Godota, kontrakt), dodaj plik
+    `docs/decisions/tech/RRRR-MM-DD-opis.md` z `docs/decisions/_template.md`.
+    Decyzji o grze (`design/`) NIE podejmujesz sam – zapytaj człowieka, a jego odpowiedź
+    zapisz w `docs/decisions/design/`. Istniejących plików nie przepisuj: nowa decyzja
+    zastępuje starą, a w starej zmieniasz tylko linię `Status`.
 
 ## Konwencje GDScript
 
