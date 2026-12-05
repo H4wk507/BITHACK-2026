@@ -2,11 +2,11 @@
 // Tapnięcie toru przestawia zwrotnicę na ten tor; przeciągnij wagonik do prawej krawędzi.
 // Na torze z kamieniem wagonik staje przed kamieniem. Zwrotnicy, na której stoi wagonik, nie da się przestawić.
 // Zwrotnica, która prowadzi na kamień, ma pulsującą ramkę na wolnym torze (tam tapnąć).
-// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-wagonik-czytelnosc.md
+// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-06-wagonik-male-ekrany.md
 import type { MinigameDef } from './types.ts';
 
-/** Poziom 1/2/3: liczba zwrotnic i ile z nich na start prowadzi na kamień (playtest: poziom 3 łatwiejszy niż 3 zwrotnice). */
-const LEVELS = [{ segs: 1, wrong: 1 }, { segs: 2, wrong: 1 }, { segs: 2, wrong: 2 }] as const;
+/** Poziom 1/2/3: liczba zwrotnic i ile z nich na start prowadzi na kamień (playtest: później nie trudniej niż 2 zwrotnice, 1 kamień). */
+const LEVELS = [{ segs: 1, wrong: 1 }, { segs: 2, wrong: 1 }, { segs: 2, wrong: 1 }] as const;
 // Pozycje na torze: 0 = lewa krawędź, 1 = prawa.
 const START_ZONE = 0.2;
 const END_ZONE = 0.12;
@@ -16,8 +16,17 @@ const FINISH_AT = 0.95;
 const FORK = 0.3;
 /** Gdzie na odcinku leży kamień (ułamek odcinka). */
 const ROCK_AT = 0.5;
-/** Piksel pixel artu: ok. 4 px CSS na piksel płótna. Wymiary niżej w pikselach płótna. */
+/** Piksel pixel artu: ok. 4 px CSS na piksel płótna (mniej na niskiej planszy). Wymiary niżej w pikselach płótna. */
 const PIXEL = 4;
+const PIXEL_MIN = 2;
+/** Minimalny cel dotyku w px CSS (ramka „TAP”, chwyt wagonika). */
+const TOUCH = 64;
+/** Rozstaw torów (odległość od osi) w pikselach płótna: min i max. */
+const LANE_MIN = 8;
+const LANE_MAX = 16;
+/** Pikseli płótna nad osią toru potrzebnych na wagonik z węglem i pod nią na kamień/dźwignię, plus margines. */
+const ABOVE = 18;
+const BELOW = 7;
 const WAGON_W = 15;
 const WAGON_H = 10;
 /** Rozstaw szyn (połowa) w pikselach płótna. */
@@ -45,9 +54,15 @@ const ROCK_COL: Record<string, string> = { k: '#000', l: '#C9CDD3', m: '#8A8F98'
 const CSS = `
 .wg { position:absolute; inset:0; display:flex; flex-direction:column; font-family:var(--px-font, ui-monospace, Menlo, Consolas, monospace); }
 .wg * { border-radius:0; }
-.wg-help { padding:10px 12px 4px; font-size:17px; line-height:1.25; color:var(--ink, #F3E6C8); }
+.wg-help { flex:0 0 auto; padding:8px 10px 2px; font-size:16px; line-height:1.25; color:var(--ink, #F3E6C8); }
 .wg-help b { color:var(--me, #FFB000); font-weight:bold; }
 .wg-help.win { color:var(--me, #FFB000); font-family:var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace)); font-size:28px; }
+/* Telefon w poziomie (niski ekran): instrukcja w kolumnie z lewej, cała wysokość dla toru. */
+@media (orientation:landscape) and (max-height:520px) {
+  .wg { flex-direction:row; }
+  .wg-help { flex:0 0 26%; align-self:center; padding:4px 4px 4px 10px; }
+  .wg-help.win { font-size:24px; }
+}
 .wg-board { flex:1; min-height:0; position:relative; overflow:hidden; }
 .wg canvas { position:absolute; left:0; top:0; display:block; touch-action:none; image-rendering:pixelated; image-rendering:crisp-edges; }
 .wg-tap { position:absolute; pointer-events:none; display:none; border:4px dashed var(--me, #FFB000);
@@ -89,7 +104,7 @@ export const wagonik: MinigameDef = {
     wrap.className = 'wg';
     const help = document.createElement('div');
     help.className = 'wg-help';
-    help.innerHTML = 'Tapnij <b>tor bez kamienia</b>, potem pchnij wagonik w prawo →';
+    help.innerHTML = 'Tapnij <b>wolny tor</b>, pchnij wagonik →';
     const board = document.createElement('div');
     board.className = 'wg-board';
     const canvas = document.createElement('canvas');
@@ -167,23 +182,33 @@ export const wagonik: MinigameDef = {
         d.classList.toggle('on', show);
         if (!show) return;
         const free = 1 - r;
-        const x0 = toPx(segStart(i) + segW * FORK * 0.5), x1 = toPx(segStart(i) + segW * (1 - FORK * 0.5));
-        const yLane = laneY(free);
-        const half = Math.max(8, Math.round(geo.lane * 0.6));
+        // Ramka (w px CSS): prawie cały odcinek wszerz, co najmniej TOUCH wzwyż, wewnątrz swojej połowy planszy.
+        const x0 = toPx(segStart(i) + segW * 0.06) * geo.px, x1 = toPx(segStart(i) + segW * 0.94) * geo.px;
+        const cyCss = geo.cy * geo.px, bh = board.clientHeight;
+        const h = Math.max(TOUCH, Math.round(geo.lane * 1.2) * geo.px);
+        const mid = laneY(free) * geo.px;
+        const top = free === 0 ? Math.max(0, Math.min(mid - h / 2, cyCss - h)) : Math.min(bh - h, Math.max(mid - h / 2, cyCss));
         d.className = `wg-tap on ${free === 0 ? 'up' : 'down'}`;
-        d.style.left = `${x0 * geo.px}px`;
-        d.style.width = `${(x1 - x0) * geo.px}px`;
-        d.style.top = `${(yLane - half) * geo.px}px`;
-        d.style.height = `${half * 2 * geo.px}px`;
+        d.style.left = `${x0}px`;
+        d.style.width = `${Math.max(TOUCH, x1 - x0)}px`;
+        d.style.top = `${Math.round(top)}px`;
+        d.style.height = `${h}px`;
       });
     };
 
     const draw = (): void => {
       if (!c2d) return;
       // Płótno w niskiej rozdzielczości (całkowita liczba pikseli urządzenia na piksel), skalowane bez wygładzania.
+      // Na niskiej planszy (telefon w poziomie) mniejszy piksel, żeby wagonik i oba tory się zmieściły.
       const dpr = window.devicePixelRatio || 1;
-      const px = Math.max(1, Math.round(PIXEL * dpr)) / dpr;
-      const lw = Math.floor(board.clientWidth / px), lh = Math.floor(board.clientHeight / px);
+      let px = PIXEL, lw = 0, lh = 0, laneFit = 0;
+      for (let p = PIXEL; p >= PIXEL_MIN; p--) {
+        px = Math.max(1, Math.round(p * dpr)) / dpr;
+        lw = Math.floor(board.clientWidth / px);
+        lh = Math.floor(board.clientHeight / px);
+        laneFit = Math.floor((lh - ABOVE - BELOW) / 2);
+        if (laneFit >= 10) break;
+      }
       if (lw <= 0 || lh <= 0) return; // ukryty albo za mały ekran: nic do narysowania
       if (canvas.width !== lw || canvas.height !== lh) {
         canvas.width = lw;
@@ -193,7 +218,9 @@ export const wagonik: MinigameDef = {
       }
       c2d.setTransform(1, 0, 0, 1, 0, 0);
       c2d.clearRect(0, 0, lw, lh);
-      geo = { pad: 3, width: lw - 6, cy: Math.round(lh / 2), lane: Math.max(10, Math.min(16, Math.round(lw * 0.14))), px };
+      // Oś toru tak, żeby wagonik (nad górnym torem) i kamień (pod dolnym) były wyśrodkowane w pionie.
+      const lane = Math.max(LANE_MIN, Math.min(LANE_MAX, laneFit, Math.round(lw * 0.14)));
+      geo = { pad: 3, width: lw - 6, cy: Math.round(lh / 2 + (ABOVE - BELOW) / 2), lane, px };
       const rect = (x: number, y: number, w: number, h: number, col: string): void => {
         c2d.fillStyle = col;
         c2d.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
@@ -309,8 +336,9 @@ export const wagonik: MinigameDef = {
       if (finished || dragging) return;
       const pt = local(e);
       e.preventDefault();
-      // Złap wagonik (duży margines na palec).
-      if (Math.abs(pt.x - toPx(wx)) < WAGON_W && Math.abs(pt.y - (trackY(wx) - WAGON_H / 2)) < WAGON_H + 6) {
+      // Złap wagonik (duży margines na palec: co najmniej TOUCH px CSS w każdą stronę razem).
+      const grab = TOUCH / 2 / geo.px;
+      if (Math.abs(pt.x - toPx(wx)) < Math.max(WAGON_W, grab) && Math.abs(pt.y - (trackY(wx) - WAGON_H / 2)) < Math.max(WAGON_H + 6, grab)) {
         dragging = true;
         pid = e.pointerId;
         grabOffset = fromPx(pt.x) - wx;
