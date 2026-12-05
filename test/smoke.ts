@@ -3,6 +3,7 @@
 // odporność na złe wiadomości i ochrona panelu admina. Uruchom: npm run smoke
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -10,7 +11,12 @@ import { HostServerMessageSchema, PhoneServerMessageSchema, type HostState } fro
 import type { PhoneScreen } from '../src/shared/screens.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 18788;
+// Wolny port od systemu: kilka smoke testów naraz (np. równoległe worktree) nie kłóci się o port.
+const PORT = await new Promise<number>((resolve, reject) => {
+  const srv = net.createServer();
+  srv.once('error', reject);
+  srv.listen(0, '127.0.0.1', () => { const a = srv.address(); const port = typeof a === 'object' && a ? a.port : 0; srv.close(() => resolve(port)); });
+});
 const BASE = `http://127.0.0.1:${PORT}`;
 const started = Date.now();
 let failures = 0;
@@ -138,6 +144,13 @@ try {
       if (s.body.kind === 'minigame') { const att = s.body.attempt; setTimeout(() => { ph.send({ t: 'minigame_done', attempt: att }); minigamesDone++; }, 300); }
       if (s.body.kind === 'choice') ph.send({ t: 'choose', id: s.body.options[s.body.options.length - 1]?.id ?? '' });
     };
+  }
+  // Telefony stają obok skrzynek (inaczej losowy spacer czasem nie trafia i test jest niestabilny).
+  const live = (await (await fetch(`${BASE}/admin/state`)).json()) as { game: { players: { id: string; nick: string }[] } };
+  const chests: [number, number][] = [[2, 2], [11, 11]];
+  for (const [i, [cx, cy]] of chests.entries()) {
+    const pid = live.game.players.find((p) => p.nick === `Smoke${i}`)?.id ?? '';
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) if ((await admin({ cmd: 'teleport', pid, x: cx + dx, y: cy + dy })).ok) break;
   }
   const walkers = phones.map((ph) => setInterval(() => { ph.send({ t: 'move', dir: (['up', 'down', 'left', 'right'] as const)[Math.floor(rand() * 4)] }); ph.send({ t: 'action' }); }, 140));
 
