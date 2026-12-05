@@ -632,8 +632,8 @@ export class Game {
   }
 }
 
-/** Emoji z klawiatury telefonu (też ❤ ✔ ⭐, flagi, odcienie skóry, łączniki ZWJ, keycapy) – TV i telefony rysują je kolorowo, a gra jest w pixel arcie. */
-const NICK_EMOJI_RE = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}‍⃣︎️\u{e0020}-\u{e007f}]/gu;
+/** Emoji z klawiatury telefonu (też serce, ptaszek, gwiazdka, flagi, odcienie skóry, łączniki ZWJ, keycapy) – TV i telefony rysują je kolorowo, a gra jest w pixel arcie. */
+const NICK_EMOJI_RE = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\u20e3\ufe0e\ufe0f\u{e0020}-\u{e007f}]/gu;
 
 export function sanitizeNick(raw: string): string {
   return raw.normalize('NFC').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(NICK_EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim().slice(0, NICK_MAX);
