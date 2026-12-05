@@ -35,8 +35,10 @@ function makeHint(): HTMLElement {
   el.id = 'soundHint';
   Object.assign(el.style, {
     position: 'fixed', right: '339px', bottom: '12px', // prawy dół planszy, obok panelu bocznego (aside 320 px) – nie na komunikatach
-    zIndex: '50', padding: '4px 10px', borderRadius: '8px',
-    background: 'rgba(0,0,0,.55)', color: '#fff', font: '14px system-ui, sans-serif', opacity: '.8', pointerEvents: 'none',
+    // Pikselowa plakietka jak reszta ekranu: kwadratowe rogi, gruba ramka, twardy cień, font z pixel.css (gdy jest).
+    zIndex: '50', padding: '5px 12px', borderRadius: '0', border: '3px solid #000',
+    background: 'var(--panel, #140D06)', color: 'var(--ink, #F3E6C8)', font: 'bold 14px/1.3 var(--px-font, ui-monospace, Menlo, monospace)',
+    boxShadow: 'inset 0 0 0 2px var(--edge, #4a3318), 4px 4px 0 #000', pointerEvents: 'none',
   });
   const mount = (): void => { document.body.append(el); };
   if (document.body) mount(); else window.addEventListener('DOMContentLoaded', mount, { once: true });

@@ -34,6 +34,11 @@ function offsets(dys: number[], dxs: number[]): [number, number][] {
   return out.sort((a, b) => Math.abs(a[0]) * 2.5 + Math.abs(a[1]) - (Math.abs(b[0]) * 2.5 + Math.abs(b[1])));
 }
 const BUILDING_DIRS = offsets([0, 1, -1, 2, -2, 3, -3], [0, -0.6, 0.6]);
+/** Font napisów na planszy: pikselowy z /assets/ui/pixel.css (zmienna --px-font), gdy jest – jak reszta ekranu. */
+function labelFont(): string {
+  const px = getComputedStyle(document.documentElement).getPropertyValue('--px-font').trim();
+  return px || 'ui-monospace, Menlo, monospace';
+}
 const NICK_DIRS = offsets([0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12], [0, -0.6, 0.6, -1.2, 1.2]);
 
 export interface Renderer {
@@ -61,6 +66,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   let dpr = 1;
   let debug = false;
   let last = performance.now();
+  const font = labelFont();
 
   function resize(): void {
     const r = canvas.getBoundingClientRect();
@@ -101,11 +107,16 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   function text(str: string, x: number, y: number, o: { size?: number; color?: string; bg?: string | null } = {}): void {
     if (!L) return;
     const fs = Math.max(11, Math.round((o.size ?? 7) * Math.max(L.k, 1.6)));
-    ctx.font = `bold ${fs}px ui-monospace, Menlo, monospace`;
+    ctx.font = `bold ${fs}px ${font}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const w = ctx.measureText(str).width;
-    if (o.bg !== null) { ctx.fillStyle = o.bg ?? 'rgba(20,13,6,.82)'; ctx.fillRect(x - w / 2 - 5, y - fs, w + 10, fs + 6); }
+    // Pikselowa tabliczka: czarny obrys 2 px w środku prostokąta z labelBox (rozkład bez nakładania liczy ten sam prostokąt).
+    if (o.bg !== null) {
+      const bx = Math.round(x - w / 2 - 5), by = Math.round(y - fs), bw = Math.round(w + 10), bh = fs + 6;
+      ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = o.bg ?? '#140D06'; ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+    }
     ctx.fillStyle = o.color ?? '#F3E6C8';
     ctx.fillText(str, x, y);
   }
@@ -113,7 +124,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   /** Rozmiar fontu i prostokąt tła napisu `text()` z linią bazową w (x, y). */
   function labelBox(str: string, x: number, y: number, size: number): { fs: number; x: number; y: number; w: number; h: number } {
     const fs = Math.max(11, Math.round(size * Math.max(L?.k ?? 1, 1.6)));
-    ctx.font = `bold ${fs}px ui-monospace, Menlo, monospace`;
+    ctx.font = `bold ${fs}px ${font}`;
     const w = ctx.measureText(str).width;
     return { fs, x: x - w / 2 - 5, y: y - fs, w: w + 10, h: fs + 6 };
   }
@@ -248,10 +259,10 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     const cy = b.bottom - fs * 0.62 - Math.max(0, hit) * 2 * k; // przy zamachu kółko lekko podskakuje
     const r = fs * 0.62 * (1 + 0.08 * Math.sin(ph * Math.PI * 4));
     ctx.globalAlpha = b.alpha;
-    ctx.fillStyle = '#FFB000';
-    ctx.strokeStyle = '#140D06';
-    ctx.lineWidth = Math.max(2, k);
-    ctx.beginPath(); ctx.arc(b.cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Kwadratowa plakietka z grubą ramką (pikselowo jak reszta UI); mieści się w prostokącie z badgeBox.
+    const s = Math.round(r * 2), bx = Math.round(b.cx - r), by = Math.round(cy - r), lw = Math.max(3, Math.round(k * 1.5));
+    ctx.fillStyle = '#140D06'; ctx.fillRect(bx, by, s, s);
+    ctx.fillStyle = '#FFB000'; ctx.fillRect(bx + lw, by + lw, s - 2 * lw, s - 2 * lw);
     ctx.save();
     ctx.translate(b.cx, cy + fs * 0.33);                  // oś obrotu przy dole kilofa – „uderzenie” w dół
     ctx.rotate(hit * 0.5);
@@ -281,7 +292,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
 
   function drawDebug(state: HostState): void {
     if (!L || !map) return;
-    ctx.font = `${Math.max(9, 5 * L.k)}px ui-monospace, monospace`;
+    ctx.font = `${Math.max(9, 5 * L.k)}px ${font}`;
     ctx.textAlign = 'center';
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const [cx, cy] = L.at(x, y);
