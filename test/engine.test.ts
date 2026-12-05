@@ -35,6 +35,34 @@ test('ruch: kolizje, krawędź, limit szybkości, pauza i fazy bez ruchu', () =>
   assert.equal(g.move('nieznany', 'up'), 'not_joined');
 });
 
+test('ruch: mnożnik odstępu kroków (zamieć ×1,4) spowalnia elfy, nowa partia go zeruje', () => {
+  const { g, clock, tokens, p } = setup(2);
+  g.start();
+  p(0).x = 0; p(0).y = 0;
+  p(1).x = 0; p(1).y = 5;
+  const base = g.balance.moveCooldownMs;
+  const between = Math.round(base * 1.2); // dłużej niż bez zamieci, krócej niż w zamieci
+  clock.t += 1000; assert.equal(g.move(tokens[0]!, 'right'), 'moved');
+  clock.t += between; assert.equal(g.move(tokens[0]!, 'right'), 'moved', 'bez mnożnika: krok po zwykłym odstępie');
+  g.modifiers.moveCooldownMult = 1.4;
+  clock.t += between; assert.equal(g.move(tokens[0]!, 'right'), 'too_fast', 'zamieć: ten sam odstęp to za szybko');
+  clock.t += Math.ceil(base * 1.4) - between; assert.equal(g.move(tokens[0]!, 'right'), 'moved', 'zamieć: krok po odstępie ×1,4');
+  // 10 sekund marszu: w zamieci ok. 1,4× mniej kroków
+  const steps = (mult: number): number => {
+    g.modifiers.moveCooldownMult = mult;
+    p(1).x = 0; p(1).y = 5;
+    clock.t += 1000;
+    let n = 0;
+    for (let i = 0; i < 1000; i++) { clock.t += 10; if (g.move(tokens[1]!, p(1).x === 0 ? 'right' : 'left') === 'moved') n++; }
+    return n;
+  };
+  const normal = steps(1);
+  const blizzard = steps(1.4);
+  assert.ok(blizzard < normal && Math.abs(normal / blizzard - 1.4) < 0.1, `${normal} kroków → ${blizzard} w zamieci`);
+  g.toLobby();
+  assert.equal(g.modifiers.moveCooldownMult, 1, 'powrót do lobby zeruje mnożniki');
+});
+
 test('minigierka: start przy stacji, odrzucenie za szybkiego wyniku, sukces daje punkt', () => {
   const { g, clock, tokens, p } = setup(2);
   g.start();

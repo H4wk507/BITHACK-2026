@@ -62,6 +62,7 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 |---|---|
 | czas, losowanie, liczby | `g.now()`, `g.rng.int(n)` / `.chance(p)` / `.pick(arr)` / `.shuffle(arr)`, `g.balance.<klucz>` |
 | stan gry (z typami) | `g.vars.<pole>` (GameVars), `p.vars.<pole>` (PlayerVars), `g.round` (numer dnia) |
+| mnożniki dnia (pogoda) | `g.modifiers.moveCooldownMult` (odstęp między krokami elfów; 1 = normalnie, zamieć 1,4); zerowane na starcie partii i w lobby |
 | gracze | `g.elves()`, `g.spectators()`, `g.byId(id)`, `g.get(token)`; pola: `p.carry`, `p.score`, `p.slot`, `p.x/y`, `p.progress`, `p.role` |
 | punkty i statystyki | `g.addScore(p, delta, powód)`, `g.stat(p, 'klucz', ile)` (trafiają do podsumowania partii) |
 | zdarzenia | `g.emit('nazwa', dane)` (typ z `events.ts`), `g.bus.on('nazwa', fn)` |
