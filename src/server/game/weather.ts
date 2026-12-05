@@ -17,7 +17,7 @@ const CRACKED_SPRITE = 'ground.przerebel';
 interface WeatherDef {
   name: string;
   icon: string;
-  /** Efekt na TV (E5 doda osobny 'frost' dla mrozu). */
+  /** Efekt na TV (src/client/host/weatherfx.ts). */
   fx: HostState['weatherFx'];
   /** Opis dla graczy z liczbami z balance. */
   desc: (g: Game) => string;
@@ -27,7 +27,7 @@ const num = (x: number): string => String(Math.round(x * 100) / 100).replace('.'
 const pct = (mult: number): number => Math.round(Math.abs(1 - mult) * 100);
 
 export const WEATHER: Record<WeatherId, WeatherDef> = {
-  mroz: { name: 'MRÓZ', icon: '🥶', fx: 'snow', desc: (g) => `ciepło spada ${num(g.balance.mrozHeatDecayMult)}× szybciej` },
+  mroz: { name: 'MRÓZ', icon: '🥶', fx: 'frost', desc: (g) => `ciepło spada ${num(g.balance.mrozHeatDecayMult)}× szybciej` },
   zamiec: { name: 'ZAMIEĆ', icon: '🌨️', fx: 'blizzard', desc: (g) => `elfy chodzą o ${pct(g.balance.zamiecMoveCooldownMult)}% wolniej` },
   odwilz: {
     name: 'ODWILŻ', icon: '💧', fx: 'thaw',

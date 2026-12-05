@@ -42,7 +42,7 @@ test('pogoda: dzień 1 zawsze spokojny, bez mnożników i bez efektu na TV', () 
   assert.deepEqual(events, [{ day: 1, weather: null, by: 'los', cracked: 0 }]);
 });
 
-test('pogoda: mróz – ciepło spada 1,5× szybciej, śnieg na TV, komunikat radia', () => {
+test('pogoda: mróz – ciepło spada 1,5× szybciej, szron na TV, komunikat radia', () => {
   const s = scenario(2);
   const { id, events } = day(s.g, 2, 'mroz');
   assert.equal(id, 'mroz');
@@ -50,7 +50,7 @@ test('pogoda: mróz – ciepło spada 1,5× szybciej, śnieg na TV, komunikat ra
   assert.equal(s.g.vars.nextWeather, null, 'wybór Ludu zużyty');
   assert.equal(s.g.modifiers.heatDecayMult, s.g.balance.mrozHeatDecayMult);
   assert.equal(s.g.modifiers.moveCooldownMult, 1, 'mróz nie spowalnia elfów');
-  assert.equal(tv(s.g).weatherFx, 'snow');
+  assert.equal(tv(s.g).weatherFx, 'frost');
   assert.match(tv(s.g).toasts.at(-1)?.text ?? '', /MRÓZ.*1,5× szybciej/);
   assert.deepEqual(events, [{ day: 2, weather: 'mroz', by: 'lud', cracked: 0 }]);
 });

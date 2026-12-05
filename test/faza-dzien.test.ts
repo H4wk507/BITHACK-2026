@@ -112,13 +112,13 @@ test('dzień: pogoda startuje na początku dnia – dzień 1 spokojny, potem wyb
   assert.equal(s.g.modifiers.heatDecayMult, 1);
   assert.deepEqual(events.map((e) => [e.day, e.weather]), [[1, null]]);
 
-  // Dzień 2: wybór Ludu z wieczora obowiązuje (mróz = szybszy spadek ciepła, śnieg na TV).
+  // Dzień 2: wybór Ludu z wieczora obowiązuje (mróz = szybszy spadek ciepła, szron na TV).
   s.g.vars.nextWeather = 'mroz';
   s.phase('dzien');
   assert.equal(s.g.vars.weather, 'mroz');
   assert.equal(s.g.vars.nextWeather, null, 'wybór zużyty');
   assert.equal(s.g.modifiers.heatDecayMult, s.g.balance.mrozHeatDecayMult);
-  assert.equal(s.g.modifiers.weatherFx, 'snow');
+  assert.equal(s.g.modifiers.weatherFx, 'frost');
   assert.deepEqual(events.at(-1), { day: 2, weather: 'mroz', by: 'lud', cracked: 0 });
 
   // Dzień 3 bez wyboru: jakaś pogoda losowo, inna niż wczoraj.
