@@ -1,8 +1,8 @@
-// Zapasowa „Rozbij skałę”: tapnij skałę N razy (8/9/10), rysy rosną z każdym uderzeniem, na końcu skała pęka na pół.
-// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-skala-czytelniej-latwiej.md
+// Zapasowa „Rozbij skałę”: tapnij skałę N razy (6/7/8), rysy rosną z każdym uderzeniem, na końcu skała pęka na pół.
+// Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-06-skala-male-ekrany.md
 import type { MinigameDef } from './types.ts';
 
-const HITS = [8, 9, 10] as const;
+const HITS = [6, 7, 8] as const;
 /** Skała to bitmapa W×H „pikseli” rysowana prostokątami SVG (crispEdges = pixel art w każdej skali). */
 const W = 24;
 const H = 20;
@@ -23,7 +23,7 @@ const CSS = `
 .skl-head { flex:none; display:flex; align-items:center; gap:12px; }
 .skl-count { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:112px; height:92px; padding:0 8px;
   box-sizing:border-box; background:var(--me, #FFB000); color:var(--bg, #140D06); border:4px solid #000; box-shadow:${SHADOW}; font-weight:bold; }
-.skl-count small { font-size:12px; letter-spacing:1px; margin-bottom:6px; }
+.skl-count small { font-size:14px; letter-spacing:1px; margin-bottom:6px; }
 .skl-count b { font-family:${HEAD_FONT}; font-size:64px; line-height:.75; white-space:nowrap; }
 .skl-count b span { font-size:.55em; }
 .skl-count.ok { background:var(--green, #2E8B57); color:var(--ink, #F3E6C8); }
@@ -35,13 +35,23 @@ const CSS = `
 .skl-pips i.on { background:var(--me, #FFB000); }
 .skl-stage { position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center; touch-action:none;
   -webkit-tap-highlight-color:transparent; cursor:pointer; }
-.skl-rock { width:min(92%, 120vh); max-height:100%; image-rendering:pixelated; shape-rendering:crispEdges; overflow:visible; }
+.skl-rock { width:92%; height:100%; image-rendering:pixelated; shape-rendering:crispEdges; overflow:visible; }
 .skl-rock.hit { animation:skl-hit .2s steps(3); }
 .skl-rock g { transition:transform .35s steps(5); transform-box:fill-box; transform-origin:50% 100%; }
 .skl-rock.broken .skl-l { transform:translate(-1px, 0) rotate(-5deg); }
 .skl-rock.broken .skl-r { transform:translate(1px, 0) rotate(5deg); }
 .skl-chip { position:absolute; width:12px; height:12px; margin:-6px 0 0 -6px; background:var(--dim, #A67C4E); box-shadow:3px 3px 0 #000;
   pointer-events:none; animation:skl-fly .45s steps(6) forwards; }
+/* Telefon w poziomie: licznik i instrukcja w kolumnie po lewej, skała dostaje całą wysokość. */
+@media (orientation:landscape) {
+  .skl { flex-direction:row; }
+  .skl-head { flex-direction:column; align-items:stretch; justify-content:center; gap:8px; width:clamp(136px, 30%, 200px); }
+  .skl-count { min-width:0; height:auto; padding:8px; }
+  .skl-count small { margin-bottom:4px; }
+  .skl-count b { font-size:48px; }
+  .skl-side { flex:none; }
+  .skl-tip { font-size:16px; }
+}
 @keyframes skl-hit { 33% { transform:translate(-6px, 3px) scale(.95); } 66% { transform:translate(5px, -2px) scale(.98); } }
 @keyframes skl-pop { 50% { transform:scale(1.12); } }
 @keyframes skl-fly { to { transform:translate(var(--dx), var(--dy)); opacity:0; } }
@@ -55,7 +65,7 @@ export const skala: MinigameDef = {
   title: 'ROZBIJ SKAŁĘ',
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
-    const need = HITS[lvl - 1] ?? 8;
+    const need = HITS[lvl - 1] ?? 6;
     let hits = 0;
     const startedAt = performance.now();
     let doneTimer: ReturnType<typeof setTimeout> | null = null;
