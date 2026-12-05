@@ -4,6 +4,8 @@
 // Każde pole MUSI mieć wartość domyślną w funkcji obok (silnik woła je na start partii).
 // Liczby do strojenia NIE tutaj, tylko w balance.ts.
 
+import { BALANCE } from './balance.ts';
+
 export interface PlayerVars {
   /** PRZYKŁAD: ile skrzynek otworzył gracz (stacja „skrzynka”). */
   chests: number;
@@ -41,7 +43,7 @@ export interface GameVars {
   pile: number;
   /** Aktywne ulepszenia (mapa ulepszenie → poziom). */
   upgrades: Record<string, number>;
-  /** Kolejka ulepszeń do odblokowania. */
+  /** Kolejka ulepszeń do odblokowania (pierwsze = następne). */
   upgradeQueue: string[];
   /** Aktualna pogoda (zmienia się z dniem). */
   weather: string | null;
@@ -58,11 +60,11 @@ export interface GameVars {
 export function defaultGameVars(): GameVars {
   return {
     chestsOpened: 0,
-    heat: 70, // Startowa wartość z balansu
+    heat: BALANCE.heatStart,
     stack: 0,
     pile: 0,
     upgrades: {},
-    upgradeQueue: [],
+    upgradeQueue: ['piec', 'tasma', 'kilof'], // kolejność z PROJEKT.md §5.2
     weather: null,
     nextWeather: null,
     pakBrokenUntil: null,
