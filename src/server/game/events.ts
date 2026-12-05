@@ -21,6 +21,7 @@ export interface GameEvents {
   score: { pid: string; delta: number; reason: string };
   positions: { p: [string, number, number][] };
   toast: { text: string };
+  gift_stashed: { pid: string; sack: number };
   // --- mapa w trakcie gry (g.addObject / g.removeObject)
   object_added: { id: string; type: string; x: number; y: number; w: number; h: number };
   object_removed: { id: string };
