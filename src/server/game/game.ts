@@ -64,6 +64,8 @@ export class Game {
   private readonly onError: (err: unknown, where: string) => void;
   private pausedAt = 0;
   private lastTick: number;
+  /** Mapa partii bez obiektów dodanych w trakcie gry (zaspy): do niej wraca clearMatchState. */
+  private baseMap: MapData;
   private blocked = new Set<string>();
   private tileObj = new Map<string, MapObject>();
   /** Pola zablokowane w trakcie gry (zaspy, pęknięty lód): klucz → sprite. */
@@ -82,6 +84,7 @@ export class Game {
     this.onError = opts.onError ?? (() => {});
     this.bus = new Bus<GameEvents>((err, type) => this.onError(err, `słuchacz zdarzenia ${type}`));
     this.map = opts.map;
+    this.baseMap = opts.map;
     this.setMap(opts.map);
     this.lastTick = this.now();
     this.phase = { id: 'lobby', startedAt: this.now(), endsAt: null };
@@ -114,10 +117,17 @@ export class Game {
   // ================================================================ mapa
 
   setMap(map: MapData): void {
+    this.baseMap = map;
     this.map = map;
+    this.dynamic.clear();
+    this.indexMap();
+  }
+
+  /** Przelicza zablokowane pola i obiekty na polach z this.map (bez ruszania pól z blockTile). */
+  private indexMap(): void {
+    const map = this.map;
     this.blocked = new Set();
     this.tileObj = new Map();
-    this.dynamic.clear();
     map.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (BLOCKING_GROUND.has(ch)) this.blocked.add(tileKey(x, y)); }));
     for (const o of map.objects) {
       for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
@@ -126,6 +136,32 @@ export class Game {
         if (o.blocking) this.blocked.add(k);
       }
     }
+  }
+
+  /**
+   * Dodaj obiekt w trakcie gry (np. zaspa jako stacja z AKCJĄ). TV dostaje nową mapę (zdarzenie object_added → world).
+   * Odmowa (false): zajęte id, wyjście poza mapę, pole zajęte przez inny obiekt.
+   * Elf stojący na polu obiektu nie jest przesuwany (może z niego zejść). Obiekty znikają na starcie partii i w lobby.
+   */
+  addObject(obj: MapObject): boolean {
+    if (this.objectById(obj.id)) return false;
+    if (obj.x < 0 || obj.y < 0 || obj.x + obj.w > this.map.w || obj.y + obj.h > this.map.h) return false;
+    for (let dx = 0; dx < obj.w; dx++) for (let dy = 0; dy < obj.h; dy++) if (this.tileObj.has(tileKey(obj.x + dx, obj.y + dy))) return false;
+    // Nowa tablica obiektów: mapa bazowa (np. wspólna mapa zapasowa) zostaje nietknięta.
+    this.map = { ...this.map, objects: [...this.map.objects, obj] };
+    this.indexMap();
+    this.emit('object_added', { id: obj.id, type: obj.type, x: obj.x, y: obj.y, w: obj.w, h: obj.h });
+    return true;
+  }
+
+  /** Usuń obiekt z mapy (np. odkopana zaspa). Przerywa minigierki przy nim. false = nie ma takiego obiektu. */
+  removeObject(id: string): boolean {
+    if (!this.objectById(id)) return false;
+    this.map = { ...this.map, objects: this.map.objects.filter((o) => o.id !== id) };
+    this.indexMap();
+    for (const p of this.players.values()) if (p.minigame?.stationId === id) this.cancelMinigame(p, 'obiekt zniknął');
+    this.emit('object_removed', { id });
+    return true;
   }
 
   objectAt(x: number, y: number): MapObject | null { return this.tileObj.get(tileKey(x, y)) ?? null; }
@@ -455,6 +491,8 @@ export class Game {
     this.modifiers = defaultModifiers();
     this.toasts = [];
     this.dynamic.clear();
+    // Obiekty dodane w trakcie partii znikają (TV dostaje mapę przy zdarzeniu phase: lobby / dzień 1).
+    if (this.map !== this.baseMap) { this.map = this.baseMap; this.indexMap(); }
   }
 
   /** Zmiana prędkości gry: pozostały czas fazy przeliczony na nową prędkość. */
