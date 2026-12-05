@@ -4,15 +4,41 @@
 //   Górna kreska → następne ulepszenie z kolejki; w ostatnim dniu zamiast tego Premia (wypłaca ją Wigilia: dayResult 'upper').
 // - głosowanie: każdy elf wybiera innego elfa albo NIKOGO (p.vars.vote, null = NIKOGO), może zmieniać zdanie;
 //   koniec przed czasem, gdy zagłosowali wszyscy podłączeni elfowie. Werdykt liczy faza „werdykt”.
-// - Lud: wybór pogody to zadanie B4 (na razie karta).
+// - Lud (B4, PROJEKT.md §7.1): 2 karty pogody na jutro (weather.ts: drawWeatherCards), każdy głosuje i może zmieniać zdanie.
+//   Na wyjściu: większość głosów → g.vars.nextWeather (remis = losowo spośród remisujących, g.rng).
+//   Bez Ludu albo bez głosów nextWeather zostaje null → startDayWeather losuje bez powtórki (by 'los').
+//   Kart nie ma po porażce, w ostatnim dniu i gdy jutro jest jeszcze spokojnie (balance.weatherFromDay).
 import type { Game } from '../game.ts';
 import type { PhaseDef, Player } from '../types.ts';
+import { plural } from '../util.ts';
+import { drawWeatherCards, isWeatherId, weatherCard } from '../weather.ts';
 
 const NIKOGO = 'nikogo';
 
 const failed = (g: Game): boolean => g.vars.stack < g.vars.dayPlan;
 const voters = (g: Game): Player[] => g.elves().filter((p) => p.connected);
 const votedCount = (g: Game): number => voters(g).filter((p) => p.vars.voted).length;
+const ludVoters = (g: Game): Player[] => g.spectators().filter((p) => p.connected);
+
+/** Karty pogody na jutro: tylko gdy jutro jest dzień z pogodą. */
+function dealWeatherCards(g: Game): void {
+  const tomorrow = g.round + 1;
+  const deal = g.vars.dayResult !== 'fail' && tomorrow <= g.balance.days && tomorrow >= g.balance.weatherFromDay;
+  g.vars.weatherCards = deal ? drawWeatherCards(g) : [];
+}
+
+/** Głosy Ludu na każdą kartę (kolejność kart). */
+function weatherTally(g: Game): { id: string; votes: number }[] {
+  return g.vars.weatherCards.map((id) => ({ id, votes: g.spectators().filter((p) => p.vars.weatherVote === id).length }));
+}
+
+/** Wynik głosowania Ludu → g.vars.nextWeather. Bez głosów zostaje null (losuje weather.ts). */
+function resolveWeather(g: Game): void {
+  const tally = weatherTally(g);
+  const top = Math.max(0, ...tally.map((t) => t.votes));
+  if (top === 0) return;
+  g.vars.nextWeather = g.rng.pick(tally.filter((t) => t.votes === top).map((t) => t.id));
+}
 
 function evaluate(g: Game): void {
   const { stack, dayPlan: plan, dayUpper: upper } = g.vars;
@@ -38,7 +64,10 @@ function evaluate(g: Game): void {
 function endIfAllVoted(g: Game): void {
   if (g.phase.id !== 'wieczor' || failed(g)) return;
   const v = voters(g);
-  if (v.length > 0 && v.every((p) => p.vars.voted)) g.go(wieczor.next(g));
+  if (v.length === 0 || !v.every((p) => p.vars.voted)) return;
+  // Lud z kartami pogody też musi zdążyć zagłosować.
+  if (g.vars.weatherCards.length && !ludVoters(g).every((p) => p.vars.weatherVote !== null)) return;
+  g.go(wieczor.next(g));
 }
 
 const UPGRADE_NAMES: Record<string, string> = { piec: 'lepszy piec', tasma: 'szybsza taśma', kilof: 'nowy kilof' };
@@ -54,6 +83,14 @@ function resultLine(g: Game): string {
   }
 }
 
+/** Panel TV: karty pogody na jutro z głosami Ludu. */
+function weatherLines(g: Game): string[] {
+  if (!g.vars.weatherCards.length) return [];
+  if (!g.spectators().length) return ['Pogoda na jutro: losowa (brak Ludu).'];
+  const cards = weatherTally(g).flatMap(({ id, votes }) => (isWeatherId(id) ? [`${weatherCard(g, id).title}: ${plural(votes, 'głos', 'głosy', 'głosów')}`] : []));
+  return [`Lud wybiera pogodę na jutro: ${cards.join(' · ')}`];
+}
+
 export const wieczor: PhaseDef = {
   id: 'wieczor',
   title: 'WIECZÓR',
@@ -64,10 +101,25 @@ export const wieczor: PhaseDef = {
   next: (g) => (g.vars.dayResult === 'fail' ? 'wigilia' : 'werdykt'),
   enter(g) {
     for (const p of g.elves()) { p.vars.vote = null; p.vars.voted = false; }
+    for (const p of g.spectators()) p.vars.weatherVote = null;
+    g.vars.nextWeather = null;
     evaluate(g);
+    dealWeatherCards(g);
+  },
+  exit(g) {
+    resolveWeather(g);
+    g.vars.weatherCards = [];
   },
   tick(g) { endIfAllVoted(g); },
   choose(g, p, id) {
+    if (p.role === 'lud') {
+      if (!g.vars.weatherCards.length) return 'locked';
+      if (!g.vars.weatherCards.includes(id)) return 'invalid';
+      p.vars.weatherVote = id;
+      g.emit('weather_vote', { pid: p.id, weather: id });
+      endIfAllVoted(g);
+      return 'ok';
+    }
     if (p.role !== 'elf' || g.vars.dayResult === 'fail') return 'locked';
     let target: string | null;
     if (id === NIKOGO) target = null;
@@ -93,12 +145,20 @@ export const wieczor: PhaseDef = {
       options, selected: p.vars.voted ? (p.vars.vote ?? NIKOGO) : null, layout: 'list',
     };
   },
-  ludPhone: () => ({ kind: 'card', title: 'WIECZÓR', text: 'Wybór pogody wkrótce. Patrz na ekran gry.' }),
+  ludPhone(g, p) {
+    const cards = g.vars.weatherCards.filter(isWeatherId);
+    if (!cards.length) return { kind: 'card', title: 'WIECZÓR', text: 'Dziś bez wyboru pogody. Patrz na ekran gry.' };
+    return {
+      kind: 'choice', title: 'Pogoda na jutro', text: 'Głosuj na kartę. Możesz zmienić zdanie do końca wieczoru.',
+      options: cards.map((id) => { const c = weatherCard(g, id); return { id, label: `${c.title}: ${c.desc}` }; }),
+      selected: p.vars.weatherVote, layout: 'list',
+    };
+  },
   panel(g) {
     const fail = g.vars.dayResult === 'fail';
     return {
       title: `WIECZÓR · DZIEŃ ${g.round}/${g.balance.days}`,
-      lines: [resultLine(g)],
+      lines: [resultLine(g), ...weatherLines(g)],
       rows: [
         { label: 'Stos', value: String(g.vars.stack) },
         { label: 'Plan', value: String(g.vars.dayPlan) },
