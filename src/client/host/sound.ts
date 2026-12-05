@@ -1,0 +1,222 @@
+// Dźwięk ekranu gry (E6): krótkie efekty 8-bit i cicha muzyka w tle, syntezowane Web Audio API (bez plików i bez zależności).
+// Ekran nie zna zasad: efekty wynikają z porównania kolejnych stanów HostState (zmiana fazy, nowy komunikat, węgiel w rękach…).
+// Przeglądarka nie pozwala grać bez gestu: AudioContext powstaje dopiero po pierwszym kliknięciu / klawiszu na TV.
+// Klawisz M wycisza (zapamiętane w localStorage). Każdy efekt wysyła też zdarzenie `norma:sound` (podgląd w testach e2e).
+import type { HostState } from '../../shared/protocol.ts';
+
+export type Cue = 'faza' | 'alarm' | 'kopanie' | 'stos' | 'kradziez' | 'pogoda' | 'werdykt';
+
+const MUTE_KEY = 'norma.mute';
+const MASTER_GAIN = 0.35;
+const MUSIC_GAIN = 0.05; // muzyka bardzo cicho – ma nie zagłuszać prowadzącego
+const CUE_GAP_MS = 180; // ten sam efekt najwyżej co tyle (stan przychodzi 20× na sekundę)
+const METER_JUMP = 0.02; // skok paska o ≥ 2% maksimum w jednym stanie = coś dorzucono (wolny spadek, np. stygnięcie, ciszej)
+const THEFT_RE = /kradzie|ukrad|złodziej|zwędzi|podprowadzi/i;
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let noiseBuf: AudioBuffer | null = null;
+let muted = readMuted();
+let prev: HostState | null = null;
+let paused = false;
+const lastCueAt = new Map<Cue, number>();
+const hint = makeHint();
+
+function readMuted(): boolean {
+  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+}
+function saveMuted(): void {
+  try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* prywatne okno – trudno */ }
+}
+
+// ------------------------------------------------------------------ podpowiedź „kliknij, aby włączyć”
+function makeHint(): HTMLElement {
+  const el = document.createElement('div');
+  el.id = 'soundHint';
+  Object.assign(el.style, {
+    position: 'fixed', right: '339px', bottom: '12px', // prawy dół planszy, obok panelu bocznego (aside 320 px) – nie na komunikatach
+    zIndex: '50', padding: '4px 10px', borderRadius: '8px',
+    background: 'rgba(0,0,0,.55)', color: '#fff', font: '14px system-ui, sans-serif', opacity: '.8', pointerEvents: 'none',
+  });
+  const mount = (): void => { document.body.append(el); };
+  if (document.body) mount(); else window.addEventListener('DOMContentLoaded', mount, { once: true });
+  return el;
+}
+function updateHint(): void {
+  hint.textContent = !ctx ? '🔇 kliknij, aby włączyć dźwięk' : muted ? '🔇 dźwięk wyłączony (M)' : '';
+  hint.style.display = hint.textContent ? 'block' : 'none';
+}
+updateHint();
+
+// ------------------------------------------------------------------ odblokowanie po geście
+function unlock(): void {
+  if (ctx) return;
+  const Ctor = window.AudioContext;
+  if (typeof Ctor !== 'function') return;
+  try {
+    ctx = new Ctor();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : MASTER_GAIN;
+    master.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    void ctx.resume().catch(() => undefined);
+  } catch { ctx = null; master = null; return; }
+  window.removeEventListener('pointerdown', onGesture, true);
+  window.removeEventListener('keydown', onGesture, true);
+  updateHint();
+  syncMusic();
+}
+function onGesture(e: Event): void {
+  // M jako pierwszy klawisz obsługuje toggleMute() (włącza dźwięk zamiast od razu go wyciszać).
+  if (e instanceof KeyboardEvent && e.key.toLowerCase() === 'm') return;
+  unlock();
+}
+window.addEventListener('pointerdown', onGesture, true);
+window.addEventListener('keydown', onGesture, true);
+
+/** Klawisz M: wycisz / włącz. Przed pierwszym gestem – włącza dźwięk. */
+export function toggleMute(): void {
+  if (!ctx) { muted = false; unlock(); }
+  else muted = !muted;
+  saveMuted();
+  if (master && ctx) master.gain.setValueAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime);
+  updateHint();
+  syncMusic();
+}
+
+// ------------------------------------------------------------------ synteza
+type Wave = OscillatorType;
+function tone(freq: number, at: number, dur: number, wave: Wave, vol: number, slideTo?: number, out?: AudioNode): void {
+  if (!ctx || !master) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = wave;
+  o.frequency.setValueAtTime(freq, at);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(out ?? master);
+  o.start(at);
+  o.stop(at + dur + 0.02);
+}
+function noise(at: number, dur: number, vol: number, filterFrom: number, filterTo: number, q = 1): void {
+  if (!ctx || !master || !noiseBuf) return;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = q;
+  f.frequency.setValueAtTime(filterFrom, at);
+  f.frequency.exponentialRampToValueAtTime(filterTo, at + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.05, dur / 3));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(at);
+  src.stop(at + dur + 0.02);
+}
+
+const N = (semi: number): number => 440 * 2 ** ((semi - 9) / 12) * 2; // semi 0 = C5
+
+const SYNTH: Record<Cue, (t: number) => void> = {
+  // zmiana fazy: wesoły pasaż w górę
+  faza: (t) => { [0, 4, 7, 12].forEach((s, i) => tone(N(s), t + i * 0.08, 0.14, 'square', 0.25)); },
+  // komunikat ostrzegawczy: syrena dwutonowa
+  alarm: (t) => { for (let i = 0; i < 3; i++) { tone(880, t + i * 0.24, 0.12, 'square', 0.3); tone(660, t + i * 0.24 + 0.12, 0.12, 'square', 0.3); } },
+  // węgiel w rękach: metaliczne „dzyń” kilofa
+  kopanie: (t) => { noise(t, 0.04, 0.5, 4000, 3000, 2); tone(1900, t, 0.12, 'triangle', 0.35, 1300); tone(2850, t + 0.01, 0.08, 'square', 0.1); },
+  // pasek HUD-u w górę (stos, ciepło): „bloop”
+  stos: (t) => { tone(330, t, 0.1, 'square', 0.25, 660); tone(N(7), t + 0.09, 0.1, 'square', 0.2); },
+  // kradzież: skradające się zejście chromatyczne
+  kradziez: (t) => { [12, 11, 10, 9, 3].forEach((s, i) => tone(N(s) / 2, t + i * 0.07, 0.09, 'sawtooth', 0.18)); },
+  // zmiana pogody: szum wiatru przelatujący przez filtr
+  pogoda: (t) => { noise(t, 1.2, 0.45, 300, 2400, 3); noise(t + 0.3, 0.9, 0.25, 2000, 400, 4); },
+  // werdykt: werbel narastający + uderzenie
+  werdykt: (t) => {
+    let at = t;
+    for (let i = 0; i < 14; i++) { noise(at, 0.05, 0.15 + i * 0.03, 1800, 1500, 1); at += 0.09 - i * 0.004; }
+    tone(110, at, 0.5, 'square', 0.4, 55);
+    noise(at, 0.35, 0.6, 900, 200, 0.7);
+  },
+};
+
+export function play(cue: Cue): void {
+  const now = performance.now();
+  if (now - (lastCueAt.get(cue) ?? -Infinity) < CUE_GAP_MS) return;
+  lastCueAt.set(cue, now);
+  const audible = !!ctx && !muted;
+  window.dispatchEvent(new CustomEvent('norma:sound', { detail: { cue, audible } }));
+  if (!audible || !ctx) return;
+  try { SYNTH[cue](ctx.currentTime + 0.01); } catch { /* dźwięk nigdy nie psuje ekranu */ }
+}
+
+// ------------------------------------------------------------------ muzyka w tle: cichy arpeggiator (pętla 4 akordy)
+const CHORDS = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]]; // C – a – F – G
+const STEP_S = 0.16;
+let musicTimer = 0;
+let musicNext = 0;
+let musicStep = 0;
+let musicBus: GainNode | null = null;
+
+function syncMusic(): void {
+  const want = !!ctx && !muted && !paused;
+  if (want && !musicTimer && ctx && master) {
+    musicBus = ctx.createGain();
+    musicBus.gain.value = MUSIC_GAIN / MASTER_GAIN;
+    musicBus.connect(master);
+    musicNext = ctx.currentTime + 0.1;
+    musicTimer = window.setInterval(scheduleMusic, 100);
+  } else if (!want && musicTimer) {
+    window.clearInterval(musicTimer);
+    musicTimer = 0;
+    musicBus?.disconnect();
+    musicBus = null;
+  }
+}
+function scheduleMusic(): void {
+  if (!ctx || !musicBus) return;
+  while (musicNext < ctx.currentTime + 0.3) {
+    const chord = CHORDS[Math.floor(musicStep / 8) % CHORDS.length] ?? [0, 4, 7];
+    const pat = [0, 1, 2, 1, 0, 1, 2, 3];
+    const idx = pat[musicStep % 8] ?? 0;
+    const semi = idx === 3 ? (chord[0] ?? 0) + 12 : chord[idx] ?? 0;
+    tone(N(semi), musicNext, STEP_S * 0.9, 'square', 0.5, undefined, musicBus);
+    if (musicStep % 4 === 0) tone(N((chord[0] ?? 0) - 24), musicNext, STEP_S * 3.5, 'triangle', 0.8, undefined, musicBus);
+    musicNext += STEP_S;
+    musicStep++;
+  }
+}
+
+// ------------------------------------------------------------------ efekty z różnicy stanów
+/** Wołane przy każdym stanie z serwera: porównuje z poprzednim i gra efekty. */
+export function onState(s: HostState): void {
+  const p = prev;
+  prev = s;
+  if (paused !== s.phase.paused) { paused = s.phase.paused; syncMusic(); }
+  if (!p) return; // pierwszy stan po połączeniu: nic nie „wydarzyło się”
+
+  if (s.phase.id !== p.phase.id) play(s.phase.id === 'werdykt' ? 'werdykt' : 'faza');
+
+  const oldToasts = new Set(p.toasts.map((t) => t.id));
+  for (const t of s.toasts) {
+    if (oldToasts.has(t.id)) continue;
+    if (THEFT_RE.test(t.text)) play('kradziez');
+    else if (t.tone === 'warn') play('alarm');
+  }
+
+  const before = new Map(p.players.map((pl) => [pl.id, pl.carrySprite]));
+  if (s.players.some((pl) => pl.carrySprite === 'item.coal' && before.has(pl.id) && before.get(pl.id) !== 'item.coal')) play('kopanie');
+
+  if (s.phase.id === p.phase.id) {
+    s.hud.meters.forEach((m, i) => {
+      const o = p.hud.meters[i];
+      if (o && o.label === m.label && m.value - o.value >= METER_JUMP * m.max) play('stos');
+    });
+  }
+
+  if (s.weatherFx !== p.weatherFx) play('pogoda');
+}
