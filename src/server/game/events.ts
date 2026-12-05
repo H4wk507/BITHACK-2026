@@ -21,6 +21,9 @@ export interface GameEvents {
   score: { pid: string; delta: number; reason: string };
   positions: { p: [string, number, number][] };
   toast: { text: string };
+  // --- mapa w trakcie gry (g.addObject / g.removeObject)
+  object_added: { id: string; type: string; x: number; y: number; w: number; h: number };
+  object_removed: { id: string };
   // --- minigierki
   minigame_start: { pid: string; game: string; level: number; attempt: string; station: string };
   minigame_done: { pid: string; game: string; ms: number; station: string };

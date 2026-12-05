@@ -119,6 +119,9 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
   game.bus.on('blocked', (e) => toPhone(socketOf(e.pid), { t: 'bump', reason: e.reason }));
   game.bus.on('minigame_rejected', (e) => toPhone(socketOf(e.pid), { t: 'bump', reason: e.reason }));
   game.bus.on('score', (e) => toPhone(socketOf(e.pid), { t: 'buzz', ms: 60 }));
+  // Obiekt dodany / usunięty w trakcie gry (zaspa): TV dostaje nową mapę.
+  game.bus.on('object_added', () => toHosts(worldMsg()));
+  game.bus.on('object_removed', () => toHosts(worldMsg()));
   game.bus.on('phase', () => {
     for (const ws of sockets.values()) toPhone(ws, { t: 'buzz', ms: 120 });
     pushAllScreens(true);
