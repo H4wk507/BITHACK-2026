@@ -19,10 +19,10 @@ const ROAD = '=';
 const SLIZGAWICA_SPRITE = 'ground.slizgawica';
 
 const START_TOAST: Record<HazardId, (g: Game) => string> = {
-  zaspa: (g) => `Radio: ❄️ Zaspa na drodze! AKCJA ×${g.balance.zaspaDigs}, żeby odkopać.`,
-  awaria: (g) => `Radio: ⚙️ Awaria pakowalni! Taśma stoi ${g.balance.awariaSec} s.`,
-  zawal: (g) => `Radio: 🪨 Zawał w kopalni! Nieczynna ${g.balance.zawalSec} s.`,
-  slizgawica: (g) => `Radio: 🧊 Ślizgawica! Kto na nią wejdzie, jedzie ${g.balance.slideTiles} ${plural(g.balance.slideTiles, 'pole', 'pola', 'pól')} dalej.`,
+  zaspa: (g) => `Radio: [[zaspa]] Zaspa na drodze! AKCJA ×${g.balance.zaspaDigs}, żeby odkopać.`,
+  awaria: (g) => `Radio: [[awaria]] Awaria pakowalni! Taśma stoi ${g.balance.awariaSec} s.`,
+  zawal: (g) => `Radio: [[zawal]] Zawał w kopalni! Nieczynna ${g.balance.zawalSec} s.`,
+  slizgawica: (g) => `Radio: [[slizgawica]] Ślizgawica! Kto na nią wejdzie, jedzie ${g.balance.slideTiles} ${plural(g.balance.slideTiles, 'pole', 'pola', 'pól')} dalej.`,
 };
 const END_TOAST: Record<HazardId, string> = {
   zaspa: 'Radio: droga odkopana!',
