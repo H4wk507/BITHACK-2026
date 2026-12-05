@@ -1,16 +1,17 @@
 // Stacja „kotłownia” (S1, docs/PROJEKT.md §4–5): AKCJA z węglem = ciepło + heatPerCoal (maks. heatMax).
-// Ciepło (g.vars.heat) cały czas spada: heatDecayPerSec × pogoda (mróz / odwilż) × lepszy piec. Ciepło 0 = pakowalnia stoi.
+// Ciepło (g.vars.heat) cały czas spada: heatDecayPerSec × g.modifiers.heatDecayMult (pogoda) × lepszy piec. Ciepło 0 = pakowalnia stoi.
 import type { StationDef } from '../types.ts';
 import type { Game } from '../game.ts';
 import type { MapObject } from '../../../shared/map.ts';
 
-/** Mnożnik spadku ciepła: pogoda dnia × ulepszenie „lepszy piec”. */
+/**
+ * Mnożnik spadku ciepła: pogoda dnia × ulepszenie „lepszy piec”.
+ * Pogodę bierzemy WYŁĄCZNIE z g.modifiers.heatDecayMult (ustawia weather.ts: mróz / odwilż / 1) – nie z g.vars.weather,
+ * żeby mnożnik pogody nie liczył się dwa razy.
+ */
 function decayMult(g: Game): number {
-  const b = g.balance;
-  let m = 1;
-  if (g.vars.weather === 'mroz') m *= b.mrozHeatDecayMult;
-  else if (g.vars.weather === 'odwilz') m *= b.odwilzHeatDecayMult;
-  if ((g.vars.upgrades['piec'] ?? 0) > 0) m *= b.upgradePiecDecayMult;
+  let m = g.modifiers.heatDecayMult;
+  if ((g.vars.upgrades['piec'] ?? 0) > 0) m *= g.balance.upgradePiecDecayMult;
   return m;
 }
 
