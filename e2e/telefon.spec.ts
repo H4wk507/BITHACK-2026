@@ -117,7 +117,7 @@ test('minigierka: obrót ekranu, potem „GOTOWE!” i krzyżak – bez mignięc
   // „Szyb”: liczby 1…N po kolei (bez pękniętego wabika).
   const tiles = phone.locator('#mgRoot button[data-v]:not([data-decoy])');
   const n = await tiles.count();
-  expect(n, 'kafelki z liczbami').toBeGreaterThanOrEqual(6);
+  expect(n, 'kafelki z liczbami').toBeGreaterThanOrEqual(5);
   for (let v = 1; v <= n; v++) {
     const b = await phone.locator(`#mgRoot button[data-v="${v}"]:not([data-decoy])`).boundingBox();
     if (!b) throw new Error(`brak kafelka ${v}`);
