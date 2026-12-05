@@ -9,6 +9,27 @@ import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 import * as sound from './sound.ts';
 
+// Muzyka w tle: pętla z pliku .wav z regulatorem głośności
+let musicAudio: HTMLAudioElement | null = null;
+function initMusic(): void {
+  musicAudio = new Audio('assets/music/bg.wav');
+  musicAudio.loop = true;
+  musicAudio.volume = 0.5;
+  musicAudio.play().catch(() => {
+    // Autoplay zablokowany – spróbujemy po interakcji użytkownika
+    const tryPlay = () => { musicAudio?.play().catch(() => {}); window.removeEventListener('click', tryPlay); };
+    window.addEventListener('click', tryPlay, { once: true });
+  });
+  const volSlider = document.getElementById('musicVolume') as HTMLInputElement | null;
+  const volVal = document.getElementById('musicVolumeVal');
+  if (volSlider && volVal) {
+    volSlider.addEventListener('input', () => {
+      if (musicAudio) musicAudio.volume = volSlider.valueAsNumber / 100;
+      volVal.textContent = `${volSlider.value}%`;
+    });
+  }
+}
+
 const canvas = $<HTMLCanvasElement>('c');
 let state: HostState | null = null;
 let stateAt = 0;
@@ -243,3 +264,4 @@ loadAssets((level, msg) => client.log(level, msg))
   .catch((err: unknown) => client.log('error', `nie wczytano grafik: ${err instanceof Error ? err.message : String(err)}`));
 
 client.log('info', 'ekran gry załadowany', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
+initMusic();
