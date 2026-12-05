@@ -51,8 +51,8 @@
       "h": 1
     },
     {
-      "id": "t1",
-      "type": "tree",
+      "id": "kotlownia1",
+      "type": "kotlownia",
       "x": 6,
       "y": 6,
       "w": 1,
@@ -78,14 +78,6 @@
       "id": "t4",
       "type": "tree",
       "x": 13,
-      "y": 6,
-      "w": 1,
-      "h": 1
-    },
-    {
-      "id": "kotlownia1",
-      "type": "kotlownia",
-      "x": 6,
       "y": 6,
       "w": 1,
       "h": 1
