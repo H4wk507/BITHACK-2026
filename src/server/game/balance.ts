@@ -20,6 +20,56 @@ export const BALANCE = {
 
   // --- ciepło (kotłownia)
   heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
+  // ================================================================ NORMA (docs/PROJEKT.md, §11 = liczby startowe)
+  // --- przebieg
+  days: 4,
+  daySec: 90,
+  eveningSec: 15,
+  verdictSec: 4,
+
+  // --- cel dnia (§5): [plan, górna kreska] dla 4 elfów; inna liczba elfów: × goalScale, zaokrąglenie w górę
+  goals: [[6, 8], [9, 12], [12, 15], [15, 18]] as const,
+  goalScale: { 2: 0.5, 3: 0.75, 4: 1 } as const,
+
+  // --- kotłownia (§4)
+  heatMax: 100,
+  heatDecayPerSec: 1.0,
+  heatPerCoal: 20,
+
+  // --- pakowalnia (§4)
+  packIntervalMs: 4000,
+  pileMax: 6,
+
+  // --- ulepszenia za górną kreskę (§5), kolejność w UPGRADE_IDS (ids.ts)
+  upgradePiecDecayMult: 0.75,   // lepszy piec: ciepło spada o 25% wolniej
+  upgradeTasmaIntervalMs: 3000, // szybsza taśma: prezent co 3 s
+  upgradeKilofLevelDelta: -1,   // nowy kilof: minigierki o stopień łatwiejsze
+
+  // --- minigierki w kopalni (§6): poziom wg dnia (dni 3–4 = poziom 3), minimum 1
+  minigameLevelByDay: [1, 2, 3, 3] as const,
+
+  // --- pogoda (§7): od dnia 2, Lud wybiera z 2 kart
+  weatherFromDay: 2,
+  weatherCards: 2,
+  mrozHeatDecayMult: 1.5,
+  zamiecMoveCooldownMult: 1.4,
+  odwilzHeatDecayMult: 0.6,
+  odwilzCrackTiles: [3, 5] as const,
+
+  // --- utrudnienia (§8)
+  hazardsByDay: [0, 1, 2, 2] as const,
+  hazardWindowSec: [20, 70] as const, // losowy moment w dniu
+  zaspaTiles: [1, 2] as const,
+  zaspaDigs: 3,                       // AKCJA ×3 (kilku elfów może kopać razem)
+  awariaSec: 15,
+  zawalSec: 10,
+  slizgawicaTiles: 3,
+  slideTiles: 2,                      // wejście na ślizgawicę = poślizg o 2 pola
+
+  // --- wieczór i Wigilia (§9–10)
+  wrongVotePenalty: 1,                // głos na kogoś, kto dziś nic nie schował
+  przodownikPoints: 5,                // najwięcej wykopanego węgla (remis: wszyscy z remisu)
+  premiaPoints: 2,                    // dzień 4 do górnej kreski: każdy elf
 
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,
