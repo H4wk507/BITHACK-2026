@@ -123,21 +123,26 @@
   #center .tbl tr.first td.tot { color:#ffd34d; }
   #center .tbl .crown { color:#ffd34d; text-shadow:2px 2px 0 #000; }
 
-  /* ---------------------------------------------------------------- komunikaty radia: czytelne z 3 m, ikona typu, wjazd z lewej skokami */
-  #toasts { position:absolute; left:16px; bottom:16px; max-width:min(860px, calc(100% - 32px)); display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
-  .toast { display:flex; align-items:center; gap:14px; margin-top:10px; max-height:240px; overflow:hidden;
-    background:var(--panel); border:3px solid var(--k); border-left:12px solid var(--amber); box-shadow:inset 0 0 0 3px var(--edge), var(--shadow);
-    padding:10px 18px 10px 12px; font-size:clamp(24px, 2.3vw, 42px); line-height:1.2; font-weight:bold; color:var(--ink);
-    text-shadow:2px 2px 0 #000; animation:toastIn .35s steps(5, end) both; }
-  .toast .ico { flex:none; display:grid; place-items:center; width:1.6em; height:1.6em; font-size:.9em; background:var(--well); border:3px solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
+  /* ---------------------------------------------------------------- komunikaty radiowęzła: zakładka (typ) nad ciemnym paskiem, czytelne z 3 m */
+  #toasts { position:absolute; left:16px; bottom:12px; max-width:min(860px, calc(100% - 32px)); display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
+  /* --tone: kolor typu (zakładka i górna listwa paska); padding z prawej/dołu = miejsce na twardy cień przy overflow:hidden. */
+  .toast { --tone:var(--amber); --tone-ink:var(--bg); display:flex; flex-direction:column; align-items:flex-start; max-width:100%;
+    margin-top:6px; padding:0 4px 4px 0; max-height:260px; overflow:hidden;
+    font-family:var(--font-head); font-size:clamp(28px, 2.6vw, 48px); line-height:1; color:var(--ink); animation:toastIn .35s steps(5, end) both; }
+  .toast.warn { --tone:var(--red); --tone-ink:var(--ink); }
+  .toast.good { --tone:var(--ok); --tone-ink:var(--bg); }
+  .toast .tag { font-size:.56em; letter-spacing:.12em; padding:.22em .6em .12em; background:var(--tone); color:var(--tone-ink);
+    border:3px solid var(--k); border-bottom:0; margin-left:10px; }
+  .toast .body { display:flex; align-items:center; gap:.35em; max-width:100%; padding:.2em .7em .22em .35em; background:var(--bg);
+    border:3px solid var(--k); box-shadow:inset 0 3px 0 var(--tone), 4px 4px 0 #000; }
+  .toast .ico { width:1.15em; height:1.15em; vertical-align:middle; }
   .toast .txt { min-width:0; }
-  .toast.warn { border-left-color:var(--red); } .toast.warn .ico { border-color:var(--red); background:#3a1512; }
-  .toast.good { border-left-color:var(--ok); } .toast.good .ico { border-color:var(--ok); background:#11301a; }
+  .toast .txt .px-ico { width:.9em; height:.9em; }
   .toast.over { display:none; }
   .toast.out { animation:toastOut .5s steps(6, end) forwards; }
   @keyframes toastIn { from { transform:translateX(-115%); opacity:0; } to { transform:none; opacity:1; } }
-  @keyframes toastOut { 0% { transform:none; opacity:1; } 60% { transform:translateX(-115%); opacity:0; max-height:240px; margin-top:10px; padding-top:10px; padding-bottom:10px; }
-    100% { transform:translateX(-115%); opacity:0; max-height:0; margin-top:0; padding-top:0; padding-bottom:0; border-top-width:0; border-bottom-width:0; } }
+  @keyframes toastOut { 0% { transform:none; opacity:1; } 60% { transform:translateX(-115%); opacity:0; max-height:260px; margin-top:6px; padding-bottom:4px; }
+    100% { transform:translateX(-115%); opacity:0; max-height:0; margin-top:0; padding-bottom:0; } }
   @media (prefers-reduced-motion: reduce) { .toast, .toast.out, #hTime.hurry { animation:none; } .toast.out { display:none; } }
 
   #pause { position:absolute; left:50%; top:16%; transform:translateX(-50%); display:none; font:bold 40px/1 var(--font-head); letter-spacing:6px; color:var(--ink);

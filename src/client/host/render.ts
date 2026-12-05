@@ -13,6 +13,21 @@ const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
 const BADGE_SWING_MS = 450; // jeden zamach kilofa nad kopiącym elfem
 const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
 const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
+/** Kolor nocy (r, g, b) – tło planszy i „mgła” nad terenem poza mapą. */
+const NIGHT = '18, 28, 48';
+/**
+ * Teren wokół mapy (czysto wizualny, poza grą): od którego pola od brzegu i jak gęsto stoją drzewa (z tyłu)
+ * i zaspy (z przodu), ile rzędów dorysować pod dolną krawędzią ekranu (wysokie sprite'y wchodzą w kadr).
+ */
+const SURROUND = { treeFrom: 2, treePct: 14, driftFrom: 3, driftPct: 6, below: 4 } as const;
+/** Krycie nocy nad polem `dist` pól od mapy: schodkami (pikselowo), pierwsze pole wyraźnie ciemniejsze od mapy. */
+const fog = (dist: number): number => Math.min(0.84, 0.46 + 0.07 * (dist - 1));
+/** Stały „los” pola (ten sam przy każdym rysowaniu): 0..2^31. */
+function hash2(x: number, y: number): number {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0 & 0x7fffffff;
+}
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
 interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
@@ -185,11 +200,70 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.fillStyle = fill; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
   }
 
+  /** Sprite przyciemniony nocą (kolor NIGHT o kryciu `a`) – liczony raz na rozmiar planszy, dla terenu wokół mapy. */
+  const dimmed = new Map<string, HTMLCanvasElement>();
+  function dimSprite(name: string, a: number): { c: HTMLCanvasElement; s: Sprite } | null {
+    const s = assets.get(name);
+    if (!s) return null;
+    const key = `${name}|${a}`;
+    let c = dimmed.get(key);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = s.w; c.height = s.h;
+      const x = c.getContext('2d')!;
+      x.drawImage(s.img, 0, 0);
+      x.globalCompositeOperation = 'source-atop';
+      x.fillStyle = `rgba(${NIGHT}, ${a})`;
+      x.fillRect(0, 0, s.w, s.h);
+      dimmed.set(key, c);
+    }
+    return { c, s };
+  }
+
+  /**
+   * Teren poza mapą: śnieg ciemniejący schodkami w noc, las za mapą, zaspy przed nią. Plansza stoi na ziemi
+   * (oświetlona polana), a nie wisi w pustce. Rysowane raz na ground (zmiana rozmiaru / mapy), nie w takcie klatki.
+   * Drzewa tylko z tyłu (x < 0 albo y < 0): rosną w górę ekranu, więc nigdy nie zasłaniają pól mapy.
+   */
+  function drawSurroundings(m: MapData, lay: Layout): void {
+    const [ox, oy] = lay.at(0, 0);
+    const corners = [[0, 0], [ground.width, 0], [0, ground.height], [ground.width, ground.height + SURROUND.below * lay.th]] as const;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [sx, sy] of corners) {
+      const a = (sx - ox) / (lay.tw / 2), b = (sy - oy) / (lay.th / 2); // a = x − y, b = x + y
+      x0 = Math.min(x0, (a + b) / 2); x1 = Math.max(x1, (a + b) / 2);
+      y0 = Math.min(y0, (b - a) / 2); y1 = Math.max(y1, (b - a) / 2);
+    }
+    const props: { d: number; name: string; dist: number; x: number; y: number }[] = [];
+    // Od tyłu do przodu (x + y rośnie), żeby kafle z przodu nachodziły na tylne jak na mapie.
+    const fx = Math.floor(x0) - 1, tx = Math.ceil(x1) + 1, fy = Math.floor(y0) - 1, ty = Math.ceil(y1) + 1;
+    for (let d = fx + fy; d <= tx + ty; d++) for (let x = fx; x <= tx; x++) {
+      const y = d - x;
+      if (y < fy || y > ty || (x >= 0 && x < m.w && y >= 0 && y < m.h)) continue;
+      const dist = Math.max(0, -x, x - m.w + 1, -y, y - m.h + 1);
+      const h = hash2(x, y);
+      const t = dimSprite(h % 3 ? 'ground.snow_a' : 'ground.snow_b', fog(dist));
+      const [cx, cy] = lay.at(x, y);
+      if (t) gctx.drawImage(t.c, Math.round(cx - t.s.anchor[0] * lay.k), Math.round(cy - t.s.anchor[1] * lay.k), t.s.w * lay.k, t.s.h * lay.k);
+      else diamond(gctx, cx, cy, `rgb(${NIGHT})`);
+      const back = x < 0 || y < 0;
+      if (back && dist >= SURROUND.treeFrom && h % 100 < SURROUND.treePct) props.push({ d, name: 'tree', dist, x, y });
+      else if (!back && dist >= SURROUND.driftFrom && h % 100 < SURROUND.driftPct) props.push({ d, name: 'zaspa', dist, x, y });
+    }
+    for (const p of props) {
+      const t = dimSprite(p.name, fog(p.dist));
+      if (!t) continue;
+      const [cx, cy] = lay.at(p.x, p.y);
+      gctx.drawImage(t.c, Math.round(cx - t.s.anchor[0] * lay.k), Math.round(cy - t.s.anchor[1] * lay.k), t.s.w * lay.k, t.s.h * lay.k);
+    }
+  }
+
   function drawGround(m: MapData): void {
     if (!L) return;
     gctx.setTransform(1, 0, 0, 1, 0, 0);
     gctx.imageSmoothingEnabled = false;
     gctx.clearRect(0, 0, ground.width, ground.height);
+    drawSurroundings(m, L);
     const ice: [number, number][] = [];
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
       const ch = m.ground[y]?.[x] ?? '.';

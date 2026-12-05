@@ -41,7 +41,8 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   await expect(toast).toBeVisible();
   await expect(toast).toContainText('Dzień 1/4');
   await expect(toast).toHaveClass(/\binfo\b/);
-  await expect(toast.locator('.ico')).toHaveText('📻');
+  await expect(toast.locator('.ico')).toHaveAttribute('aria-label', 'radio'); // pikselowa ikona, nie emoji
+  await expect(toast.locator('.tag')).toHaveText('RADIOWĘZEŁ');
   expect(await fontPx(toast), 'czcionka komunikatu czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
 
   // Wjazd z boku: zaraz po pojawieniu się element jest przesunięty w lewo, po animacji stoi przy lewej krawędzi.
@@ -111,11 +112,14 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await expect(liveToasts(page).last()).toContainText('Norma wyrobiona'); // najnowszy na dole
   await expect(page.locator('#toasts')).not.toContainText('Stary komunikat');
 
-  const icons = { info: '📻', warn: '⚠️', good: '✅' } as const;
+  // Typ komunikatu: pikselowa ikona (public/assets/icons) i zakładka z nazwą – bez emoji.
+  const kinds = { info: ['radio', 'RADIOWĘZEŁ'], warn: ['uwaga', 'UWAGA'], good: ['gwiazda', 'MELDUNEK'] } as const;
   for (const tone of ['info', 'warn', 'good'] as const) {
     const t = page.locator(`#toasts .toast.${tone}`);
     await expect(t).toBeVisible();
-    await expect(t.locator('.ico')).toHaveText(icons[tone]);
+    await expect(t.locator('.ico')).toHaveAttribute('aria-label', kinds[tone][0]);
+    await expect(t.locator('.tag')).toHaveText(kinds[tone][1]);
+    expect(await t.locator('.ico').evaluate((el) => getComputedStyle(el).backgroundImage), `ikona ${tone} z pliku PNG`).toContain(`icons/${kinds[tone][0]}.png`);
     expect(await fontPx(t), `czcionka komunikatu ${tone}`).toBeGreaterThanOrEqual(MIN_FONT_PX);
   }
   await page.waitForTimeout(600); // koniec animacji wjazdu
@@ -611,6 +615,59 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
     }
   }
   await shot(page, testInfo, 'ekran-pikselowy');
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
+
+test('plansza stoi na ziemi: wokół mapy ciemniejący teren (śnieg, las), a nie jednolita pustka; tokeny ikon w komunikatach', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // bez spadającego śniegu – tło nieruchome
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; state?: HostState };
+      if (msg.t === 'state' && msg.state) {
+        msg.state.players = [];
+        msg.state.weatherFx = 'none';
+        msg.state.toasts = [{ id: 8801, text: 'Radio: [[pogoda_mroz]] Mróz na jutro', tone: 'warn' }];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' });
+
+  // Token [[pogoda_mroz]] z serwera to ikona, a nie surowy tekst.
+  const toast = page.locator('#toasts .toast.warn');
+  await expect(toast).toBeVisible();
+  await expect(toast.locator('.txt .px-ico--pogoda_mroz')).toHaveCount(1);
+  await expect(toast).not.toContainText('[[');
+  await page.waitForTimeout(400);
+
+  // Pasy przy lewej i prawej krawędzi planszy (pod HUD-em, nad komunikatami) – tam, gdzie wcześniej była sama granatowa pustka.
+  const side = await page.evaluate(() => {
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    const img = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    const colors = new Set<string>();
+    let sum = 0, n = 0;
+    for (const x0 of [0, Math.floor(img.width * 0.94)]) {
+      for (let y = Math.floor(img.height * 0.2); y < img.height * 0.75; y += 3) for (let x = x0; x < x0 + img.width * 0.06; x += 3) {
+        const i = (y * img.width + x) * 4;
+        const r = img.data[i]!, g = img.data[i + 1]!, b = img.data[i + 2]!;
+        colors.add(`${r >> 3},${g >> 3},${b >> 3}`);
+        sum += r + g + b; n++;
+      }
+    }
+    return { colors: colors.size, avg: sum / n };
+  });
+  // Teren: wiele odcieni (kafle śniegu, drzewa), ciemniejszy od mapy, ale jaśniejszy od samego tła #121C30 (suma 94).
+  expect(side.colors, 'wokół mapy jest teren, a nie jednolite tło').toBeGreaterThan(6);
+  expect(side.avg, 'teren przyciemniony nocą, nie jaskrawy jak mapa').toBeLessThan(330);
+  expect(side.avg, 'teren jaśniejszy od pustego tła').toBeGreaterThan(110);
+  await shot(page, testInfo, 'ekran-teren-wokol-mapy');
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
 

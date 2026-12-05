@@ -4,6 +4,8 @@ import { COLORS } from '../../shared/constants.ts';
 import { HostServerMessageSchema, type HostServerMessage, type HostState, type Problem, type QrInfo } from '../../shared/protocol.ts';
 import type { Hud, Panel, Toast } from '../../shared/screens.ts';
 import { $, createClient } from '../common/net.ts';
+import { appendIconText, iconEl } from '../common/icons.ts';
+import type { IconId } from '../../shared/icons.ts';
 import { loadAssets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
@@ -121,7 +123,12 @@ function panelWithTable(h: HTMLElement, p: Panel, t: PanelTable): HTMLElement[] 
 // Komunikaty radia: czytelne z 3 m. Element na id (nowe wjeżdżają z boku, stare zjeżdżają), najwyżej TOAST_MAX
 // naraz, a gdy brak miejsca między HUD-em / panelem fazy a dołem ekranu – chowamy najstarsze (najnowszy zostaje zawsze).
 const TOAST_MAX = 3;
-const TOAST_ICON: Record<Toast['tone'], string> = { info: '📻', warn: '⚠️', good: '✅' };
+// Wygląd: zakładka radiowęzła w kolorze typu (napis + pikselowa ikona) nad ciemnym paskiem z tekstem (tokeny [[id]] → ikony).
+const TOAST_KIND: Record<Toast['tone'], { icon: IconId; tag: string }> = {
+  info: { icon: 'radio', tag: 'RADIOWĘZEŁ' },
+  warn: { icon: 'uwaga', tag: 'UWAGA' },
+  good: { icon: 'gwiazda', tag: 'MELDUNEK' },
+};
 const toastEls = new Map<number, HTMLElement>();
 
 function renderToasts(list: Toast[]): void {
@@ -136,9 +143,13 @@ function renderToasts(list: Toast[]): void {
     const d = document.createElement('div');
     d.className = `toast ${t.tone}`;
     d.dataset.id = String(t.id);
-    const ico = document.createElement('span'); ico.className = 'ico'; ico.textContent = TOAST_ICON[t.tone];
-    const txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = t.text;
-    d.append(ico, txt);
+    const kind = TOAST_KIND[t.tone];
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = kind.tag;
+    const ico = iconEl(kind.icon); ico.classList.add('ico');
+    const txt = document.createElement('span'); txt.className = 'txt'; appendIconText(txt, t.text);
+    const body = document.createElement('div'); body.className = 'body';
+    body.append(ico, txt);
+    d.append(tag, body);
     // Starszy komunikat, który wrócił do limitu, wstawiamy przed nowszymi (najnowszy zawsze na dole).
     const newer = shown.slice(i + 1).map((x) => toastEls.get(x.id)).find((el) => el !== undefined);
     $('toasts').insertBefore(d, newer ?? null);
@@ -170,7 +181,7 @@ function layoutToasts(): void {
   for (let i = live.length - 1; i >= 0; i--) {
     const el = live[i];
     if (!el) continue;
-    room -= el.offsetHeight + 10;
+    room -= el.offsetHeight + 6;
     if (room < 0 && i < live.length - 1) el.classList.add('over');
   }
 }
