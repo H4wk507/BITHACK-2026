@@ -1,7 +1,7 @@
 # Wypchnij wagonik: czytelniejszy wygląd i łatwiejszy poziom 3
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona przez 2026-12-06-wagonik-male-ekrany.md (poziomy)
 Autor: @jaqbp
 Dotyczy: `src/client/phone/minigames/wagonik.ts`, poziomy z `docs/PROJEKT.md` §6 i `2026-12-05-minigierki-z-decyzja.md`
 
