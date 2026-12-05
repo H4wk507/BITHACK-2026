@@ -76,6 +76,9 @@ export const BALANCE = {
   przodownikPoints: 5,                // najwięcej wykopanego węgla (remis: wszyscy z remisu)
   premiaPoints: 2,                    // dzień 4 do górnej kreski: każdy elf
 
+  // --- stos Mikołaja: od ilu prezentów kolejny etap sprite'a (stos_1, stos_2, stos_3); 0 prezentów = stos_0
+  stackStageFrom: [1, 5, 10] as const,
+
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,
   chestMinigameLevel: 1,
