@@ -4,7 +4,7 @@
 export const PHASE_IDS = ['lobby', 'runda', 'koniec'] as const;
 export type PhaseId = (typeof PHASE_IDS)[number];
 
-export const STATION_TYPES = ['skrzynka'] as const;
+export const STATION_TYPES = ['skrzynka', 'kotlownia'] as const;
 export type StationType = (typeof STATION_TYPES)[number];
 
 /** Rzeczy, które elf może nieść (sprite: `item.<id>` w public/assets/manifest.json). */

@@ -3,6 +3,9 @@
 import type { ColorId, Role } from '../../shared/constants.ts';
 
 export interface GameEvents {
+  // --- węgiel
+  coal_mined: { pid: string; amount: number; station: string };
+  coal_delivered: { pid: string; stationId: string };
   // --- gracze
   join: { pid: string; nick: string; color: ColorId; role: Role; isBot: boolean };
   profile: { pid: string; nick: string; color: ColorId };

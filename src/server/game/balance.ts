@@ -19,7 +19,10 @@ export const BALANCE = {
   botMinigameMs: [2500, 4500] as const,
 
   // --- ciepło (kotłownia)
-  heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
+  heatStart: 70,
+  heatPerCoal: 15,
+  heatDecayPerTick: 2,
+  maxHeat: 100,            // ciepło na start partii (PROJEKT.md §11)
 
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,

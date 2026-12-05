@@ -81,6 +81,14 @@
       "y": 6,
       "w": 1,
       "h": 1
+    },
+    {
+      "id": "kotlownia1",
+      "type": "kotlownia",
+      "x": 6,
+      "y": 6,
+      "w": 1,
+      "h": 1
     }
   ],
   "spawns": [
