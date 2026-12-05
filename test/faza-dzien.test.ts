@@ -1,0 +1,100 @@
+// Faza „dzien” (F1 + F2): przebieg dnia, cel dnia wg liczby elfów, HUD z kreskami, nagłówek telefonu, puste ręce na koniec dnia.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { scenario } from './helpers.ts';
+import type { GameEvents } from '../src/server/game/events.ts';
+
+/**
+ * Gra po starcie, cofnięta przed dzień 1. Do R6 start partii prowadzi do przykładowej fazy „runda”
+ * (ona też zwiększa g.round), więc zerujemy licznik – jak po lobby w docelowym przepływie lobby → dzien.
+ */
+function norma(elves: number) {
+  const s = scenario(elves);
+  s.g.round = 0;
+  return s;
+}
+
+// PROJEKT.md §5.2: [plan, górna kreska] dla dni 1–4; inna liczba elfów = × goalScale w górę.
+const EXPECTED: Record<number, [number, number][]> = {
+  2: [[3, 4], [5, 6], [6, 8], [8, 9]],
+  3: [[5, 6], [7, 9], [9, 12], [12, 14]],
+  4: [[6, 8], [9, 12], [12, 15], [15, 18]],
+};
+
+for (const elves of [2, 3, 4]) {
+  test(`dzień: cel dnia (PLAN / górna kreska) dla ${elves} elfów, dni 1–4`, () => {
+    const s = norma(elves);
+    for (let day = 1; day <= 4; day++) {
+      s.phase('dzien');
+      assert.equal(s.g.round, day, 'numer dnia');
+      assert.deepEqual([s.g.vars.dayPlan, s.g.vars.dayUpper], EXPECTED[elves]?.[day - 1], `dzień ${day}`);
+    }
+  });
+}
+
+test('dzień: start dnia = dzień++, pusty stos, wyzerowane „schowane dziś”, komunikat, ruch i akcja', () => {
+  const s = norma(2);
+  const toasts: string[] = [];
+  s.g.bus.on('toast', (e: GameEvents['toast']) => toasts.push(e.text));
+  s.g.vars.stack = 7;
+  s.p(0).vars.stashedToday = 2;
+  s.phase('dzien');
+  assert.equal(s.g.round, 1);
+  assert.equal(s.g.vars.stack, 0);
+  assert.equal(s.p(0).vars.stashedToday, 0);
+  assert.ok(toasts.some((t) => t.includes('Dzień 1/4')), `komunikat: ${toasts.join(' | ')}`);
+  const ph = s.g.currentPhase();
+  assert.ok(ph.allowMove && ph.allowAction);
+  assert.equal(ph.durationMs(s.g), s.g.balance.daySec * 1000);
+  assert.equal(ph.next(s.g), 'wieczor');
+});
+
+test('dzień: HUD – podtytuł, pasek celu z kreskami PLAN i ULEPSZENIE, ciepło', () => {
+  const s = norma(4);
+  s.phase('dzien');
+  s.g.vars.stack = 4;
+  const hud = s.g.currentPhase().hud?.(s.g);
+  assert.ok(hud);
+  assert.equal(hud.subtitle, 'DZIEŃ 1/4');
+  const [goal, heat] = hud.meters;
+  assert.ok(goal && heat);
+  assert.equal(goal.value, 4);
+  assert.equal(goal.max, 8);
+  assert.equal(goal.text, '4/6');
+  assert.deepEqual(goal.marks, [{ at: 6, label: 'PLAN' }, { at: 8, label: 'ULEPSZENIE' }]);
+  assert.equal(heat.label, 'CIEPŁO');
+  assert.equal(heat.value, s.g.vars.heat);
+  assert.equal(heat.max, s.g.balance.heatMax);
+});
+
+test('dzień 4: górna kreska to PREMIA', () => {
+  const s = norma(3);
+  for (let i = 0; i < 4; i++) s.phase('dzien');
+  const hud = s.g.currentPhase().hud?.(s.g);
+  assert.equal(hud?.subtitle, 'DZIEŃ 4/4');
+  assert.deepEqual(hud?.meters[0]?.marks, [{ at: 12, label: 'PLAN' }, { at: 14, label: 'PREMIA' }]);
+});
+
+test('dzień: nagłówek telefonu – co niesiesz · worek · cel', () => {
+  const s = norma(2);
+  s.phase('dzien');
+  s.p(0).carry = 'gift';
+  s.p(0).vars.sack = 3;
+  s.g.vars.stack = 2;
+  const ph = s.g.currentPhase();
+  assert.equal(ph.phoneInfo?.(s.g, s.p(0)), 'niesiesz: prezent · worek 3 · cel 2/3');
+  assert.equal(ph.phoneInfo?.(s.g, s.p(1)), 'puste ręce · worek 0 · cel 2/3');
+});
+
+test('dzień: koniec dnia (po czasie) czyści ręce, kupka zostaje', () => {
+  const s = norma(2);
+  s.phase('dzien');
+  s.p(0).carry = 'coal';
+  s.p(1).carry = 'gift';
+  s.g.vars.pile = 3;
+  s.run(s.g.balance.daySec * 1000 + 100);
+  assert.equal(s.g.phase.id, 'wieczor');
+  assert.equal(s.p(0).carry, null);
+  assert.equal(s.p(1).carry, null);
+  assert.ok(s.g.vars.pile >= 3, 'kupka przy pakowalni zostaje na jutro');
+});
