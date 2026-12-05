@@ -233,3 +233,14 @@ test('prędkość: zmiana przelicza pozostały czas fazy', () => {
   g.tick();
   assert.ok(g.round !== round || g.phase.id !== 'runda', 'faza skończyła się w przeliczonym czasie');
 });
+
+test('R3: zdarzenia NORMY mają typy i przechodzą przez szynę', () => {
+  const { g } = setup(2);
+  const seen: string[] = [];
+  g.bus.onAny((type) => { seen.push(String(type)); });
+  g.emit('gift_stacked', { pid: 'p1', stack: 3 });
+  g.emit('day_result', { day: 1, stack: 7, plan: 6, upper: 8, result: 'plan' });
+  g.emit('verdict', { target: null, votes: 1, needed: 2, lostSack: 0, penalized: [] });
+  g.emit('moved', { pid: 'p1', x: 1, y: 2 });
+  assert.deepEqual(seen, ['gift_stacked', 'day_result', 'verdict', 'moved']);
+});
