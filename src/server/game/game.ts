@@ -1,6 +1,6 @@
 // Rdzeń gry: gracze, mapa, ruch, AKCJA, minigierki, silnik faz, widoki dla TV/telefonu/admina.
 // Bez sieci i plików: testy i symulator uruchamiają go z udawanym zegarem.
-// Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszar lidera, AGENTS.md).
+// Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszary stacji i faz, AGENTS.md).
 import { COLORS, DIRS, NICK_MAX, type ColorId, type Dir, type Role } from '../../shared/constants.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';
@@ -23,6 +23,14 @@ export interface GameOptions {
   speed?: number;
   onError?: (err: unknown, where: string) => void;
 }
+
+/** Mnożniki zasad na czas dnia (ustawia pogoda na starcie dnia). Czyszczone na starcie partii i w lobby. */
+export interface GameModifiers {
+  /** Mnożnik odstępu między krokami elfa (zamieć: 1,4 = 40% wolniej). */
+  moveCooldownMult: number;
+}
+
+export const defaultModifiers = (): GameModifiers => ({ moveCooldownMult: 1 });
 
 export type MoveResult = 'moved' | 'bump' | 'too_fast' | 'not_joined' | 'locked';
 export type ActionResult = 'station' | 'none' | 'locked' | 'not_joined' | 'busy';
@@ -47,6 +55,7 @@ export class Game {
   /** Numer rundy/dnia (0 w lobby). */
   round = 0;
   vars: GameVars = defaultGameVars();
+  modifiers: GameModifiers = defaultModifiers();
   readonly players = new Map<string, Player>();
   phase: PhaseState;
   paused = false;
@@ -262,7 +271,7 @@ export class Game {
     if (!p || p.role !== 'elf') return 'not_joined';
     if (this.paused || !this.currentPhase().allowMove) return 'locked';
     const t = this.now();
-    if (t - p.lastMoveAt < this.balance.moveCooldownMs / this.speed) return 'too_fast';
+    if (t - p.lastMoveAt < (this.balance.moveCooldownMs * this.modifiers.moveCooldownMult) / this.speed) return 'too_fast';
     if (p.minigame) this.cancelMinigame(p, 'ruch');
     p.lastMoveAt = t;
     p.lastActiveAt = t;
@@ -443,6 +452,7 @@ export class Game {
   private clearMatchState(): void {
     this.round = 0;
     this.vars = defaultGameVars();
+    this.modifiers = defaultModifiers();
     this.toasts = [];
     this.dynamic.clear();
   }

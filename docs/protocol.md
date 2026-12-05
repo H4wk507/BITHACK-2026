@@ -2,7 +2,7 @@
 
 **Źródło prawdy: `src/shared/protocol.ts` i `src/shared/screens.ts`** (schematy zod → typy TypeScript).
 Serwer waliduje każdą wiadomość od klienta (`parseClientMessage`); klienci walidują wiadomości od serwera. Niezgodność trafia do logów.
-Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wiersz w tej tabeli (zmiana protokołu = lider).
+Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wiersz w tej tabeli (zmiana protokołu = obszar `rdzen`, po decyzji człowieka).
 
 ## Telefon → serwer
 

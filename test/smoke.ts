@@ -14,23 +14,53 @@ const PORT = 18788;
 const BASE = `http://127.0.0.1:${PORT}`;
 const started = Date.now();
 let failures = 0;
-const ok = (cond: boolean, name: string): boolean => { console.log(`${cond ? '\x1b[32m PASS' : '\x1b[31m FAIL'}\x1b[0m ${name}`); if (!cond) failures++; return cond; };
+const ok = (cond: boolean, name: string): boolean => { console.log(`${cond ? '\x1b[32m PASS' : '\x1b[31m FAIL'}\x1b[0m ${name}`); if (!cond) { failures++; failed.push(name); } return cond; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts', '--lan'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), SPEED: '15', SEED: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverOut = '';
 server.stdout.on('data', (d: Buffer) => { serverOut += d.toString(); });
 server.stderr.on('data', (d: Buffer) => { serverOut += d.toString(); });
-const finish = (code: number): never => { server.kill(); process.exit(code); };
-setTimeout(() => { console.log(`\x1b[31mTIMEOUT smoke testu\x1b[0m\n${serverOut.slice(-2000)}`); finish(1); }, 120_000).unref();
+const conns: { name: string; c: Conn }[] = [];
+const failed: string[] = [];
+/** Przy porażce: kontekst dla człowieka i agenta (stan gry, ekrany, błędy serwera) + logs/smoke-report.json. */
+async function dumpContext(): Promise<void> {
+  const report: Record<string, unknown> = { failed, serverOutTail: serverOut.slice(-3000) };
+  try {
+    const st = (await (await fetch(`${BASE}/admin/state`)).json()) as { matchFile: string | null; logFile: string; problems: unknown[]; game: { phase: unknown; players: unknown[] } };
+    report.game = st.game;
+    report.problems = st.problems;
+    if (st.matchFile && fs.existsSync(st.matchFile)) report.matchLogTail = fs.readFileSync(st.matchFile, 'utf8').trim().split('\n').slice(-25);
+  } catch (e) { report.adminStateError = String(e); }
+  report.host = conns.find((x) => x.name === 'host')?.c.lastState ?? null;
+  report.phones = Object.fromEntries(conns.filter((x) => x.name !== 'host').map((x) => [x.name, x.c.lastScreen]));
+  fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
+  const file = path.join(ROOT, 'logs', 'smoke-report.json');
+  fs.writeFileSync(file, JSON.stringify(report, null, 2));
+  const g = report.game as { phase?: { id?: string }; players?: { nick: string; x: number; y: number; score: number; minigame: string | null }[] } | undefined;
+  console.log(`\n\x1b[33m--- kontekst porażki (pełny: logs/smoke-report.json)\x1b[0m`);
+  console.log(`faza: ${g?.phase?.id ?? '?'} · gracze: ${(g?.players ?? []).map((p) => `${p.nick}(${p.x},${p.y}) ${p.score} pkt${p.minigame ? ` gra:${p.minigame}` : ''}`).join(', ')}`);
+  for (const [name, sc] of Object.entries(report.phones as Record<string, PhoneScreen | null>)) console.log(`telefon ${name}: ${sc ? `${sc.header.title} / ${sc.body.kind}` : 'brak ekranu'}`);
+  console.log(`problemy serwera: ${JSON.stringify(report.problems ?? []).slice(0, 800)}`);
+  console.log(`ostatnie zdarzenia meczu:\n  ${((report.matchLogTail as string[] | undefined) ?? []).slice(-10).map((l) => l.slice(0, 160)).join('\n  ')}`);
+}
+const finish = async (code: number): Promise<never> => {
+  if (code) await dumpContext().catch((e: unknown) => console.log(`nie udało się zebrać kontekstu: ${String(e)}`));
+  server.kill();
+  process.exit(code);
+};
+setTimeout(() => { console.log(`\x1b[31mTIMEOUT smoke testu\x1b[0m\n${serverOut.slice(-2000)}`); failed.push('timeout'); void finish(1); }, 120_000).unref();
+// Ruchy telefonów z seedem: ten sam przebieg przy każdym uruchomieniu (powtarzalne porażki).
+let rngState = 12345;
+const rand = (): number => { rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; };
 
-interface Conn { ws: WebSocket; inbox: { t: string; [k: string]: unknown }[]; lastState: HostState | null; onScreen: ((s: PhoneScreen) => void) | null; invalid: number; send(o: unknown): void; wait(t: string, ms?: number): Promise<{ t: string; [k: string]: unknown } | null> }
+interface Conn { ws: WebSocket; inbox: { t: string; [k: string]: unknown }[]; lastState: HostState | null; lastScreen: PhoneScreen | null; onScreen: ((s: PhoneScreen) => void) | null; invalid: number; send(o: unknown): void; wait(t: string, ms?: number): Promise<{ t: string; [k: string]: unknown } | null> }
 
 function connect(hello: object, kind: 'host' | 'phone'): Promise<Conn> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
     const c: Conn = {
-      ws, inbox: [], lastState: null, onScreen: null, invalid: 0,
+      ws, inbox: [], lastState: null, lastScreen: null, onScreen: null, invalid: 0,
       send: (o) => ws.send(JSON.stringify(o)),
       async wait(t, ms = 4000) {
         const t0 = Date.now();
@@ -49,10 +79,10 @@ function connect(hello: object, kind: 'host' | 'phone'): Promise<Conn> {
       const m = parsed.data as { t: string; [k: string]: unknown };
       if (m.t === 'ping') { c.send({ t: 'pong', ts: m.ts }); return; }
       if (m.t === 'state') { c.lastState = (m as unknown as { state: HostState }).state; return; }
-      if (m.t === 'screen' && c.onScreen) c.onScreen((m as unknown as { screen: PhoneScreen }).screen);
+      if (m.t === 'screen') { c.lastScreen = (m as unknown as { screen: PhoneScreen }).screen; c.onScreen?.(c.lastScreen); }
       c.inbox.push(m);
     });
-    ws.on('open', () => { c.send(hello); resolve(c); });
+    ws.on('open', () => { c.send(hello); conns.push({ name: kind === 'host' ? 'host' : `phone${conns.length}`, c }); resolve(c); });
     ws.on('error', reject);
   });
 }
@@ -62,7 +92,7 @@ const admin = async (body: object, headers: Record<string, string> = { 'Content-
 try {
   let up = false;
   for (let i = 0; i < 80 && !up; i++) { try { up = (await fetch(`${BASE}/health`)).ok; } catch { await sleep(200); } }
-  if (!ok(up, 'serwer odpowiada na /health')) finish(1);
+  if (!ok(up, 'serwer odpowiada na /health')) await finish(1);
 
   for (const p of ['/host', '/join', '/admin', '/admin/state', '/assets/manifest.json', '/build/host.js', '/build/phone.js', '/build/admin.js']) {
     const r = await fetch(BASE + p);
@@ -109,7 +139,7 @@ try {
       if (s.body.kind === 'choice') ph.send({ t: 'choose', id: s.body.options[s.body.options.length - 1]?.id ?? '' });
     };
   }
-  const walkers = phones.map((ph) => setInterval(() => { ph.send({ t: 'move', dir: (['up', 'down', 'left', 'right'] as const)[Math.floor(Math.random() * 4)] }); ph.send({ t: 'action' }); }, 140));
+  const walkers = phones.map((ph) => setInterval(() => { ph.send({ t: 'move', dir: (['up', 'down', 'left', 'right'] as const)[Math.floor(rand() * 4)] }); ph.send({ t: 'action' }); }, 140));
 
   const phasesSeen = new Set<string>();
   let end: HostState | null = null;
@@ -156,12 +186,17 @@ try {
   // Zalew logów z jednego telefonu: limit na połączenie (code review).
   for (let i = 0; i < 200; i++) p1.send({ t: 'log', level: 'info', msg: `flood ${i}` });
   await sleep(400);
-  const flood = fs.readFileSync(st.logFile, 'utf8').split('\n').filter((l) => l.includes('flood ')).length;
+  // Tylko wpisy z tego uruchomienia: plik logu jest dzienny, wcześniejsze smoke testy też tam piszą.
+  const flood = fs.readFileSync(st.logFile, 'utf8').split('\n').filter((l) => l.includes('flood ')).filter((l) => {
+    const ts = /"ts":"([^"]+)"/.exec(l)?.[1];
+    return !ts || Date.parse(ts) >= started;
+  }).length;
   ok(flood > 0 && flood <= 40, `limit logów od telefonu (${flood}/200 zapisanych)`);
 
   console.log(failures ? `\n\x1b[31m${failures} sprawdzeń nie przeszło\x1b[0m` : `\n\x1b[32mSMOKE OK\x1b[0m (${((Date.now() - started) / 1000).toFixed(1)} s)`);
-  finish(failures ? 1 : 0);
+  await finish(failures ? 1 : 0);
 } catch (e) {
   console.log(`\x1b[31mWYJĄTEK: ${e instanceof Error ? e.stack : String(e)}\x1b[0m\n${serverOut.slice(-2000)}`);
-  finish(1);
+  failed.push(`wyjątek: ${e instanceof Error ? e.message : String(e)}`);
+  await finish(1);
 }

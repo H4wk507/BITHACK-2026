@@ -18,6 +18,9 @@ export const BALANCE = {
   botStepMs: 320,           // tempo bota zbliżone do człowieka z telefonem
   botMinigameMs: [2500, 4500] as const,
 
+  // --- ciepło (kotłownia)
+  heatStart: 70,            // ciepło na start partii (PROJEKT.md §11)
+
   // --- PRZYKŁAD: stacja „skrzynka”
   chestPoints: 1,
   chestMinigameLevel: 1,

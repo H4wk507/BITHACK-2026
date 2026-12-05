@@ -8,9 +8,9 @@ i jeden przykład (stacja `skrzynka`, minigierka `klik`, fazy `runda`/`koniec`).
 ## Jak czytać zadania
 
 - **ID** (np. `S2`) – do commitów i issues. **Obszar** = etykieta `mod:<obszar>` (lista w `AGENTS.md`).
-- **Gotowe, gdy** – zawsze dodatkowo: `tools/verify.sh` przechodzi.
+- **Gotowe, gdy** – zawsze dodatkowo: test nowego zachowania (`AGENTS.md`, „Testy”) i `tools/verify.sh` przechodzi (też CI w PR).
 - **Zależy** – nie zaczynaj przed ukończeniem tych zadań (albo pracuj na atrapach: test jednostkowy, boty, `/admin`).
-- **[L]** = dotyka rdzenia albo protokołu: robi lider albo ktoś po uzgodnieniu z liderem.
+- **[L]** = dotyka rdzenia albo protokołu (obszar `rdzen`): kontrakt ustala się z człowiekiem, zanim inne obszary na nim oprą pracę.
 
 ## Role (propozycja)
 

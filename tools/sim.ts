@@ -1,5 +1,6 @@
 // Symulator: partie samych botów bez UI i sieci, z udawanym zegarem. Do strojenia balance.ts i łapania błędów logiki.
-// Użycie: npm run sim -- [liczba_partii=50] [liczba_botów=4]
+// Użycie: npm run sim -- [liczba_partii=50] [liczba_botów=4] [--json]
+// --json: wynik jako JSON (CI porównuje balans main ↔ PR przez tools/sim-diff.ts).
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Game } from '../src/server/game/game.ts';
@@ -11,7 +12,8 @@ const map = loadMapFile(path.join(ROOT, 'content/map.json'));
 
 export interface SimResult { seed: number; errors: string[]; scores: number[]; durationMs: number; events: number }
 
-export function simulate(seed: number, bots = 4): SimResult {
+/** onTick: wołane po każdym takcie (testy sprawdzają w nim niezmienniki gry). */
+export function simulate(seed: number, bots = 4, onTick?: (g: Game) => void): SimResult {
   let t = 1_000_000;
   const errors: string[] = [];
   const g = new Game({ map, now: () => t, seed, onError: (e, where) => errors.push(`${where}: ${e instanceof Error ? e.message : String(e)}`) });
@@ -27,7 +29,7 @@ export function simulate(seed: number, bots = 4): SimResult {
     if (err) throw new Error(err);
     const t0 = t;
     let guard = 0;
-    while (g.phase.id !== 'koniec' && guard++ < 2_000_000) { t += 50; g.tick(); }
+    while (g.phase.id !== 'koniec' && guard++ < 2_000_000) { t += 50; g.tick(); onTick?.(g); }
     return { seed, errors, scores: g.elves().map((p) => p.score).sort((a, b) => b - a), durationMs: t - t0, events };
   } finally {
     Math.random = orig;
@@ -35,11 +37,25 @@ export function simulate(seed: number, bots = 4): SimResult {
 }
 
 if (process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]))) {
-  const n = Number(process.argv[2] ?? 50);
-  const bots = Number(process.argv[3] ?? 4);
+  const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const n = Number(pos[0] ?? 50);
+  const bots = Number(pos[1] ?? 4);
   const results = Array.from({ length: n }, (_, i) => simulate(1000 + i, bots));
-  const avg = (f: (r: SimResult) => number): string => (results.reduce((a, r) => a + f(r), 0) / results.length).toFixed(1);
+  const mean = (f: (r: SimResult) => number): number => results.reduce((a, r) => a + f(r), 0) / results.length;
+  const avg = (f: (r: SimResult) => number): string => mean(f).toFixed(1);
   const errs = results.flatMap((r) => r.errors);
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify({
+      games: n, bots,
+      winnerScore: mean((r) => r.scores[0] ?? 0),
+      totalScore: mean((r) => r.scores.reduce((a, b) => a + b, 0)),
+      scoreSpread: mean((r) => (r.scores[0] ?? 0) - (r.scores[r.scores.length - 1] ?? 0)),
+      durationS: mean((r) => r.durationMs / 1000),
+      events: mean((r) => r.events),
+      errors: errs.length,
+    }));
+    process.exit(errs.length ? 1 : 0);
+  }
   console.log(`partie: ${n}, boty: ${bots}`);
   console.log(`śr. punkty zwycięzcy: ${avg((r) => r.scores[0] ?? 0)} · śr. suma punktów: ${avg((r) => r.scores.reduce((a, b) => a + b, 0))} · śr. zdarzeń: ${avg((r) => r.events)}`);
   console.log(`przykład (seed ${results[0]?.seed}): ${results[0]?.scores.join(' / ')}`);

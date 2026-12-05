@@ -21,3 +21,7 @@ Thumbs.db
 
 # Zbudowany klient (npm run build)
 public/build/
+
+# Wyniki testów e2e (Playwright)
+test-results/
+playwright-report/
