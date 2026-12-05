@@ -1,7 +1,7 @@
 # NORMA: specyfikacja techniczna
 
 Zasady gry: [`PROJEKT.md`](PROJEKT.md). Plan pracy: [`PLAN-PRACY.md`](PLAN-PRACY.md).
-Budujemy na istniejącym kodzie w `poc-mapa/` (działa: telefony przez QR, tunel, ruch, stacje, fazy, logi, `/admin`, testy).
+Budujemy na istniejącym kodzie w katalogu głównym repo (działa: telefony przez QR, tunel, ruch, stacje, fazy, logi, `/admin`, testy).
 
 ## 1. Technologie (bez zmian)
 
@@ -31,7 +31,7 @@ telefony (join.html, js/phone.js, js/minigames/*)        ekran gry (host.html, j
                          server/matchlog.js        ← dziennik meczu + podsumowanie
 ```
 
-## 3. Zmiany w kodzie względem obecnego PoC
+## 3. Zmiany w kodzie względem obecnego PoC (pliki w katalogu głównym)
 
 ### 3.1 Logika (`server/game/`)
 
@@ -57,7 +57,7 @@ telefony (join.html, js/phone.js, js/minigames/*)        ekran gry (host.html, j
 
 ### 3.2 Sieć (`server/hub.js`) i protokół
 
-Nowe wiadomości (pełna lista: `poc-mapa/docs/protocol.md`, do aktualizacji):
+Nowe wiadomości (pełna lista: [`protocol.md`](protocol.md), do aktualizacji):
 
 | Kierunek | `t` | Pola | Znaczenie |
 |---|---|---|---|

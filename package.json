@@ -1,8 +1,8 @@
 {
-  "name": "norma-poc-mapa",
+  "name": "norma",
   "version": "0.1.0",
   "private": true,
-  "description": "NORMA PoC: stacje na mapie (chodzenie, kopanie, pakowanie, kradzież do daczy)",
+  "description": "NORMA: gra imprezowa w przeglądarce, telefony jako kontrolery (BITHACK 2026)",
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
@@ -11,7 +11,8 @@
     "smoke": "node test/smoke.js",
     "check": "npm test && npm run smoke",
     "sim": "node tools/sim.js",
-    "placeholders": "node tools/make-placeholders.js"
+    "placeholders": "node tools/make-placeholders.js",
+    "verify": "bash tools/verify.sh"
   },
   "engines": {
     "node": ">=20"
