@@ -1,9 +1,20 @@
 // Testy e2e w prawdziwej przeglądarce (Playwright): ekran gry + telefony, minigierki z rejestru.
 // Uruchom: npm run e2e   (pierwszy raz: npx playwright install chromium)
 // Wyniki dla człowieka i agenta: test-results/zrzuty/*.png (zrzuty ekranów), playwright-report/ (raport HTML).
+import net from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
 
-export const E2E_PORT = 18799;
+// Wolny port od systemu (jak w test/smoke.ts): kilka uruchomień e2e naraz (np. równoległe worktree) nie kłóci się o port
+// i nie rozmawia z cudzym serwerem. Port trafia do process.env, bo Playwright wczytuje ten plik też w procesach
+// workerów (dziedziczą env) – wszyscy muszą widzieć ten sam port. Można go też podać z zewnątrz: E2E_PORT=…
+if (!process.env.E2E_PORT) {
+  process.env.E2E_PORT = String(await new Promise<number>((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => { const a = srv.address(); const port = typeof a === 'object' && a ? a.port : 0; srv.close(() => resolve(port)); });
+  }));
+}
+export const E2E_PORT = Number(process.env.E2E_PORT);
 
 export default defineConfig({
   testDir: 'e2e',
