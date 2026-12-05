@@ -6,6 +6,7 @@ import type { Hud, Panel, Toast } from '../../shared/screens.ts';
 import { $, createClient } from '../common/net.ts';
 import { loadAssets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
+import * as sound from './sound.ts';
 
 const canvas = $<HTMLCanvasElement>('c');
 let state: HostState | null = null;
@@ -24,7 +25,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; break;
-      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -193,6 +194,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'p') client.send({ t: 'host_cmd', cmd: state?.phase.paused ? 'resume' : 'pause' });
   else if (k === 'd') { showDebug = !showDebug; $('debug').style.display = showDebug ? 'block' : 'none'; renderer?.setDebug(showDebug); }
   else if (k === 'f') { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`)); }
+  else if (k === 'm') sound.toggleMute();
   else if (k === 'k') client.send({ t: 'host_cmd', cmd: 'kick_disconnected' });
   else if (k === 'r' && confirm('Zresetować grę i wyrzucić wszystkich graczy?')) client.send({ t: 'host_cmd', cmd: 'reset' });
 });
