@@ -61,17 +61,18 @@ Pasek na TV pokazuje prezenty na stosie i dwie kreski:
 
 | Dzień | Plan (4 elfy) | Górna kreska | Nagroda za górną kreskę |
 |---|---|---|---|
-| 1 | 6 | 8 | następne ulepszenie z kolejki |
-| 2 | 9 | 12 | następne ulepszenie z kolejki |
-| 3 | 12 | 15 | następne ulepszenie z kolejki |
-| 4 | 15 | 18 | 🎁 **Premia Mikołaja**: +2 punkty dla każdego elfa |
+| 1 | 10 | 15 | następne ulepszenie z kolejki |
+| 2 | 12 | 16 | następne ulepszenie z kolejki |
+| 3 | 13 | 18 | następne ulepszenie z kolejki |
+| 4 | 15 | 20 | 🎁 **Premia Mikołaja**: +2 punkty dla każdego elfa |
 
 **Kolejka ulepszeń** (każde zdobyte działa do końca gry; niezdobyte czeka na kolejny dzień):
 1. 🔥 **lepszy piec**: ciepło spada o 25% wolniej,
 2. 🏭 **szybsza taśma**: pakowalnia co 3 s zamiast 4,
 3. ⛏️ **nowy kilof**: minigierki o stopień łatwiejsze.
 
-Przy 3 elfach: plan i kreski × 0,75 (zaokrąglone w górę): 5/6, 7/9, 9/12, 12/14.
+Przy 3 elfach: plan i kreski × 0,95 (zaokrąglone w górę): 10/15, 12/16, 13/18, 15/19; przy 2 elfach × 0,8: 8/12, 10/13, 11/15, 12/16.
+(Strojenie B6 symulacją botów: wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów robi niewiele mniej.)
 
 ### 5.3 Wieczór: kogo wydajesz?
 
@@ -169,7 +170,7 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 | elf się rozłącza | elf stoi na mapie; po powrocie (to samo urządzenie) przejmuje go; w głosowaniu liczy się do „wszystkich elfów” tylko podłączony |
 | ktoś dołącza w trakcie | zostaje Ludem do końca partii |
 | remis w głosowaniu | brak większości = nic |
-| 2 elfy | gra działa (do testów), plan × 0,5, większość = 2 |
+| 2 elfy | gra działa (do testów), plan × 0,8, większość = 2 |
 | koniec dnia z rzeczą w rękach | rzecz przepada |
 | minigierka w trakcie końca dnia | przerwana, bez węgla |
 
