@@ -1,7 +1,7 @@
 # Rozbij skałę: czytelniej i mniej tapnięć na poziomie 3
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona przez 2026-12-06-skala-male-ekrany.md (liczba uderzeń)
 Autor: @jaqbp
 Dotyczy: `src/client/phone/minigames/skala.ts`, `docs/PROJEKT.md` §6, zmienia część o skale w `2026-12-05-minigierki-z-decyzja.md`
 
