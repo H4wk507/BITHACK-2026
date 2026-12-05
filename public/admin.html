@@ -5,20 +5,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NORMA · admin</title>
 <style>
-  body { margin:0; background:#0f1115; color:#e6e6e6; font:13px/1.4 ui-monospace, Menlo, monospace; }
-  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:#181b22; border-bottom:1px solid #2a2f3a; flex-wrap:wrap; }
-  header b { color:#FFB000; }
-  main { display:grid; grid-template-columns:1.4fr 1fr; gap:12px; padding:12px; }
-  section { background:#151820; border:1px solid #2a2f3a; border-radius:8px; padding:10px; overflow:auto; }
-  h3 { margin:0 0 8px; color:#9fb4d8; font-size:13px; text-transform:uppercase; letter-spacing:1px; }
-  table { width:100%; border-collapse:collapse; } td, th { padding:4px 6px; border-bottom:1px solid #232733; text-align:left; white-space:nowrap; } th { color:#8a93a6; font-weight:normal; }
-  button { font:inherit; background:#232a36; color:#e6e6e6; border:1px solid #3a4456; border-radius:5px; padding:5px 9px; cursor:pointer; }
-  button:hover { background:#2d3646; } button.warn { border-color:#7a3a3a; }
-  .row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; align-items:center; }
-  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
-  .ev { color:#9aa4b5; } .ev b { color:#e6e6e6; } .warn-t { color:#f5c518; } .err-t { color:#ff7b72; } .bad { color:#ff7b72; }
-  input { font:inherit; background:#0f1115; color:#e6e6e6; border:1px solid #3a4456; border-radius:4px; padding:4px; width:60px; }
-  pre { margin:0; white-space:pre-wrap; color:#9aa4b5; }
+  /* Pikselowy wygląd: kwadratowe rogi, grube ramki, twarde cienie bez rozmycia. Zmienne z fallbackami (wspólny pixel.css może je nadpisać). */
+  :root {
+    --bg: #140D06; --ink: #F3E6C8; --amber: #FFB000; --red: #C8372D; --dim: #8F7F63;
+    --panel: #1F150A; --line: #3A2A16;
+    --font: var(--px-font, ui-monospace, Menlo, monospace);
+    --font-head: var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace));
+  }
+  * { border-radius:0; }
+  html { background:var(--bg); }
+  body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.4 var(--font); }
+  header { display:flex; gap:16px; align-items:center; padding:10px 16px; background:var(--panel); border-bottom:4px solid #000; box-shadow:0 4px 0 var(--amber); flex-wrap:wrap; font-family:var(--font-head); }
+  header b { color:var(--amber); }
+  main { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; padding:16px 16px 20px; }
+  section { background:var(--panel); border:3px solid #000; outline:1px solid var(--line); outline-offset:-4px; box-shadow:4px 4px 0 #000; padding:10px 12px; overflow:auto; }
+  h3 { margin:0 0 10px; padding-bottom:6px; border-bottom:3px solid var(--line); color:var(--amber); font:13px/1.2 var(--font-head); text-transform:uppercase; letter-spacing:2px; }
+  table { width:100%; border-collapse:collapse; } td, th { padding:3px 5px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  th { color:var(--bg); background:var(--dim); font-weight:bold; text-transform:uppercase; font-size:11px; letter-spacing:1px; }
+  tr:nth-child(odd) td { background:rgba(0,0,0,.18); }
+  td b { color:var(--amber); }
+  #players td:nth-child(9) { white-space:normal; overflow-wrap:anywhere; min-width:24ch; color:var(--dim); font-size:12px; }
+  button { font:inherit; background:var(--ink); color:var(--bg); border:3px solid #000; padding:4px 9px; cursor:pointer; box-shadow:4px 4px 0 #000; position:relative; }
+  button:hover { background:var(--amber); }
+  button:active { transform:translate(2px, 2px); box-shadow:2px 2px 0 #000; }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--amber); outline-offset:2px; }
+  button.warn { background:var(--red); color:var(--ink); } button.warn:hover { background:#E04A3F; }
+  td button { padding:1px 6px; border-width:2px; box-shadow:2px 2px 0 #000; }
+  td button:active { transform:translate(2px, 2px); box-shadow:none; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+  .sw { display:inline-block; width:10px; height:10px; border:2px solid #000; margin-right:5px; vertical-align:-2px; }
+  .ev, .warn-t, .err-t { overflow-wrap:anywhere; padding:2px 6px; border-left:4px solid var(--line); margin-bottom:2px; }
+  .ev { color:var(--dim); } .ev b { color:var(--ink); }
+  .warn-t { color:var(--amber); border-left-color:var(--amber); } .err-t { color:#FF6A5E; border-left-color:var(--red); }
+  .bad { color:var(--bg); background:var(--red); padding:0 4px; }
+  i { color:var(--dim); }
+  input { font:inherit; background:var(--bg); color:var(--ink); border:3px solid #000; box-shadow:inset 2px 2px 0 #000; padding:3px 5px; width:60px; }
+  pre { margin:0; white-space:pre-wrap; color:var(--dim); }
+  #msg:not(:empty) { padding:1px 6px; border:2px solid #000; background:var(--amber); color:var(--bg); }
+  #msg.bad { background:var(--red); color:var(--ink); }
+  @media (max-width: 800px) { main { grid-template-columns:minmax(0,1fr); } }
 </style>
 </head>
 <body>
