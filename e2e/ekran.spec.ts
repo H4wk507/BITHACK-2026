@@ -720,3 +720,53 @@ test('pogoda na TV: mróz (szron na brzegach), zamieć i odwilż (krople, pękni
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('lobby: klik w gracza na liście = „Wyrzucić NICK? [TAK] [NIE]”; TAK wyrzuca, NIE nie; w partii nie pyta', async ({ page, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+  await admin(request, { cmd: 'add_bot' });
+  await admin(request, { cmd: 'add_bot' });
+  const bots = (await adminState(request)).game.players;
+  const [a, b] = bots;
+  if (!a || !b) throw new Error('brak botów');
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  const rows = page.locator('#players .p');
+  await expect(rows).toHaveCount(3);
+  const ask = page.locator('#kickAsk');
+  await expect(ask).toBeHidden();
+
+  // NIE: pytanie znika, gracz zostaje.
+  await rows.filter({ hasText: a.nick }).click();
+  await expect(ask).toBeVisible();
+  await expect(ask.locator('.q')).toHaveText(`Wyrzucić ${a.nick}?`);
+  await shot(page, testInfo, 'ekran-wyrzuc-pytanie');
+  await ask.getByRole('button', { name: 'NIE' }).click();
+  await expect(ask).toBeHidden();
+  await page.waitForTimeout(300);
+  expect((await adminState(request)).game.players.some((p) => p.id === a.id), 'NIE = gracz zostaje').toBe(true);
+
+  // TAK: gracz znika z serwera i z listy na TV.
+  await rows.filter({ hasText: a.nick }).click();
+  await ask.getByRole('button', { name: 'TAK' }).click();
+  await expect(ask).toBeHidden();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.filter({ hasText: a.nick })).toHaveCount(0);
+  expect((await adminState(request)).game.players.some((p) => p.id === a.id), 'TAK = gracz wyrzucony').toBe(false);
+
+  // W trakcie partii klik w gracza nic nie robi.
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await rows.filter({ hasText: b.nick }).click();
+  await page.waitForTimeout(300);
+  await expect(ask).toBeHidden();
+  expect((await adminState(request)).game.players.some((p) => p.id === b.id)).toBe(true);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
