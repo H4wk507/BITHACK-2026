@@ -1,6 +1,7 @@
 // Boty: uzupełniają brakujących graczy (playtest w 2–3 osoby, smoke test, symulator).
-// Domyślny bot: idzie do losowej stacji, wciska AKCJA, „gra” w minigierkę (odczekuje), wybiera losową opcję na ekranach 'choice'.
-// Mądrzejsze zachowanie dla konkretnej gry: dopisz strategię w BOT_BRAINS i ustaw p.botBrain.
+// Bot gra w NORMĘ (playNorma): węgiel → kotłownia, prezent → stos (czasem własna dacza), puste ręce → kopalnia
+// (gdy ciepło niskie) albo kupka przy pakowalni; zasypaną drogę odkopuje. „Gra” w minigierkę (odczekuje),
+// na ekranach 'choice' (głosowanie) wybiera losową opcję. Gdy żadna stacja z planu nie działa – błąka się (wander).
 import { COLOR_IDS, DIRS, type Dir } from '../../shared/constants.ts';
 import type { MapObject } from '../../shared/map.ts';
 import type { Game } from './game.ts';
@@ -10,7 +11,18 @@ import { tileKey } from './util.ts';
 
 const NAMES = ['Bot-Wasia', 'Bot-Ola', 'Bot-Kola', 'Bot-Masza', 'Bot-Fiedia', 'Bot-Nina'];
 
-interface BotMemory { nextAt: number; target: string | null; minigameUntil: number; }
+interface BotMemory {
+  nextAt: number;
+  /** Cel błąkania się (dawne zachowanie). */
+  target: string | null;
+  minigameUntil: number;
+  /** Dokąd niesie obecny prezent (losowane raz na prezent). */
+  giftTo: 'stos' | 'dacza' | null;
+  /** Do kiedy bot się błąka zamiast grać w NORMĘ (gdy nie miał dokąd iść). */
+  wanderUntil: number;
+  /** Stacje chwilowo omijane: id → do kiedy. */
+  avoid: Map<string, number>;
+}
 const memory = new WeakMap<Player, BotMemory>();
 
 export function addBot(g: Game): { player: Player } | { error: string } {
@@ -23,7 +35,7 @@ export function addBot(g: Game): { player: Player } | { error: string } {
 
 export function tickBot(g: Game, p: Player): void {
   let m = memory.get(p);
-  if (!m) { m = { nextAt: 0, target: null, minigameUntil: 0 }; memory.set(p, m); }
+  if (!m) { m = { nextAt: 0, target: null, minigameUntil: 0, giftTo: null, wanderUntil: 0, avoid: new Map() }; memory.set(p, m); }
   const t = g.now();
   if (t < m.nextAt) return;
   m.nextAt = t + (g.balance.botStepMs * (0.8 + Math.random() * 0.5)) / g.speed;
@@ -47,15 +59,93 @@ export function tickBot(g: Game, p: Player): void {
   }
   m.minigameUntil = 0;
 
-  const stations = g.map.objects.filter((o) => isStationType(o.type));
+  if (p.carry !== 'gift') m.giftTo = null;
+  if (t >= m.wanderUntil && playNorma(g, p, m)) return;
+  if (t >= m.wanderUntil) m.wanderUntil = t + g.balance.botWanderMs / g.speed;
+  wander(g, p, m);
+}
+
+// ================================================================ strategia NORMY
+// Tylko stan publiczny (g.vars, obiekty mapy, p.carry, podpis AKCJI) – bez importu stacji, więc działa niezależnie od tego,
+// które stacje są już gotowe. Stacja bez podpisu AKCJI (zaślepka, brak prezentów) albo bez skutku AKCJI (zawał)
+// jest omijana przez botAvoidMs; gdy nie ma dokąd iść, bot błąka się jak dawniej (wander).
+
+type Goal = 'kotlownia' | 'stos' | 'dacza' | 'pakowalnia' | 'kopalnia';
+
+/** Cele w kolejności preferencji: węgiel → kotłownia, prezent → stos (czasem dacza), puste ręce → kopalnia albo kupka. */
+function goalsFor(g: Game, p: Player, m: BotMemory): Goal[] {
+  if (p.carry === 'coal') return ['kotlownia'];
+  if (p.carry === 'gift') {
+    m.giftTo ??= Math.random() < g.balance.botStashChance ? 'dacza' : 'stos';
+    return m.giftTo === 'dacza' ? ['dacza', 'stos'] : ['stos', 'dacza'];
+  }
+  if (p.carry) return [];
+  const heatLow = g.vars.heat < g.balance.heatMax * g.balance.botHeatLowFrac;
+  if (!heatLow && g.vars.pile > 0) return ['pakowalnia', 'kopalnia'];
+  return ['kopalnia'];
+}
+
+const dist = (p: Player, o: MapObject): number => Math.abs(o.x - p.x) + Math.abs(o.y - p.y);
+
+/** Obiekty danego typu, które bot może teraz wybrać (dacza tylko własna), od najbliższego. */
+function candidates(g: Game, p: Player, m: BotMemory, type: string): MapObject[] {
+  const t = g.now();
+  return g.objectsOfType(type)
+    .filter((o) => (type !== 'dacza' || o.slot === p.slot) && (m.avoid.get(o.id) ?? 0) <= t)
+    .sort((a, b) => dist(p, a) - dist(p, b));
+}
+
+function avoid(g: Game, m: BotMemory, o: MapObject): void {
+  m.avoid.set(o.id, g.now() + g.balance.botAvoidMs / g.speed);
+}
+
+/** AKCJA przy obiekcie obok. false = stacja nic nie przyjmuje (bot ją omija). */
+function useStation(g: Game, p: Player, m: BotMemory, o: MapObject): boolean {
+  faceTo(p, o);
+  if (g.actionLabel(p) === null) { avoid(g, m, o); return false; }
+  const carry = p.carry;
+  g.action(p.token);
+  if (o.type === 'zaspa') return true; // kopanie zaspy nie zmienia rąk – licznik jest na zaspie
+  if (p.carry === carry && !p.minigame) { avoid(g, m, o); return false; }
+  return true;
+}
+
+/** Krok w stronę zaspy, gdy droga do celu jest zasypana (albo kopanie, jeśli zaspa jest obok). */
+function digTowards(g: Game, p: Player, m: BotMemory): boolean {
+  for (const z of candidates(g, p, m, 'zaspa')) {
+    if (g.isAdjacent(p, z)) { if (useStation(g, p, m, z)) return true; continue; }
+    const dir = nextStep(g, p, z);
+    if (dir) { g.move(p.token, dir); return true; }
+  }
+  return false;
+}
+
+/** Jeden krok strategii NORMY. false = nic sensownego do zrobienia (bot się błąka). */
+function playNorma(g: Game, p: Player, m: BotMemory): boolean {
+  for (const goal of goalsFor(g, p, m)) {
+    for (const o of candidates(g, p, m, goal)) {
+      if (g.isAdjacent(p, o)) { if (useStation(g, p, m, o)) return true; continue; }
+      const dir = nextStep(g, p, o);
+      if (dir) { g.move(p.token, dir); return true; }
+      if (digTowards(g, p, m)) return true;
+      avoid(g, m, o);
+    }
+  }
+  return false;
+}
+
+/** Dawne zachowanie: losowa stacja, AKCJA, czasem zmiana celu. Stacje, które nic nie zrobiły, są chwilowo omijane. */
+function wander(g: Game, p: Player, m: BotMemory): void {
+  const t = g.now();
+  const all = g.map.objects.filter((o) => isStationType(o.type));
+  const fresh = all.filter((o) => (m.avoid.get(o.id) ?? 0) <= t);
+  const stations = fresh.length ? fresh : all;
   if (!stations.length) return;
   let target = m.target ? g.objectById(m.target) : null;
   if (!target || Math.random() < 0.02) { target = stations[Math.floor(Math.random() * stations.length)]!; m.target = target.id; }
 
   if (g.isAdjacent(p, target)) {
-    faceTo(p, target);
-    g.action(p.token);
-    if (Math.random() < 0.3) m.target = null; // czasem zmienia cel
+    if (!useStation(g, p, m, target) || Math.random() < 0.3) m.target = null; // czasem zmienia cel
     return;
   }
   const dir = nextStep(g, p, target);
@@ -71,7 +161,7 @@ function faceTo(p: Player, o: MapObject): void {
   }
 }
 
-/** Najkrótsza droga (BFS) do pola obok obiektu. Inni gracze są przeszkodą tylko na pierwszym kroku. Do użycia w strategiach botów. */
+/** Najkrótsza droga (BFS) do wolnego pola obok obiektu. Inni gracze są przeszkodą tylko na pierwszym kroku. Do użycia w strategiach botów. */
 export function nextStep(g: Game, p: Player, o: MapObject): Dir | null {
   const goals = new Set<string>();
   for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
@@ -83,7 +173,8 @@ export function nextStep(g: Game, p: Player, o: MapObject): Dir | null {
   while (queue.length) {
     const [x, y] = queue.shift()!;
     const k = tileKey(x, y);
-    if (goals.has(k) && k !== start) {
+    // Cel = wolne pole obok obiektu (pole zajęte przez innego elfa nie jest celem – inaczej bot krąży za jego plecami).
+    if (goals.has(k) && k !== start && g.isFree(x, y, p.token)) {
       let cur = k;
       for (;;) {
         const step = prev.get(cur);
