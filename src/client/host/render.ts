@@ -1,7 +1,7 @@
 // Renderer planszy na TV: izometria, pixel art w całkowitej skali.
 // Wszystko z danych serwera: mapa (world), gracze, nakładki obiektów, zablokowane pola, efekt pogody.
 import { COLORS, type ColorId } from '../../shared/constants.ts';
-import type { MapData, MapObject } from '../../shared/map.ts';
+import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { HostState, PlayerView } from '../../shared/protocol.ts';
 import type { ObjectOverlay } from '../../shared/screens.ts';
 import type { Assets, Sprite } from './assets.ts';
@@ -9,8 +9,8 @@ import type { Assets, Sprite } from './assets.ts';
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
 const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
-const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '~': 'ground.ice', '#': 'ground.rock' };
-const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '~': '#9FC9E8', '#': '#6B6F78' };
+const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
+const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
 interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
@@ -234,7 +234,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     setWorld(m) {
       map = m;
       blocked = new Set();
-      m.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '~' || ch === '#') blocked.add(`${x},${y}`); }));
+      m.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (BLOCKING_GROUND.has(ch)) blocked.add(`${x},${y}`); }));
       for (const o of m.objects) if (o.blocking) for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) blocked.add(`${o.x + dx},${o.y + dy}`);
       groundKey = '';
     },
