@@ -137,3 +137,26 @@ test('werdykt: zdarzenie verdict i następna faza zależnie od dnia', () => {
   assert.equal(s.g.currentPhase().next(s.g), 'wigilia');
   assert.equal(s.g.currentPhase().durationMs(s.g), s.g.balance.verdictSec * 1000);
 });
+
+test('werdykt: TV pokazuje faktyczną stratę za zły głos (pusty worek = 0, nie −1)', () => {
+  const s = scenario(3);
+  sack(s, 0, 2, 1); sack(s, 1, 0, 0); sack(s, 2, 5, 0);
+  vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
+  s.phase('werdykt');
+  const panel = s.g.currentPhase().panel?.(s.g);
+  const row = (nick: string) => panel?.rows.find((r) => r.label === nick)?.value ?? '';
+  assert.match(row('G0'), new RegExp(`^−${s.g.balance.wrongVotePenalty} \\(zły głos\\)`));
+  assert.match(row('G1'), /^0 \(zły głos/, 'pusty worek: nic nie stracił');
+  assert.doesNotMatch(row('G1'), /−/);
+});
+
+test('werdykt: nagłówek telefonu mówi o werdykcie i worku, a nie „puste ręce · punkty”', () => {
+  const s = scenario(3);
+  sack(s, 0, 2, 1); sack(s, 1, 3, 1); sack(s, 2, 5, 0);
+  vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
+  s.phase('werdykt');
+  const info0 = s.g.phoneScreen(s.p(0)).header.info;
+  assert.doesNotMatch(info0, /puste ręce/);
+  assert.match(info0, /worek 1/, 'worek po karze');
+  assert.match(s.g.phoneScreen(s.p(2)).header.info, /WYDANY/i);
+});
