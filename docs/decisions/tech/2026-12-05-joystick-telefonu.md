@@ -1,7 +1,7 @@
 # Joystick na telefonie: skosy = kierunki planszy izometrycznej
 
 Data: 2026-12-05
-Status: przyjęta
+Status: zastąpiona przez 2026-12-06-joystick-8-kierunkow.md
 Autor: @jaqbp
 Dotyczy: src/client/phone/screens/dpad.ts, public/join.html, src/client/phone/main.ts
 

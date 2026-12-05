@@ -564,3 +564,154 @@ test('telefon: pikselowe ikony zamiast emoji przez całą partię (elf i Lud)', 
   await ctx.close();
   await admin(request, { cmd: 'reset' });
 });
+
+// ------------------------------------------------------------------ joystick: 8 kierunków
+// Gałka prosto w górę/prawo/dół/lewo (osie telefonu) = dwa sąsiednie kierunki serwera na zmianę: elf idzie na ekranie
+// gry (rzut izometryczny) prosto w tę stronę, czyli po skosie mapy. Krok zablokowany (bump) nie zatrzymuje drugiego.
+/** Pole mapy wolne (bez obiektów, wody, skał i podanych zajętych). */
+function freeTile(x: number, y: number, taken: Set<string>): boolean {
+  if (x < 0 || y < 0 || x >= MAP.w || y >= MAP.h) return false;
+  if (BLOCKING_GROUND.has(MAP.ground[y]?.[x] ?? '#') || taken.has(`${x},${y}`)) return false;
+  return !MAP.objects.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+}
+
+/** Pole, z którego elf przejdzie `n` pól po skosie mapy (sx, sy) krokami na zmianę – w dowolnej kolejności. */
+function freeDiag(sx: number, sy: number, n: number): [number, number] | null {
+  const none = new Set<string>();
+  for (let y = 0; y < MAP.h; y++) for (let x = 0; x < MAP.w; x++) {
+    let ok = true;
+    for (let i = 0; i <= n && ok; i++) {
+      ok = freeTile(x + i * sx, y + i * sy, none);
+      if (ok && i < n) ok = freeTile(x + (i + 1) * sx, y + i * sy, none) && freeTile(x + i * sx, y + (i + 1) * sy, none);
+    }
+    if (ok) return [x, y];
+  }
+  return null;
+}
+
+/** Pole z wolnym pasem w lewo (x−len…x) i ścianą tuż nad nim (y−1 zablokowane na całej długości: woda, obiekt, brzeg mapy). */
+function wallAbove(len: number, taken: Set<string>): [number, number] | null {
+  for (let y = 0; y < MAP.h; y++) for (let x = len; x < MAP.w; x++) {
+    let ok = true;
+    for (let i = 0; i <= len && ok; i++) ok = freeTile(x - i, y, taken) && !freeTile(x - i, y - 1, new Set());
+    if (ok) return [x, y];
+  }
+  return null;
+}
+
+test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na zmianę, elf idzie po skosie mapy', async ({ browser, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  const nick = 'JOY8';
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const phone = await ctx.newPage();
+  collectErrors(phone, 'telefon', errors);
+  const sent: Sent[] = [];
+  await phone.routeWebSocket(/\/ws$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      try {
+        const j = JSON.parse(String(m)) as { t?: unknown; dir?: unknown };
+        if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(typeof j.dir === 'string' ? { dir: j.dir } : {}) });
+      } catch { /* nie-JSON: tylko przekazujemy */ }
+      server.send(m);
+    });
+  });
+  const moves = (): Sent[] => sent.filter((m) => m.t === 'move');
+
+  await phone.goto('/join');
+  await phone.locator('#nick').fill(nick);
+  await phone.locator('#colors button:not([disabled])').first().click();
+  await phone.locator('#go').click();
+  await expect(phone.locator('#dpad')).toBeVisible();
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  // Bez botów: nikt nie wchodzi elfowi w drogę (mapa e2e jest mała).
+  await admin(request, { cmd: 'remove_bots' });
+  await expect.poll(async () => (await adminState(request)).game.players.length).toBe(1);
+  const me = async () => {
+    const p = (await adminState(request)).game.players.find((x) => x.nick === nick);
+    if (!p) throw new Error(`brak gracza ${nick}`);
+    return p;
+  };
+  const teleport = async (x: number, y: number): Promise<void> => {
+    await admin(request, { cmd: 'teleport', pid: (await me()).id, x, y });
+    await expect.poll(async () => { const p = await me(); return `${p.x},${p.y}`; }).toBe(`${x},${y}`);
+  };
+
+  const cdp = await ctx.newCDPSession(phone);
+  const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', pts: (Pt & { id: number })[]): Promise<void> => {
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
+  };
+  /** Trzymaj gałkę w kierunku (ux, uy) przez `ms`, potem puść (opcjonalnie zrzut w trakcie). */
+  const hold = async (ux: number, uy: number, ms: number, name?: string): Promise<void> => {
+    const b = await phone.locator('#dpad').boundingBox();
+    if (!b) throw new Error('brak joysticka');
+    const c = { x: b.x + b.width / 2, y: b.y + b.height / 2 }, reach = b.width * 0.32, n = Math.hypot(ux, uy);
+    await touch('touchStart', [{ ...c, id: 1 }]);
+    for (let i = 1; i <= 4; i++) await touch('touchMove', [{ x: c.x + (ux / n) * reach * i / 4, y: c.y + (uy / n) * reach * i / 4, id: 1 }]);
+    if (name) { await phone.waitForTimeout(200); await shot(phone, testInfo, name); await phone.waitForTimeout(Math.max(0, ms - 200)); } else await phone.waitForTimeout(ms);
+    await touch('touchEnd', []);
+    await phone.waitForTimeout(250);
+  };
+
+  // Na ekranie gry (render.ts: ekran = ((x−y)·tw/2, (x+y)·th/2)) prosto w górę = x−1 i y−1 (left + up), w prawo = x+1, y−1
+  // (up + right), w dół = x+1, y+1 (right + down), w lewo = x−1, y+1 (down + left).
+  const cases = [
+    { name: 'gora', ux: 0, uy: -1, pair: ['left', 'up'], sx: -1, sy: -1 },
+    { name: 'prawo', ux: 1, uy: 0, pair: ['up', 'right'], sx: 1, sy: -1 },
+    { name: 'dol', ux: 0, uy: 1, pair: ['right', 'down'], sx: 1, sy: 1 },
+    { name: 'lewo', ux: -1, uy: 0, pair: ['down', 'left'], sx: -1, sy: 1 },
+  ] as const;
+  for (const k of cases) {
+    const sq = freeDiag(k.sx, k.sy, 4);
+    if (!sq) throw new Error(`brak wolnego skosu na mapie (${k.name})`);
+    await teleport(sq[0], sq[1]);
+    sent.length = 0;
+    await hold(k.ux, k.uy, 1000, k.name === 'gora' ? 'telefon-joystick-8-gora' : undefined);
+    const ds = moves().map((m) => m.dir ?? '?');
+    expect(ds.length, `${k.name}: kilka kroków przy trzymaniu ~1 s`).toBeGreaterThanOrEqual(5);
+    expect(new Set(ds), `${k.name}: tylko kierunki z pary ${k.pair.join('+')}: ${ds.join(',')}`).toEqual(new Set(k.pair));
+    expect(ds.every((d, i) => i === 0 || d !== ds[i - 1]), `${k.name}: na zmianę: ${ds.join(',')}`).toBe(true);
+    const at = moves().map((m) => m.at);
+    expect(Math.min(...at.slice(1).map((t, i) => t - (at[i] ?? 0))), `${k.name}: odstęp ≥ odnowienia serwera`).toBeGreaterThanOrEqual(80);
+    // Serwer: elf przeszedł po skosie mapy (obie współrzędne w stronę pary, prawie po równo).
+    const p = await me();
+    const dx = p.x - sq[0], dy = p.y - sq[1];
+    expect(Math.sign(dx), `${k.name}: x (${dx}, ${dy})`).toBe(k.sx);
+    expect(Math.sign(dy), `${k.name}: y (${dx}, ${dy})`).toBe(k.sy);
+    expect(Math.abs(Math.abs(dx) - Math.abs(dy)), `${k.name}: po równo w obu osiach (${dx}, ${dy})`).toBeLessThanOrEqual(1);
+    expect(Math.abs(dx) + Math.abs(dy), `${k.name}: przeszedł ≥ 4 pola`).toBeGreaterThanOrEqual(4);
+    expect(Math.abs(dx) + Math.abs(dy), `${k.name}: każdy krok przeszedł (bez too_fast)`).toBe(ds.length);
+  }
+
+  // Skos telefonu (w dół-w prawo) dalej = jeden kierunek serwera ('right').
+  {
+    const sq = freeDiag(1, 1, 4);
+    if (!sq) throw new Error('brak wolnego skosu na mapie');
+    await teleport(sq[0], sq[1]);
+    sent.length = 0;
+    await hold(1, 1, 700);
+    expect(new Set(moves().map((m) => m.dir))).toEqual(new Set(['right']));
+  }
+
+  // Ściana nad elfem: w górę na ekranie = left + up; 'up' odbija się (bump), a 'left' idzie dalej – naprzemiennie.
+  const wall = wallAbove(4, new Set());
+  if (!wall) throw new Error('brak ściany na mapie');
+  await teleport(wall[0], wall[1]);
+  sent.length = 0;
+  await hold(0, -1, 1000);
+  const ds = moves().map((m) => m.dir ?? '?');
+  expect(ds.filter((d) => d === 'up').length, `kroki w ścianę dalej wysyłane: ${ds.join(',')}`).toBeGreaterThanOrEqual(2);
+  expect(ds.every((d, i) => i === 0 || d !== ds[i - 1]), `na zmianę mimo odbicia: ${ds.join(',')}`).toBe(true);
+  const p = await me();
+  expect(p.y, 'ściana: y bez zmian').toBe(wall[1]);
+  expect(wall[0] - p.x, 'ściana: drugi kierunek (left) idzie').toBeGreaterThanOrEqual(2);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await ctx.close();
+  await admin(request, { cmd: 'reset' });
+});
