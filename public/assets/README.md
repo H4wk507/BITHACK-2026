@@ -38,3 +38,32 @@ Budynek wystaje ponad romb w górę (ściany, dach) – podstawa musi pokrywać 
 
 1. PNG w odpowiednim folderze. 2. Wpis w `manifest.json`: `"nazwa": { "file": "folder/plik.png", "anchor": [x, y] }` (opcjonalnie `"tint": true`, `"label": "PODPIS"`).
 Odtworzenie placeholderów (nie nadpisuje waszych plików): `npm run placeholders`.
+
+## Ikony do podmiany (interfejs zamiast emoji)
+
+Pliki `icons/<id>.png`, **16×16**, anchor 8,8 (w `manifest.json` jako sprite `icon.<id>`). Na stronach: klasa `.px-ico px-ico--<id>` z `ui/pixel.css`,
+w tekstach z serwera: token `[[id]]`. To placeholdery z `tools/make-placeholders.ts` (mapki ASCII w `UI_ICONS`) – przemalujcie i zapiszcie pod tą samą nazwą.
+Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`.px-card`).
+
+| id | co pokazuje | zastępuje emoji |
+|---|---|---|
+| `pauza` | dwie pionowe belki | ⏸ |
+| `start` | zielony trójkąt „graj” | ▶ |
+| `powrot` | żółta strzałka zawracająca | ↩ ⬅ |
+| `zamknij` | czerwony krzyżyk | ✕ ✖ ❌ |
+| `aparat` | aparat fotograficzny | 📷 📸 |
+| `mapa` | złożona mapa z trasą i X | 🗺 |
+| `uwaga` | żółty trójkąt z wykrzyknikiem | ⚠ |
+| `muzyka` | dwie nuty | 🎵 🎶 |
+| `ok` | zielony „ptaszek” | ✓ ✔ ✅ |
+| `radio` | drewniane radio z anteną (komunikaty Partii) | 📻 |
+| `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
+| `wycisz` | głośnik z czerwonym X | 🔇 |
+| `gwiazda` | złota gwiazda | ⭐ ★ |
+| `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
+| `awaria` | pęknięte koło zębate | ⚙ |
+| `zawal` | spadające kamienie na kupce skał | 🪨 |
+| `slizgawica` | kostka lodu | 🧊 |
+| `pogoda_mroz` | płatek śniegu (karta pogody: mróz) | 🥶 ❄ |
+| `pogoda_zamiec` | smugi wiatru ze śniegiem (zamieć) | 🌨 |
+| `pogoda_odwilz` | kropla wody (odwilż) | 💧 |

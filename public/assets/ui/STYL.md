@@ -21,7 +21,7 @@ Własne style strony mogą nadpisywać rozmiary – **kolory, ramki i cienie bie
 | `--px-font` | Pixelify Sans (zmienny, 400–700) | tekst, opisy, toasty, pola |
 | `--px-font-head` | Jersey 10 | nagłówki, przyciski, liczby w HUD-zie, plakietki |
 
-Oba mają polskie znaki (ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ). Symbole `✓ ★ ✔ ✕ →` i emoji nie są w fontach – przeglądarka bierze je z fontu systemowego (to OK).
+Oba mają polskie znaki (ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ). Emoji i symbole (`✓ ★ ✕ ⚠`) nie są w fontach i wyglądają obco – **zamiast nich ikony `.px-ico`** (niżej).
 Pixel font wygląda najlepiej w rozmiarach będących wielokrotnością 4 px (16, 20, 24, 32, 48…).
 
 ## Tokeny
@@ -49,6 +49,7 @@ Pixel font wygląda najlepiej w rozmiarach będących wielokrotnością 4 px (16
 | `.px-toast` | komunikat; `.px-toast__ico` = ramka ikony | `--warn`, `--good`, `--in` (wjazd klatkami) |
 | `.px-table` | tabela (admin, wyniki) | – |
 | `.px-swatch` | kwadracik koloru gracza (`style.background` albo `--me`) | – |
+| `.px-ico` | ikona pikselowa 16×16 zamiast emoji, rozmiar 1em; `<i class="px-ico px-ico--<id>" role="img" aria-label="<id>">` | `--<id>` (lista w `../README.md`, „Ikony do podmiany”), `--2x`, `--3x` |
 
 Utility: `.px-notch` / `.px-notch-2` (schodkowe rogi, `--px-c` = schodek), `.px-drop` (cień przez filtr – dla rodzica elementu z notch),
 `.px-dither` (szachownica 2×2 zamiast przezroczystości), `.px-head` (font nagłówków), `.px-dim`, `.px-pixelated`.
@@ -62,6 +63,7 @@ Utility: `.px-notch` / `.px-notch-2` (schodkowe rogi, `--px-c` = schodek), `.px-
 - ✅ Zachowaj rozmiary czytelne z 3 m na TV (E1/E3) – font pikselowy jest węższy, raczej zwiększaj niż zmniejszaj.
 - ❌ `border-radius`, rozmyte `box-shadow` / `text-shadow`, gradienty płynne (dozwolone: twarde pasy jak w `.px-bar__fill`).
 - ❌ `clip-path` (`.px-notch`) razem z `box-shadow` na tym samym elemencie – cień zostanie obcięty; użyj `.px-drop` na rodzicu.
+- ❌ Emoji w interfejsie – ikona `.px-ico--<id>`, a w tekstach z serwera token `[[id]]` (np. `[[kilof]] 3`).
 - ❌ Nowe fonty z internetu w runtime (gra działa offline w LAN) – tylko pliki z `fonts/`.
 
 ## Zrzuty do obejrzenia po zmianie

@@ -297,7 +297,7 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-input--sm { min-height: 32px; width: auto; font-size: 1em; padding: 2px var(--px); box-shadow: inset calc(var(--px) / 2) calc(var(--px) / 2) 0 var(--black); border-width: calc(var(--px) / 2); }
 
 /* ------------------------------------------------------------------ .px-toast – komunikat */
-/* <div class="px-toast px-toast--warn"><span class="px-toast__ico">⚠️</span><span>tekst</span></div> */
+/* <div class="px-toast px-toast--warn"><span class="px-toast__ico"><i class="px-ico px-ico--uwaga"></i></span><span>tekst</span></div> */
 .px-toast {
   --toast-c: var(--amber);
   display: flex;
@@ -331,6 +331,43 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-toast--in { animation: px-toast-in .3s steps(5) both; }
 @keyframes px-toast-in { from { transform: translateX(-110%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .px-toast--in { animation: none; } }
+
+/* ------------------------------------------------------------------ .px-ico – ikona pikselowa zamiast emoji */
+/* <i class="px-ico px-ico--uwaga" role="img" aria-label="uwaga"></i>  – rozmiar = 1em (rośnie z font-size), --2x/--3x = 2/3em.
+ * Plik: public/assets/icons/<id>.png (16x16). W tekstach z serwera: token [[id]] (src/shared/icons.ts, appendIconText). */
+.px-ico {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  background: no-repeat center / contain;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  font-style: normal;
+  flex: none;
+}
+.px-ico--2x { width: 2em; height: 2em; }
+.px-ico--3x { width: 3em; height: 3em; }
+.px-ico--pauza { background-image: url('../icons/pauza.png'); }
+.px-ico--start { background-image: url('../icons/start.png'); }
+.px-ico--powrot { background-image: url('../icons/powrot.png'); }
+.px-ico--zamknij { background-image: url('../icons/zamknij.png'); }
+.px-ico--aparat { background-image: url('../icons/aparat.png'); }
+.px-ico--mapa { background-image: url('../icons/mapa.png'); }
+.px-ico--uwaga { background-image: url('../icons/uwaga.png'); }
+.px-ico--muzyka { background-image: url('../icons/muzyka.png'); }
+.px-ico--ok { background-image: url('../icons/ok.png'); }
+.px-ico--radio { background-image: url('../icons/radio.png'); }
+.px-ico--kilof { background-image: url('../icons/kilof.png'); }
+.px-ico--wycisz { background-image: url('../icons/wycisz.png'); }
+.px-ico--gwiazda { background-image: url('../icons/gwiazda.png'); }
+.px-ico--zaspa { background-image: url('../icons/zaspa.png'); }
+.px-ico--awaria { background-image: url('../icons/awaria.png'); }
+.px-ico--zawal { background-image: url('../icons/zawal.png'); }
+.px-ico--slizgawica { background-image: url('../icons/slizgawica.png'); }
+.px-ico--pogoda_mroz { background-image: url('../icons/pogoda_mroz.png'); }
+.px-ico--pogoda_zamiec { background-image: url('../icons/pogoda_zamiec.png'); }
+.px-ico--pogoda_odwilz { background-image: url('../icons/pogoda_odwilz.png'); }
 
 /* ------------------------------------------------------------------ tabela (admin, wyniki) */
 .px-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
