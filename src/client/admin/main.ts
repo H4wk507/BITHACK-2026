@@ -1,9 +1,14 @@
 // Panel admina (tylko z tego komputera): podgląd stanu na żywo i komendy debug (POST /admin/cmd, walidowane na serwerze).
 import { COLORS } from '../../shared/constants.ts';
 import { AdminStateSchema, CmdResultSchema, type AdminCmd, type AdminState } from '../../shared/protocol.ts';
+import type { IconId } from '../../shared/icons.ts';
+import { iconEl } from '../common/icons.ts';
 
 const $ = (id: string): HTMLElement => { const el = document.getElementById(id); if (!el) throw new Error(`#${id}`); return el; };
 const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
+
+/** Komunikat w nagłówku: ikona pikselowa + tekst (bez innerHTML – tekst może mieć nick albo błąd serwera). */
+function say(id: IconId, text: string): void { $('msg').replaceChildren(iconEl(id), document.createTextNode(` ${text}`)); }
 
 async function cmd(body: AdminCmd): Promise<void> {
   try {
@@ -11,8 +16,8 @@ async function cmd(body: AdminCmd): Promise<void> {
     const parsed = CmdResultSchema.safeParse(await r.json());
     const j = parsed.success ? parsed.data : { ok: false as const, error: `zła odpowiedź serwera (HTTP ${r.status})` };
     $('msg').className = j.ok ? '' : 'bad';
-    $('msg').textContent = j.ok ? `✔ ${body.cmd}` : `✖ ${j.error}`;
-  } catch (err) { $('msg').className = 'bad'; $('msg').textContent = `✖ ${String(err)}`; }
+    if (j.ok) say('ok', body.cmd); else say('zamknij', j.error);
+  } catch (err) { $('msg').className = 'bad'; say('zamknij', String(err)); }
   void refresh();
 }
 
@@ -25,7 +30,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-cmd]')) {
   });
 }
 $('setSpeed').addEventListener('click', () => void cmd({ cmd: 'speed', value: Number(($('speed') as HTMLInputElement).value) || 1 }));
-$('shot').addEventListener('click', () => { void fetch('/debug/snapshot').then(async (r) => { $('msg').textContent = r.ok ? `📷 ${await r.text()}` : `✖ ${await r.text()}`; }); });
+$('shot').addEventListener('click', () => { void fetch('/debug/snapshot').then(async (r) => { say(r.ok ? 'aparat' : 'zamknij', await r.text()); }); });
 $('players').addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-act]');
   if (!b?.dataset.pid) return;

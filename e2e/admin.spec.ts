@@ -40,3 +40,24 @@ test('admin: „wyrzuć” w lobby usuwa gracza po potwierdzeniu; w partii przyc
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('admin: ikony pikselowe zamiast emoji w przyciskach i komunikatach', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  collectErrors(page, 'admin', errors);
+  await page.goto('/admin');
+  for (const [sel, id] of [['[data-cmd="start"]', 'start'], ['[data-cmd="pause"]', 'pauza'], ['[data-cmd="resume"]', 'start'], ['[data-cmd="lobby"]', 'powrot'],
+    ['[data-cmd="reset"]', 'zamknij'], ['#shot', 'aparat'], ['[data-cmd="new_map"]', 'mapa']] as const) {
+    const ico = page.locator(`${sel} .px-ico--${id}`);
+    await expect(ico, `${sel}: ikona ${id}`).toBeVisible();
+    expect(await ico.evaluate((el) => getComputedStyle(el).backgroundImage), `${sel}: obrazek ikony`).toContain(`icons/${id}.png`);
+  }
+  await page.locator('[data-cmd="add_bot"]').click();
+  await expect(page.locator('#msg .px-ico--ok')).toBeVisible();
+  await expect(page.locator('#msg')).toContainText('add_bot');
+  const text = await page.locator('body').innerText();
+  expect(text.match(/\p{Extended_Pictographic}/gu) ?? [], 'bez emoji na stronie').toEqual([]);
+  await shot(page, testInfo, 'admin-ikony');
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
