@@ -1,5 +1,6 @@
 // LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
-// Panel na TV: zasady w 3 zdaniach (GAME.md), licznik elfów i Ludu, lista elfów.
+// Panel na TV: zasady w 3 zdaniach (GAME.md), licznik elfów i Ludu. Listy graczy tu nie ma: pokazuje ją pasek boczny TV,
+// a niski panel nie zasłania planszy w trakcie rozgrzewki.
 import { plural } from '../util.ts';
 import type { PhaseDef } from '../types.ts';
 
@@ -19,8 +20,7 @@ export const lobby: PhaseDef = {
   next: () => 'runda',
   phone: (g, p) => g.defaultDpad(p, 'Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).'),
   panel(g) {
-    const elves = g.elves();
-    const n = elves.length;
+    const n = g.elves().length;
     const lud = g.spectators().length;
     const can = n >= g.balance.lobbyMinElves;
     return {
@@ -30,7 +30,7 @@ export const lobby: PhaseDef = {
         'Zeskanujcie kod i wybierzcie kolor. Możecie już chodzić po mapie.',
         can ? 'Naciśnij S, żeby zacząć.' : `Potrzeba co najmniej ${g.balance.lobbyMinElves} elfów (teraz: ${n}).`,
       ],
-      rows: elves.map((p) => ({ label: p.nick, value: p.connected ? 'elf' : 'elf (rozłączony)', color: p.color })),
+      rows: [],
       footer: `Elfy: ${n}/${g.maxElves()} · Lud: ${plural(lud, 'osoba', 'osoby', 'osób')}`,
     };
   },
