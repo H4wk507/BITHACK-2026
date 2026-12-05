@@ -2,7 +2,7 @@
 
 Gra 2D na hackathon w Godocie. Repo jest podzielone na moduły, żeby kilka osób (i agentów AI)
 mogło pracować równolegle bez konfliktów. **Zasady pracy: [AGENTS.md](AGENTS.md)** – przeczytaj
-przed pierwszą zmianą.
+przed pierwszą zmianą. **Czym jest gra: [GAME.md](GAME.md).**
 
 ## Wymagania
 

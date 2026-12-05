@@ -6,8 +6,15 @@ Używaj API Godota 4.x. NIE używaj składni z Godota 3 (`KinematicBody2D`, `yie
 Priorytet: działająca, grywalna gra. Czystość kodu jest drugorzędna, ALE granice modułów
 są nienaruszalne.
 
+**Przed każdym zadaniem przeczytaj `GAME.md`** – czym jest gra, styl, zakres i lista „NIE robimy”.
+
+Lider: @<login> – człowiek, który decyduje o kontraktach (`core/`), `shared/`, `main/`,
+`project.godot`, `GAME.md` i scala moduły w grę. „Zapytaj człowieka” = zapytaj osobę,
+która dała ci zadanie; sprawy wspólne rozstrzyga lider.
+
 ## Mapa repo
 
+- `GAME.md` – opis gry (stan aktualny). TYLKO DO ODCZYTU.
 - `core/` – kontrakty między modułami: `EventBus` (sygnały), `Groups` (nazwy grup). TYLKO DO ODCZYTU.
 - `shared/` – komponenty, narzędzia i assety używane przez ≥2 moduły.
 - `modules/<moduł>/` – kod, sceny i assety jednego modułu. Karta modułu: `modules/<moduł>/README.md`.
@@ -36,8 +43,8 @@ są nienaruszalne.
    istniejących sygnatur ani zachowania. Przeniesienie czegoś z modułu do `shared/` to
    osobny, mały PR.
 7. Nie edytuj `main/`, `core/`, `project.godot` (Input Map, warstwy fizyki, autoloady),
-   `AGENTS.md`, chyba że zadanie wprost tego wymaga. Potrzebujesz nowej akcji wejścia albo
-   warstwy fizyki? Zaproponuj ją człowiekowi, tak jak sygnał.
+   `AGENTS.md`, `GAME.md`, chyba że zadanie wprost tego wymaga. Potrzebujesz nowej akcji
+   wejścia albo warstwy fizyki? Zaproponuj ją człowiekowi, tak jak sygnał.
 8. Nie dodawaj addonów ani zależności. Nie commituj `.godot/`. Pliki `*.uid` i `*.import` commituj.
 9. Nie refaktoruj niczego poza zakresem zadania.
 10. Decyzje: zanim zmienisz coś w danym obszarze, przejrzyj `docs/decisions/`
