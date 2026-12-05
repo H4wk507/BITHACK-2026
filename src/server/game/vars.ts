@@ -60,6 +60,14 @@ export interface GameVars {
   pakBrokenUntil: number | null;
   /** Czas (timestamp), do którego kopalnia jest zablokowana. */
   mineClosedUntil: number | null;
+  /** Utrudnienia zaplanowane na dziś (hazards.ts): id z HAZARD_IDS + sekunda dnia (czas gry), w której ruszają. */
+  hazardPlan: { hazard: string; atSec: number }[];
+  /** Utrudnienia trwające teraz (id z HAZARD_IDS); hazards.ts kończy je i czyści na koniec dnia. */
+  hazardActive: string[];
+  /** Id zasp postawionych przez dzisiejsze utrudnienie „zaspa” (jeszcze nieodkopanych). */
+  hazardZaspy: string[];
+  /** Pola ślizgawicy ([x, y]) – przechodnie; wejście = poślizg (hazards.ts). */
+  slizgawica: [number, number][];
   /** Wynik dnia (sukces/porażka/nadwyżka). */
   dayResult: string | null;
   /** Cel dnia (PLAN) ustawiany przez fazę „dzien” na starcie dnia; czyta go faza „wieczor”. */
@@ -84,6 +92,10 @@ export function defaultGameVars(): GameVars {
     nextWeather: null,
     pakBrokenUntil: null,
     mineClosedUntil: null,
+    hazardPlan: [],
+    hazardActive: [],
+    hazardZaspy: [],
+    slizgawica: [],
     dayResult: null,
     dayPlan: 0,
     dayUpper: 0,
