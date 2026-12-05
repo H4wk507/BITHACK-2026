@@ -24,9 +24,27 @@ export interface NetOptions<In extends { t: string }> {
   onReplaced?: () => void;
 }
 
+/** Id budowy klientów (public/build/version.json, pisze tools/build-client.ts); null = brak pliku albo sieci. */
+async function fetchBuildId(): Promise<string | null> {
+  try {
+    const r = await fetch('/build/version.json', { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j: unknown = await r.json();
+    return j && typeof j === 'object' && 'id' in j && typeof j.id === 'string' ? j.id : null;
+  } catch { return null; }
+}
+
 export function createClient<In extends { t: string }>(opts: NetOptions<In>): NetClient {
   let ws: WebSocket | null = null;
   let retry = 0;
+  let everOpen = false;
+  // Id budowy, z której jest ta strona. Połączenie wraca samo (bez przeładowania), więc po restarcie serwera z nowym kodem
+  // TV i telefony grałyby dalej starym JS-em – przy każdym powrocie porównujemy id i przeładowujemy stronę, gdy się zmieniło.
+  const loadedBuild = fetchBuildId();
+  const reloadIfNewBuild = async (): Promise<void> => {
+    const [mine, now] = await Promise.all([loadedBuild, fetchBuildId()]);
+    if (mine && now && mine !== now) { log('info', `nowa wersja klienta (${mine} → ${now}), przeładowuję`); location.reload(); }
+  };
   const queue: ClientMessage[] = [];
   const debugLines: string[] = [];
   let debugListener: ((l: readonly string[]) => void) | null = null;
@@ -84,6 +102,8 @@ export function createClient<In extends { t: string }>(opts: NetOptions<In>): Ne
       rawSend(opts.hello());
       while (queue.length) { const m = queue.shift(); if (m) rawSend(m); }
       log('debug', `połączono (${Math.round(performance.now() - opened)} ms)`);
+      if (everOpen) void reloadIfNewBuild();
+      everOpen = true;
       opts.onOpen?.();
     };
     ws.onmessage = (e: MessageEvent<string>) => {

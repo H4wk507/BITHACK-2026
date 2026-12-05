@@ -1,5 +1,19 @@
 // Buduje klientów (TV, telefon, admin) z src/client do public/build. Flaga --watch: przebudowa przy zmianie.
+import fs from 'node:fs';
 import * as esbuild from 'esbuild';
+
+// public/build/version.json = id tej budowy. Otwarta strona (TV, telefon) po powrocie połączenia sprawdza id i przeładowuje się,
+// gdy jest nowsze (src/client/common/net.ts) – inaczej po restarcie serwera zostaje w niej stary kod (np. emoji sprzed poprawki).
+const writeVersion: esbuild.Plugin = {
+  name: 'build-version',
+  setup(b) {
+    b.onEnd((r) => {
+      if (r.errors.length) return;
+      fs.mkdirSync('public/build', { recursive: true });
+      fs.writeFileSync('public/build/version.json', JSON.stringify({ id: `${Date.now()}` }));
+    });
+  },
+};
 
 const watch = process.argv.includes('--watch');
 const options: esbuild.BuildOptions = {
@@ -11,6 +25,7 @@ const options: esbuild.BuildOptions = {
   sourcemap: true,
   minify: false,
   logLevel: 'info',
+  plugins: [writeVersion],
 };
 
 if (watch) {
