@@ -76,7 +76,7 @@
   .mg-target { position:absolute; width:96px; height:96px; font-size:52px; border:var(--px) solid var(--black); background:var(--me); box-shadow:var(--px-bevel), var(--px-shadow); touch-action:none; }
   .mg-target:active { transform:translate(2px, 2px); box-shadow:var(--px-shadow-sm); }
   .mg-info { position:absolute; left:0; right:0; top:10px; text-align:center; font-size:18px; color:var(--dim); }
-  /* Sukces minigierki: krótki błysk „✔ GOTOWE!” nad minigierką, zanim telefon wróci do joysticka. */
+  /* Sukces minigierki: krótki błysk „GOTOWE!” (ikona ok) nad minigierką, zanim telefon wróci do joysticka. */
   #mgOk { position:absolute; inset:0; z-index:5; display:none; flex-direction:column; align-items:center; justify-content:center; gap:4px; background:var(--me); color:var(--bg); border:var(--px) solid var(--black); box-shadow:var(--px-bevel); text-align:center; pointer-events:auto; }
   #mgOk.on { display:flex; animation:mgOk .45s steps(3) both; }
   #mgOk .ic { font-size:clamp(64px, 22vmin, 140px); line-height:1; font-weight:bold; animation:mgOkPop .3s steps(4) both; }
@@ -149,9 +149,9 @@
   <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle" class="px-title px-title--sm"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
   <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><div class="px-card px-card--stamp"><h1 id="cardTitle" class="px-title"></h1><div id="cardText"></div></div></div>
   <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0; position:relative">
-    <div id="mgBar"><h2 id="mgTitle" class="px-title px-title--sm"></h2><button id="mgCancel" class="px-btn px-btn--danger" aria-label="anuluj">✕</button></div>
+    <div id="mgBar"><h2 id="mgTitle" class="px-title px-title--sm"></h2><button id="mgCancel" class="px-btn px-btn--danger" aria-label="anuluj"><i class="px-ico px-ico--zamknij" aria-hidden="true"></i></button></div>
     <div id="mgRoot"></div>
-    <div id="mgOk" role="status" aria-live="polite"><span class="ic">✔</span><span class="tx">GOTOWE!</span></div>
+    <div id="mgOk" role="status" aria-live="polite"><span class="ic"><i class="px-ico px-ico--ok" aria-hidden="true"></i></span><span class="tx">GOTOWE!</span></div>
   </div>
 </section>
 

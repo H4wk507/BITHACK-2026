@@ -1,5 +1,5 @@
 // E2E telefonu: minigierka przy prawdziwym serwerze. Obrót ekranu w trakcie (minigierka ma sensowny rozmiar, strona się
-// nie przewija), a po sukcesie krótki błysk „✔ GOTOWE!”, potem krzyżak – nigdy oba naraz i bez mignięcia minigierki
+// nie przewija), a po sukcesie krótki błysk „GOTOWE!” (pikselowa ikona ok), potem krzyżak – nigdy oba naraz i bez mignięcia minigierki
 // ani krzyżaka pomiędzy. Na końcu joystick (ruch przy trzymaniu, martwa strefa, AKCJA drugim kciukiem, bez powiększania).
 // Zrzuty: test-results/zrzuty/telefon-*.png
 import { test, expect, devices, type Page } from '@playwright/test';
@@ -33,7 +33,7 @@ async function overflow(phone: Page): Promise<{ x: number; y: number }> {
   });
 }
 
-test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mignięcia', async ({ browser, request }, testInfo) => {
+test('minigierka: obrót ekranu, potem „GOTOWE!” i krzyżak – bez mignięcia', async ({ browser, request }, testInfo) => {
   const since = Date.now();
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
@@ -126,6 +126,7 @@ test('minigierka: obrót ekranu, potem „✔ GOTOWE!” i krzyżak – bez mign
   }
   await expect(phone.locator('#mgOk')).toBeVisible();
   await expect(phone.locator('#mgOk')).toContainText('GOTOWE');
+  await expect(phone.locator('#mgOk .px-ico--ok'), 'pikselowa ikona ok zamiast znaku').toBeVisible();
   await shot(phone, testInfo, 'telefon-minigierka-sukces');
 
   // Po animacji: krzyżak, a minigierka i „GOTOWE” znikają.
@@ -459,6 +460,104 @@ test('telefon: wyrzucony z lobby wraca do profilu z komunikatem i może dołącz
   await phone.locator('#go').click();
   await expect(phone.locator('#act')).toBeVisible();
   expect((await adminState(request)).game.players.some((p) => p.nick === 'WYRZ'), 'gracz wrócił').toBe(true);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await ctx.close();
+  await admin(request, { cmd: 'reset' });
+});
+
+// ------------------------------------------------------------------ pikselowe ikony zamiast emoji
+// Telefon nie pokazuje żadnego emoji ani symbolu z fontu systemowego (zatwierdzenie, krzyżyk, pauza): wszystko to pikselowe
+// ikony .px-ico. Tokeny [[id]] w tekstach od serwera (nagłówek, karta, opcje wyboru – np. karty pogody dla Ludu) też są ikonami.
+// Zrzuty: telefon-ikony-*.png
+/** Emoji i symbole, których telefon nie ma prawa pokazać jako tekst (zamiast nich pikselowe ikony). Strzałki (→) to typografia – wolno. */
+const EMOJI = /[\p{Extended_Pictographic}\u{2713}-\u{2717}\u{23E9}-\u{23FA}\u{FE0F}]/u;
+
+test('telefon: pikselowe ikony zamiast emoji przez całą partię (elf i Lud)', async ({ browser, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' });
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  // Pominięte dni = plan niewykonany = wieczorem brak kart pogody. Żeby zobaczyć karty pogody z tokenami ikon,
+  // podmieniamy Ludowi ekran wieczoru na wybór pogody w formacie serwera (weather.ts: „[[pogoda_*]] NAZWA: opis”).
+  let fakeWeather = false;
+  const join = async (nick: string, btn: '#go' | '#goLud', nth: number): Promise<Page> => {
+    const p = await ctx.newPage();
+    collectErrors(p, nick, errors);
+    if (btn === '#goLud') {
+      await p.routeWebSocket('**/ws', (ws) => {
+        const server = ws.connectToServer();
+        server.onMessage((m) => {
+          const msg = typeof m === 'string' ? JSON.parse(m) as { t?: string; screen?: { body?: unknown } } : null;
+          if (!fakeWeather || msg?.t !== 'screen' || !msg.screen) { ws.send(m); return; }
+          msg.screen.body = {
+            kind: 'choice', title: 'Pogoda na jutro', text: 'Głosuj na kartę. Możesz zmienić zdanie do końca wieczoru.', selected: null, layout: 'list',
+            options: [
+              { id: 'mroz', label: '[[pogoda_mroz]] MRÓZ: ciepło spada 2× szybciej' },
+              { id: 'zamiec', label: '[[pogoda_zamiec]] ZAMIEĆ: elfy chodzą o 50% wolniej' },
+              { id: 'odwilz', label: '[[pogoda_odwilz]] ODWILŻ: lód topnieje' },
+            ],
+          };
+          ws.send(JSON.stringify(msg));
+        });
+      });
+    }
+    await p.goto('/join');
+    await p.locator('#nick').fill(nick);
+    await p.locator('#colors button:not([disabled])').nth(nth).click();
+    await p.locator(btn).click();
+    await expect(p.locator('#s-game')).toBeVisible();
+    return p;
+  };
+  const elf = await join('IKO1', '#go', 0);
+  const lud = await join('IKO2', '#goLud', 1);
+
+  // Stałe elementy minigierki: zamknij i „GOTOWE!” to ikony, nie znaki.
+  await expect(elf.locator('#mgCancel .px-ico--zamknij')).toHaveCount(1);
+  await expect(elf.locator('#mgOk .px-ico--ok')).toHaveCount(1);
+
+  /** Sprawdza, że na telefonie nie ma emoji; zwraca id widocznych ikon ekranu gry. */
+  const check = async (p: Page, where: string): Promise<string[]> => {
+    const { text, icons } = await p.evaluate(() => ({
+      text: document.body.innerText,
+      icons: [...document.querySelectorAll<HTMLElement>('#s-game .px-ico')]
+        .filter((el) => el.offsetParent !== null)
+        .flatMap((el) => [...el.classList].filter((c) => c.startsWith('px-ico--')).map((c) => c.slice(8))),
+    }));
+    expect(text.match(EMOJI)?.[0] ?? null, `emoji na telefonie (${where}): ${text.slice(0, 300)}`).toBeNull();
+    return icons;
+  };
+
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+
+  // Pauza: zegar w nagłówku z ikoną pauzy.
+  await admin(request, { cmd: 'pause' });
+  await expect(elf.locator('#hTime .px-ico--pauza')).toBeVisible();
+  await check(elf, 'pauza');
+  await shot(elf, testInfo, 'telefon-ikony-pauza');
+  await admin(request, { cmd: 'resume' });
+  await expect(elf.locator('#hTime .px-ico--pauza')).toHaveCount(0);
+
+  let weather: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    const phase = (await adminState(request)).game.phase.id;
+    await elf.waitForTimeout(400);
+    await check(elf, `elf, ${phase}`);
+    await check(lud, `Lud, ${phase}`);
+    if (phase === 'wieczor' && fakeWeather) {
+      await expect(lud.locator('#options button')).toHaveCount(3);
+      weather = (await check(lud, 'Lud, pogoda')).filter((id) => id.startsWith('pogoda_'));
+      await expect(lud.locator('#options button').first()).toContainText('MRÓZ');
+      await shot(lud, testInfo, 'telefon-ikony-lud-pogoda');
+    }
+    if (phase === 'wigilia') break;
+    fakeWeather = phase === 'dzien' && !weather.length; // następna faza: wieczór
+    await admin(request, { cmd: 'skip' });
+  }
+  expect(weather, 'karty pogody dla Ludu z pikselowymi ikonami').toEqual(['pogoda_mroz', 'pogoda_zamiec', 'pogoda_odwilz']);
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
