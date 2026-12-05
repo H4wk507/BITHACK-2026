@@ -1,7 +1,7 @@
 // E2E ekranu gry: komunikaty radia (toasty) czytelne z 3 m – duża czcionka, ikona typu, wjazd z boku,
 // limit naraz, bez nachodzenia na HUD i panel fazy, płynne zniknięcie. Zrzuty: test-results/zrzuty/ekran-komunikaty*.png
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import type { Toast } from '../src/shared/screens.ts';
+import type { Hud, Panel, Toast } from '../src/shared/screens.ts';
 import { admin, adminState, collectErrors, serverErrors, shot } from './util.ts';
 
 const MIN_FONT_PX = 24; // przy 1280×720 – na TV 1080p czcionka rośnie (clamp w host.html)
@@ -146,4 +146,176 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 12_000 });
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
+});
+
+// ------------------------------------------------------------------ E1 + E3: HUD z kreskami i tabela wyników
+// Stan z prawdziwego serwera, ale HUD i panel podmieniamy na takie, jakie wysyłają fazy Dzień / Wieczór / Werdykt / Wigilia.
+// Zrzuty: test-results/zrzuty/ekran-hud-*.png, ekran-tabela-*.png
+
+type Inject = { hud: Hud | null; panel: Panel | null | undefined };
+
+/** Ekran gry z podmienionym HUD-em i panelem (hud: null / panel: undefined = zostaw to, co przysłał serwer). */
+async function hostWithInjected(page: Page, errors: string[]): Promise<Inject> {
+  const inject: Inject = { hud: null, panel: undefined };
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; state?: { hud?: Hud; panel?: Panel | null } };
+      if (msg.t === 'state' && msg.state) {
+        if (inject.hud) msg.state.hud = inject.hud;
+        if (inject.panel !== undefined) msg.state.panel = inject.panel;
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  return inject;
+}
+
+const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
+  subtitle: `DZIEŃ ${last ? 4 : 2}/4`,
+  meters: [
+    { label: last ? 'CEL DNIA · górna kreska: Premia Mikołaja' : 'CEL DNIA · górna kreska: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
+      marks: [{ at: 12, label: 'PLAN' }, { at: 15, label: last ? 'PREMIA' : 'ULEPSZENIE' }], tone: stack >= 12 ? 'good' : 'neutral' },
+    { label: 'CIEPŁO', value: heat, max: 100, text: `${heat}/100`, marks: [], tone: heat > 0 ? 'warm' : 'cold' },
+  ],
+});
+
+const rgb = (s: string): number[] => (s.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+const bg = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, kolor ciepła wg wartości', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  const inject = await hostWithInjected(page, errors);
+  inject.panel = null; // sama plansza i HUD, jak w dniu
+  inject.hud = dayHud(9, 85, false);
+
+  const goal = page.locator('#meters .meter').first();
+  const heat = page.locator('#meters .meter').nth(1);
+  await expect(goal.locator('.val')).toHaveText('9/12');
+  await expect(page.locator('#center')).toBeHidden();
+  // Nagroda za górną kreskę w drugiej linii podpisu – w całości, nie ucięta.
+  const sub = goal.locator('.name .sub');
+  await expect(sub).toHaveText('górna kreska: Drugi wagonik');
+  expect(await sub.evaluate((el) => el.scrollWidth <= el.clientWidth), 'podpis nagrody ucięty').toBe(true);
+  const labels = goal.locator('.mark .mlbl');
+  await expect(labels).toHaveText(['PLAN', 'ULEPSZENIE']);
+  for (const l of await labels.all()) {
+    await expect(l).toBeVisible();
+    expect(await fontPx(l), 'podpis kreski czytelny').toBeGreaterThanOrEqual(14);
+  }
+  expect(await fontPx(goal.locator('.val')), 'liczba celu duża').toBeGreaterThanOrEqual(28);
+  expect(await fontPx(heat.locator('.val')), 'liczba ciepła duża').toBeGreaterThanOrEqual(28);
+
+  // Podpisy nie nachodzą na siebie i nie wychodzą poza ramkę paska.
+  const checkLabels = async (): Promise<void> => {
+    const [a, b] = await Promise.all((await labels.all()).map(box));
+    if (!a || !b) throw new Error('brak podpisów kresek');
+    expect(overlaps(a, b), 'podpisy kresek na sobie').toBe(false);
+    const gb = await box(goal);
+    for (const l of [a, b]) {
+      expect(l.x).toBeGreaterThanOrEqual(gb.x);
+      expect(l.x + l.width).toBeLessThanOrEqual(gb.x + gb.width);
+      expect(l.y).toBeGreaterThanOrEqual(gb.y);
+      expect(l.y + l.height).toBeLessThanOrEqual(gb.y + gb.height);
+    }
+  };
+  await checkLabels();
+  // Kreska PLAN stoi na 12/15 szerokości paska.
+  const tb = await box(goal.locator('.track'));
+  const pb = await box(goal.locator('.mark').first());
+  expect(Math.abs(pb.x + pb.width / 2 - (tb.x + tb.width * 0.8))).toBeLessThanOrEqual(4);
+
+  // Gorąco = czerwony pasek.
+  const [hr, , hb] = rgb(await bg(heat.locator('.fill')));
+  expect(hr ?? 0, 'ciepło 85% czerwone').toBeGreaterThan(200);
+  expect(hb ?? 255, 'ciepło 85% czerwone').toBeLessThan(120);
+
+  // Zwarty HUD: nie zabiera więcej niż ~1/5 wysokości planszy.
+  const hud = await box(page.locator('#hud'));
+  const stage = await box(page.locator('#stage'));
+  expect(hud.y + hud.height, 'HUD zasłania planszę').toBeLessThanOrEqual(stage.height * 0.22);
+  await shot(page, testInfo, 'ekran-hud-dzien');
+
+  // Ostatni dzień: plan wyrobiony (✓), górna kreska = PREMIA; zimno = niebieski pasek.
+  inject.hud = dayHud(13, 5, true);
+  await expect(labels).toHaveText(['✓ PLAN', 'PREMIA']);
+  await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
+  await page.waitForTimeout(400); // przejście koloru paska
+  const [cr, , cb] = rgb(await bg(heat.locator('.fill')));
+  expect(cb ?? 0, 'zimno = niebieski pasek').toBeGreaterThan(cr ?? 255);
+  await checkLabels();
+  await shot(page, testInfo, 'ekran-hud-ostatni-dzien');
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
+
+test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe wiersze dla reszty', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  const inject = await hostWithInjected(page, errors);
+
+  // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „worek · Przodownik · Premia · razem”.
+  inject.panel = {
+    title: 'WIGILIA – WYNIKI',
+    lines: ['Worki ujawnione!', 'worek · Przodownik · Premia · razem'],
+    rows: [
+      { label: '1. Bartek', value: '9 · +2 · +1 · 12 pkt', color: 'red' },
+      { label: '2. Ala', value: '8 · – · +1 · 9 pkt', color: 'blue' },
+      { label: '3. Celina', value: '5 · – · +1 · 6 pkt', color: 'green' },
+      { label: '4. Darek', value: '0 · – · – · 0 pkt', color: 'yellow' },
+    ],
+    footer: 'S = nowa partia',
+  };
+  const table = page.locator('#center table.tbl');
+  await expect(table).toBeVisible();
+  await expect(page.locator('#center h2')).toHaveText('WIGILIA – WYNIKI');
+  await expect(table.locator('thead th')).toHaveCount(5);
+  await expect(table.locator('thead th.num')).toHaveText(['worek', 'Przodownik', 'Premia', 'razem']);
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  for (const tr of await table.locator('tbody tr').all()) await expect(tr.locator('td')).toHaveCount(5);
+  await expect(page.locator('#center .line')).toHaveText(['Worki ujawnione!', 'S = nowa partia']); // nagłówek kolumn nie jako zwykła linia
+
+  const rows = table.locator('tbody tr');
+  const first = rows.first();
+  await expect(first).toHaveClass(/\bfirst\b/);
+  await expect(rows.nth(1)).not.toHaveClass(/\bfirst\b/);
+  await expect(first.locator('td').first()).toContainText('1. Bartek');
+  await expect(first.locator('td').last()).toHaveText('12 pkt');
+  expect(await bg(first.locator('td').first()), 'pierwsze miejsce wyróżnione').not.toBe(await bg(rows.nth(1).locator('td').first()));
+  for (const td of await first.locator('td.num').all()) expect(await td.evaluate((el) => getComputedStyle(el).textAlign)).toBe('right');
+  expect(await fontPx(first.locator('td').last()), 'liczby w tabeli czytelne').toBeGreaterThanOrEqual(22);
+  // Kolumna „razem” wyrównana do jednej prawej krawędzi, tabela mieści się w panelu.
+  const rights = await Promise.all((await table.locator('tbody td.tot').all()).map(async (td) => { const b = await box(td); return Math.round(b.x + b.width); }));
+  expect(new Set(rights).size).toBe(1);
+  const tb = await box(table), cb = await box(page.locator('#centerBox'));
+  expect(tb.x + tb.width).toBeLessThanOrEqual(cb.x + cb.width);
+  await shot(page, testInfo, 'ekran-tabela-wigilia');
+
+  // Werdykt: wiersze bez „ · ” – zwykły panel, bez tabeli.
+  inject.panel = {
+    title: 'WERDYKT · DZIEŃ 2/4',
+    lines: ['Wydany: Ala. Oddaje cały worek!'],
+    rows: [{ label: 'Głosy na wydanego', value: '3/3' }, { label: 'Celina', value: '−1 (zły głos)', color: 'green' }],
+    footer: 'Głos na kogoś, kto dziś nic nie schował = kara.',
+  };
+  await expect(page.locator('#center h2')).toHaveText('WERDYKT · DZIEŃ 2/4');
+  await expect(table).toHaveCount(0);
+  await expect(page.locator('#center .rank')).toHaveCount(2);
+  await shot(page, testInfo, 'ekran-tabela-werdykt');
+
+  // Wieczór: liczby w wierszach, głosy w stopce – też zwykły panel.
+  inject.panel = {
+    title: 'WIECZÓR · DZIEŃ 2/4', lines: ['Górna kreska! Ulepszenie: Drugi wagonik.'],
+    rows: [{ label: 'Stos', value: '15' }, { label: 'Plan', value: '12' }, { label: 'Górna kreska', value: '15' }], footer: 'Głosy: 1/3',
+  };
+  await expect(page.locator('#center .rank')).toHaveCount(3);
+  await expect(table).toHaveCount(0);
+  await shot(page, testInfo, 'ekran-tabela-wieczor');
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
