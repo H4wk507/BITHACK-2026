@@ -163,6 +163,7 @@ let musicStep = 0;
 let musicBus: GainNode | null = null;
 
 function syncMusic(): void {
+  syncFileMusic();
   const want = !!ctx && !muted && !paused;
   if (want && !musicTimer && ctx && master) {
     musicBus = ctx.createGain();
@@ -177,6 +178,49 @@ function syncMusic(): void {
     musicBus = null;
   }
 }
+// ------------------------------------------------------------------ muzyka z pliku (main.ts: bg.wav)
+// Pobierana dopiero po geście i bez wyciszenia, w całości (fetch → decodeAudioData), pętla przez `master`, więc M ją wycisza.
+// Błąd pobrania / dekodowania = brak muzyki z pliku (ostrzeżenie w konsoli), gra toczy się dalej.
+let fileMusicUrl: string | null = null;
+let fileMusicVol = 0.5;
+let fileGain: GainNode | null = null;
+let fileState: 'idle' | 'loading' | 'playing' | 'failed' = 'idle';
+
+/** Ustaw plik muzyki w tle i głośność 0..1 (jak `<audio>.volume`); zagra po geście. */
+export function setFileMusic(url: string, volume: number): void {
+  fileMusicUrl = url;
+  setFileMusicVolume(volume);
+  syncFileMusic();
+}
+export function setFileMusicVolume(volume: number): void {
+  fileMusicVol = Math.min(1, Math.max(0, volume));
+  if (fileGain) fileGain.gain.value = fileMusicVol / MASTER_GAIN;
+}
+function syncFileMusic(): void {
+  if (!ctx || !master || muted || !fileMusicUrl || fileState !== 'idle') return;
+  fileState = 'loading';
+  const c = ctx;
+  const out = master;
+  fetch(fileMusicUrl)
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .then((data) => c.decodeAudioData(data))
+    .then((buf) => {
+      fileGain = c.createGain();
+      fileGain.gain.value = fileMusicVol / MASTER_GAIN; // master ściszy o MASTER_GAIN – suwak = głośność bezwzględna
+      fileGain.connect(out);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(fileGain);
+      src.start();
+      fileState = 'playing';
+    })
+    .catch((err: unknown) => {
+      fileState = 'failed';
+      console.warn(`muzyka w tle niedostępna: ${err instanceof Error ? err.message : String(err)}`);
+    });
+}
+
 function scheduleMusic(): void {
   if (!ctx || !musicBus) return;
   while (musicNext < ctx.currentTime + 0.3) {
