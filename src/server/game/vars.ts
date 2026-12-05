@@ -11,6 +11,8 @@ export interface PlayerVars {
   chests: number;
   /** Worek elfa: prezenty schowane w daczy. */
   sack: number;
+  /** Ile prezentów elf schował dziś do daczy (kara za głos na „czystego”, PROJEKT.md §5.3; zeruje faza wieczoru). */
+  stashedToday: number;
   /** Węgiel wykopany w tej sesji (dla Przodownika Pracy). */
   coalMined: number;
   /** Głos na wieczornym zebraniu: id wybranego elfa lub null. */
@@ -25,6 +27,7 @@ export function defaultPlayerVars(): PlayerVars {
   return {
     chests: 0,
     sack: 0,
+    stashedToday: 0,
     coalMined: 0,
     vote: null,
     survey: {},
