@@ -70,6 +70,8 @@
 }
 .px-ui *, .px-ui *::before, .px-ui *::after { border-radius: 0 !important; }
 .px-ui button, .px-ui input, .px-ui select, .px-ui textarea { font-family: inherit; }
+/* .px-btn ma własną czcionkę nagłówkową – bez tego reguła wyżej (wyższa specyficzność) ją nadpisuje. */
+.px-ui .px-btn { font-family: var(--px-font-head); }
 .px-ui :focus-visible { outline: var(--px) solid var(--amber); outline-offset: 2px; }
 .px-ui kbd { font-family: var(--px-font); background: var(--bg-3); color: var(--ink); border: 2px solid var(--line); padding: 0 4px; box-shadow: var(--px-shadow-sm); }
 .px-ui ::selection { background: var(--amber); color: var(--bg); }
