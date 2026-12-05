@@ -33,8 +33,10 @@ export const BALANCE = {
   verdictSec: 4,
 
   // --- cel dnia (§5): [plan, górna kreska] dla 4 elfów; inna liczba elfów: × goalScale, zaokrąglenie w górę
-  goals: [[6, 8], [9, 12], [12, 15], [15, 18]] as const,
-  goalScale: { 2: 0.5, 3: 0.75, 4: 1 } as const,
+  // B6 (npm run sim, 200 partii, pogoda + utrudnienia): plan wykonany ~60% partii, górna kreska ~2× na partię.
+  // Wąskie gardło to pakowalnia (~22 prezenty/dzień, wspólna dla wszystkich), nie liczba rąk – stąd skala 3 i 2 elfów blisko 1.
+  goals: [[10, 15], [12, 16], [13, 18], [15, 20]] as const,
+  goalScale: { 2: 0.8, 3: 0.95, 4: 1 } as const,
 
   // --- kotłownia (§4)
   heatMax: 100,
