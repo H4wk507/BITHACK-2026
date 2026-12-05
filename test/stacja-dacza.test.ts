@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 import { scenario } from './helpers.ts';
 import type { GameEvents } from '../src/server/game/events.ts';
 
-/** Gra po starcie z daczą dla każdego elfa (dacza<slot> przy krawędzi mapy testowej). */
+/** Gra po starcie z daczą dla każdego elfa (z mapy albo dodaną przy krawędzi mapy testowej). */
 function withDachas(elves = 2) {
   const s = scenario(elves);
   for (let i = 0; i < elves; i++) {
     const slot = s.p(i).slot;
     assert.ok(slot !== null);
+    // Mapa zapasowa ma już dacze (content/map.json, R5) – dokładamy tylko brakujące.
+    if (s.g.objectById(`dacza${slot}`)?.type === 'dacza') continue;
     assert.ok(s.g.addObject({ id: `dacza${slot}`, type: 'dacza', x: 4 + i * 3, y: 0, w: 1, h: 1, blocking: true, slot }));
   }
   const stashed: GameEvents['gift_stashed'][] = [];
