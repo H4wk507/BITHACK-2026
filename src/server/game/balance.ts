@@ -31,6 +31,7 @@ export const BALANCE = {
   days: 4,
   daySec: 90,
   eveningSec: 15,
+  eveningFailSec: 5,        // wieczór po niewykonanym planie: tylko panel z wynikiem, bez głosowania
   verdictSec: 4,
 
   // --- cel dnia (§5): [plan, górna kreska] dla 4 elfów; inna liczba elfów: × goalScale, zaokrąglenie w górę

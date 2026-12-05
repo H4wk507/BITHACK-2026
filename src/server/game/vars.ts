@@ -17,6 +17,8 @@ export interface PlayerVars {
   coalMined: number;
   /** Głos na wieczornym zebraniu: id wybranego elfa lub null. */
   vote: string | null;
+  /** Czy elf oddał głos tego wieczoru (vote = null + voted = NIKOGO); zeruje faza „wieczor” na wejściu. */
+  voted: boolean;
   /** Ankieta po grze: id pytania → ocena 1–5. */
   survey: Record<string, number>;
   /** Identyfikator ostatnio zagranej minigierki (aby nie powtarzać). */
@@ -34,6 +36,7 @@ export function defaultPlayerVars(): PlayerVars {
     stashedToday: 0,
     coalMined: 0,
     vote: null,
+    voted: false,
     survey: {},
     lastMinigame: null,
     przodownikBonus: 0,
@@ -58,6 +61,8 @@ export interface GameVars {
   upgrades: Record<string, number>;
   /** Kolejka ulepszeń do odblokowania (pierwsze = następne). */
   upgradeQueue: string[];
+  /** Ulepszenie odblokowane tego wieczoru (null = żadne); ustawia faza „wieczor”. */
+  eveningUpgrade: string | null;
   /** Aktualna pogoda (zmienia się z dniem). */
   weather: string | null;
   /** Pogoda wybrana przez Lud na jutro. */
@@ -88,6 +93,7 @@ export function defaultGameVars(): GameVars {
     packTimerMs: 0,
     upgrades: {},
     upgradeQueue: ['piec', 'tasma', 'kilof'], // kolejność z PROJEKT.md §5.2
+    eveningUpgrade: null,
     weather: null,
     nextWeather: null,
     pakBrokenUntil: null,
