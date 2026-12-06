@@ -191,10 +191,12 @@
     "pakowalnia_awaria": {
       "file": "objects/pakowalnia_awaria.png",
       "anchor": [
-        32,
+        31,
         56
       ],
-      "label": "PAKOWALNIA"
+      "label": "PAKOWALNIA",
+      "frames": 4,
+      "fps": 5
     },
     "kopalnia_kilof": {
       "file": "objects/kopalnia_kilof.png",
