@@ -197,7 +197,7 @@ try {
   await sleep(600);
 
   const st = (await (await fetch(`${BASE}/admin/state`)).json()) as { matchFile: string; logFile: string; game: { matchId: string; players: { nick: string; score: number; stats: Record<string, number> }[] } };
-  ok(st.game.players.some((p) => p.score > 0), 'ktoś zdobył punkty (worek z daczy / Przodownik Pracy)');
+  ok(st.game.players.some((p) => p.score > 0), 'ktoś zdobył punkty (worek z daczy / Złoty Kilof)');
   ok((st.game.players.find((p) => p.nick === 'Smoke0')?.stats['coalMined'] ?? 0) > 0, 'górnik z telefonu wykopał węgiel (minigierka → węgiel)');
   ok(!!st.matchFile && fs.existsSync(st.matchFile), 'dziennik meczu zapisany');
   const lines = fs.readFileSync(st.matchFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { type: string });

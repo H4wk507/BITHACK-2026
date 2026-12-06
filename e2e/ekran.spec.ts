@@ -732,10 +732,10 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   await admin(request, { cmd: 'reset' });
   const inject = await hostWithInjected(page, errors);
 
-  // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „worek · Przodownik · Premia · razem”.
+  // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „worek · Złoty Kilof · Premia · razem”.
   inject.panel = {
     title: 'WIGILIA – WYNIKI',
-    lines: ['Worki ujawnione!', 'worek · Przodownik · Premia · razem'],
+    lines: ['Worki ujawnione!', 'worek · Złoty Kilof · Premia · razem'],
     rows: [
       { label: '1. Bartek', value: '9 · +2 · +1 · 12 pkt', color: 'red' },
       { label: '2. Ala', value: '8 · – · +1 · 9 pkt', color: 'blue' },
@@ -760,7 +760,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
     expect(fit.tR, `tabela w ramce panelu przy ${vp.width}px`).toBeLessThanOrEqual(fit.boxR + 0.5);
     expect(fit.boxR, `panel na ekranie przy ${vp.width}px`).toBeLessThanOrEqual(fit.vw);
   }
-  await expect(table.locator('thead th.num')).toHaveText(['worek', 'Przodownik', 'Premia', 'razem']);
+  await expect(table.locator('thead th.num')).toHaveText(['worek', 'Złoty Kilof', 'Premia', 'razem']);
   await expect(table.locator('tbody tr')).toHaveCount(4);
   for (const tr of await table.locator('tbody tr').all()) await expect(tr.locator('td')).toHaveCount(5);
   await expect(page.locator('#center .line')).toHaveText(['Worki ujawnione!', 'S = nowa partia']); // nagłówek kolumn nie jako zwykła linia
@@ -904,7 +904,7 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('1');
   await page.waitForTimeout(500); // muzyka zaplanowana z wyprzedzeniem dogrywa
   const silent = (await probe(page)).sources;
-  patch = (s) => { s.weatherFx = 'blizzard'; s.toasts.push({ id: 7004, text: 'Uwaga! Komisarz idzie', tone: 'warn' }); };
+  patch = (s) => { s.weatherFx = 'blizzard'; s.toasts.push({ id: 7004, text: 'Uwaga! Mikołaj idzie', tone: 'warn' }); };
   await expect.poll(async () => (await probe(page)).cues.some((c) => c.cue === 'alarm' && !c.audible)).toBe(true);
   await page.waitForTimeout(400);
   expect((await probe(page)).sources, 'wyciszony ekran nic nie gra').toBe(silent);
@@ -948,7 +948,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
           connected: true, isBot: false, rtt: null, carrySprite: null, badge: '[[kilof]]', progress: null, lastActionAt: 0, lastBumpAt: 0,
         }));
         msg.state.toasts = [
-          { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Komisarz liczy worki', tone: 'info' },
+          { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Mikołaj liczy worki', tone: 'info' },
           { id: 9002, text: 'Uwaga! Lód na jeziorze pęka pod ciężarem norm', tone: 'warn' },
         ];
         ws.send(JSON.stringify(msg));
