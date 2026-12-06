@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { checkReachability, generateMap, loadMapFile, MAX_GEN_ATTEMPTS } from '../src/server/game/map.ts';
+import { MAP_TEMPLATES, MIN_ICE, mapTemplate, tryGenerateMap, type MapTemplate } from '../src/server/game/mapgen.ts';
 import { MapDataSchema, type MapData, type MapObject } from '../src/shared/map.ts';
 import { ROOT } from './helpers.ts';
 
@@ -90,61 +91,145 @@ test('B1: ten sam seed = ta sama mapa, inny seed = inna mapa', () => {
   assert.notDeepEqual(generateMap(1234, map), generateMap(1235, map));
 });
 
-test('B1: każda stacja NORMY raz, 4 dacze w rogach ze startami obok, jezioro, drogi, 6–10 przeszkód', () => {
-  for (const seed of SEEDS) {
-    const m = generateMap(seed, map);
-    const where = `seed ${seed}`;
-    const byType = (t: string): MapObject[] => m.objects.filter((o) => o.type === t);
-    const one = (t: string): MapObject => {
-      const list = byType(t);
-      assert.equal(list.length, 1, `${where}: ${t}`);
-      const o = list[0];
-      assert.ok(o);
-      assert.ok(o.w === 2 && o.h === 2, `${where}: ${t} 2×2`);
-      return o;
-    };
-    const kop = one('kopalnia'), kot = one('kotlownia'), pak = one('pakowalnia'), stos = one('stos');
-    const dist = (a: MapObject, b: MapObject): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-    assert.ok(dist(kop, kot) >= 6, `${where}: kopalnia–kotłownia ${dist(kop, kot)}`);
-    assert.ok(dist(pak, stos) >= 4, `${where}: pakowalnia–stos ${dist(pak, stos)}`);
-    // środek stosu 2×2 to (x+1, y+1); środek mapy 14×14 to (7, 7)
-    assert.ok(Math.abs(stos.x + 1 - 7) <= 1 && Math.abs(stos.y + 1 - 7) <= 1, `${where}: stos (${stos.x},${stos.y}) przy środku`);
-    assert.equal(byType('skrzynka').length, 0, `${where}: bez przykładowych skrzynek`);
+/** Zasady §4 wspólne dla każdego szablonu: stacje, odległości, dacze w rogach, starty, lód, drogi, przeszkody. */
+function assertRules(m: MapData, where: string): void {
+  const byType = (t: string): MapObject[] => m.objects.filter((o) => o.type === t);
+  const one = (t: string): MapObject => {
+    const list = byType(t);
+    assert.equal(list.length, 1, `${where}: ${t}`);
+    const o = list[0];
+    assert.ok(o);
+    assert.ok(o.w === 2 && o.h === 2, `${where}: ${t} 2×2`);
+    return o;
+  };
+  const kop = one('kopalnia'), kot = one('kotlownia'), pak = one('pakowalnia'), stos = one('stos');
+  const dist = (a: MapObject, b: MapObject): number => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  assert.ok(dist(kop, kot) >= 6, `${where}: kopalnia–kotłownia ${dist(kop, kot)}`);
+  assert.ok(dist(pak, stos) >= 4, `${where}: pakowalnia–stos ${dist(pak, stos)}`);
+  // środek stosu 2×2 to (x+1, y+1); środek mapy 14×14 to (7, 7)
+  assert.ok(Math.abs(stos.x + 1 - 7) <= 1 && Math.abs(stos.y + 1 - 7) <= 1, `${where}: stos (${stos.x},${stos.y}) przy środku`);
+  assert.equal(byType('skrzynka').length, 0, `${where}: bez przykładowych skrzynek`);
 
-    const dachas = byType('dacza');
-    assert.deepEqual(dachas.map((d) => d.slot).sort(), [0, 1, 2, 3], where);
-    const corners = new Set(dachas.map((d) => `${d.x < 7 ? 'L' : 'P'}${d.y < 7 ? 'G' : 'D'}`));
-    assert.equal(corners.size, 4, `${where}: dacza w każdym rogu`);
-    for (const d of dachas) assert.ok((d.x <= 2 || d.x >= 11) && (d.y <= 2 || d.y >= 11), `${where}: ${d.id} w rogu`);
-    assert.equal(m.spawns.length, 4, where);
-    for (const [sx, sy] of m.spawns) {
-      assert.ok(dachas.some((d) => Math.abs(d.x - sx) + Math.abs(d.y - sy) === 1), `${where}: start (${sx},${sy}) przy daczy`);
-    }
-
-    // jezioro: prostokąt lodu 2×3–3×4 (w dowolnej orientacji)
-    const ice: [number, number][] = [];
-    m.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '_') ice.push([x, y]); }));
-    const xs = ice.map(([x]) => x), ys = ice.map(([, y]) => y);
-    const lw = Math.max(...xs) - Math.min(...xs) + 1, lh = Math.max(...ys) - Math.min(...ys) + 1;
-    assert.equal(ice.length, lw * lh, `${where}: jezioro jest prostokątem`);
-    const lo = Math.min(lw, lh), hi = Math.max(lw, lh);
-    assert.ok(lo >= 2 && lo <= 3 && hi >= 3 && hi <= 4, `${where}: jezioro ${lw}×${lh}`);
-
-    assert.ok(m.ground.some((row) => row.includes('=')), `${where}: są drogi`);
-    const rocks = m.ground.join('').split('#').length - 1;
-    const obstacles = rocks + byType('tree').length;
-    assert.ok(obstacles >= 6 && obstacles <= 10, `${where}: ${obstacles} przeszkód`);
-
-    // obiekty nie nachodzą na siebie ani na lód / skały
-    const taken = new Set<string>();
-    for (const o of m.objects) for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
-      const k = `${o.x + dx},${o.y + dy}`;
-      assert.ok(!taken.has(k), `${where}: ${o.id} nachodzi na inny obiekt`);
-      taken.add(k);
-      const ch = m.ground[o.y + dy]?.[o.x + dx];
-      assert.ok(ch === '.' || ch === '=', `${where}: ${o.id} stoi na „${ch}”`);
-    }
+  const dachas = byType('dacza');
+  assert.deepEqual(dachas.map((d) => d.slot).sort(), [0, 1, 2, 3], where);
+  const corners = new Set(dachas.map((d) => `${d.x < 7 ? 'L' : 'P'}${d.y < 7 ? 'G' : 'D'}`));
+  assert.equal(corners.size, 4, `${where}: dacza w każdym rogu`);
+  for (const d of dachas) assert.ok((d.x <= 2 || d.x >= 11) && (d.y <= 2 || d.y >= 11), `${where}: ${d.id} w rogu`);
+  assert.equal(m.spawns.length, 4, where);
+  for (const [sx, sy] of m.spawns) {
+    assert.ok(dachas.some((d) => Math.abs(d.x - sx) + Math.abs(d.y - sy) === 1), `${where}: start (${sx},${sy}) przy daczy`);
+    assert.equal(m.ground[sy]?.[sx], '=', `${where}: start (${sx},${sy}) na drodze`);
   }
+
+  // lód do odwilży (łamie 3–5 pól), drogi, przeszkody – ale plansza nie jest zarośnięta
+  const ice = m.ground.join('').split('_').length - 1;
+  assert.ok(ice >= MIN_ICE, `${where}: ${ice} pól lodu`);
+  assert.ok(m.ground.some((row) => row.includes('=')), `${where}: są drogi`);
+  const rocks = m.ground.join('').split('#').length - 1;
+  const obstacles = rocks + byType('tree').length;
+  assert.ok(obstacles >= 6, `${where}: ${obstacles} przeszkód`);
+  const blocked = obstacles + (m.ground.join('').split('~').length - 1);
+  assert.ok(blocked <= 0.4 * m.w * m.h, `${where}: ${blocked} zablokowanych pól`);
+
+  // obiekty nie nachodzą na siebie ani na lód / wodę / skały
+  const taken = new Set<string>();
+  for (const o of m.objects) for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) {
+    const k = `${o.x + dx},${o.y + dy}`;
+    assert.ok(!taken.has(k), `${where}: ${o.id} nachodzi na inny obiekt`);
+    taken.add(k);
+    const ch = m.ground[o.y + dy]?.[o.x + dx];
+    assert.ok(ch === '.' || ch === '=', `${where}: ${o.id} stoi na „${ch}”`);
+  }
+}
+
+test('B1: każda stacja NORMY raz, 4 dacze w rogach ze startami na drodze, lód, drogi, przeszkody', () => {
+  for (const seed of SEEDS) assertRules(generateMap(seed, map), `seed ${seed} (${mapTemplate(seed)})`);
+});
+
+// ── #186: szablony układu ───────────────────────────────────────────────────
+
+const wet = (ch: string | undefined): boolean => ch === '_' || ch === '~';
+const N4: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** Mapa z danego szablonu: generateMap z podmienioną próbą (ten sam rng i walidacja co w grze). */
+const fromTemplate = (seed: number, t: MapTemplate): MapData => generateMap(seed, map, (rng) => tryGenerateMap(rng, t));
+
+/** Cechy, które gracz widzi na ekranie gry – po nich rozpoznaje szablon. */
+const looksLike: Record<MapTemplate, (m: MapData) => string | null> = {
+  // Stos na wyspie: wokół Stosu (pierścień 2–4 pola od niego) dużo lodu/wody, i to z co najmniej 3 stron
+  wyspa: (m) => {
+    const s = m.objects.find((o) => o.type === 'stos');
+    if (!s) return 'brak stosu';
+    let n = 0;
+    const sides = new Set<string>();
+    m.ground.forEach((row, y) => [...row].forEach((ch, x) => {
+      const d = Math.max(Math.abs(x + 0.5 - (s.x + 1)), Math.abs(y + 0.5 - (s.y + 1)));
+      if (!wet(ch) || d < 1.5 || d > 5) return;
+      n++;
+      sides.add(Math.abs(x + 0.5 - (s.x + 1)) > Math.abs(y + 0.5 - (s.y + 1)) ? (x > s.x ? 'P' : 'L') : (y > s.y ? 'D' : 'G'));
+    }));
+    return n >= 14 && sides.size >= 3 ? null : `jezioro wokół stosu: ${n} pól, ${sides.size} strony`;
+  },
+  // rzeka: woda/lód/most łączą dwie przeciwległe krawędzie mapy, a przez rzekę prowadzi most (droga z wodą po obu stronach)
+  rzeka: (m) => {
+    const river = (x: number, y: number): boolean => { const ch = m.ground[y]?.[x]; return wet(ch) || ch === '=' && (N4.some(([dx, dy]) => wet(m.ground[y + dy]?.[x + dx]))); };
+    const crosses = (vertical: boolean): boolean => {
+      const seen = new Set<string>();
+      const q: [number, number][] = [];
+      for (let i = 0; i < 14; i++) { const [x, y] = vertical ? [i, 0] : [0, i]; if (river(x, y)) { seen.add(`${x},${y}`); q.push([x, y]); } }
+      for (let i = 0; i < q.length; i++) {
+        const [x, y] = q[i]!;
+        if (vertical ? y === 13 : x === 13) return true;
+        for (const [dx, dy] of N4) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx > 13 || ny > 13 || seen.has(`${nx},${ny}`) || !river(nx, ny)) continue;
+          seen.add(`${nx},${ny}`);
+          q.push([nx, ny]);
+        }
+      }
+      return false;
+    };
+    if (!crosses(false) && !crosses(true)) return 'rzeka nie przecina mapy';
+    const bridge = m.ground.some((row, y) => [...row].some((ch, x) => ch === '=' &&
+      ((wet(m.ground[y]?.[x - 1]) && wet(m.ground[y]?.[x + 1])) || (wet(m.ground[y - 1]?.[x]) && wet(m.ground[y + 1]?.[x])))));
+    return bridge ? null : 'brak mostu';
+  },
+  // las: pas gęstego lasu – dużo drzew
+  las: (m) => {
+    const trees = new Set(m.objects.filter((o) => o.type === 'tree').map((o) => `${o.x},${o.y}`));
+    return trees.size >= 22 ? null : `tylko ${trees.size} drzew`;
+  },
+};
+
+for (const t of MAP_TEMPLATES) {
+  test(`#186: szablon „${t}” – 60 seedów: zasady mapy, osiągalność (też po odwilży) i widoczne cechy układu`, () => {
+    for (let i = 0; i < 60; i++) {
+      const seed = i * 104729 + 3;
+      const m = fromTemplate(seed, t);
+      const where = `${t}, seed ${seed}`;
+      assert.notEqual(m, map, `${where}: mapa zapasowa`);
+      assert.ok(MapDataSchema.safeParse(m).success, `${where}: schemat`);
+      assert.deepEqual(checkReachability(m), [], where);
+      assert.deepEqual(checkReachability(thaw(m)), [], `${where} po odwilży`);
+      assertRules(m, where);
+      assert.equal(looksLike[t](m), null, where);
+    }
+  });
+}
+
+test('#186: szablon zależy tylko od seeda, każdy występuje (200 seedów), mapy z różnych szablonów się różnią', () => {
+  const count = new Map<MapTemplate, number>();
+  for (const seed of SEEDS) {
+    const t = mapTemplate(seed);
+    assert.equal(mapTemplate(seed), t, 'ten sam seed = ten sam szablon');
+    count.set(t, (count.get(t) ?? 0) + 1);
+    // mapa wygenerowana z seeda ma cechy swojego szablonu
+    assert.equal(looksLike[t](generateMap(seed, map)), null, `seed ${seed} (${t})`);
+  }
+  for (const t of MAP_TEMPLATES) assert.ok((count.get(t) ?? 0) >= 30, `szablon ${t}: ${count.get(t) ?? 0} z 200`);
+  // przecinające się sygnatury: wyspa nie ma lasu, las nie ma jeziora wokół stosu
+  const s = SEEDS.find((x) => mapTemplate(x) === 'wyspa');
+  assert.ok(s !== undefined);
+  assert.notEqual(looksLike.las(generateMap(s, map)), null, 'wyspa nie jest lasem');
 });
 
 test('B1: gdy żadna z 50 prób się nie uda, generator oddaje mapę zapasową', () => {
