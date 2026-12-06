@@ -23,6 +23,13 @@ function hold(s: S, i: number, x: number, y: number, ms: number): void {
 
 const near = (a: number, b: number, eps = 1e-6): boolean => Math.abs(a - b) <= eps;
 
+/** Ile ms „pełnej prędkości” zjada rozpęd od zera (takt 50 ms, v rośnie o 50/stickAccelMs na takt). */
+function rampLossMs(s: S): number {
+  let loss = 0;
+  for (let v = 0; v < 1;) { v = Math.min(1, v + 50 / s.g.balance.stickAccelMs); loss += (1 - v) * 50; }
+  return loss;
+}
+
 test('ruch: pełne wychylenie = 1 pole na moveStepMs, pozycja ciągła, pole = floor pozycji', () => {
   const s = scenario(2);
   put(s, 0, 1, 3); // wiersz 3 mapy zapasowej jest pusty od x = 0 do 13
@@ -32,8 +39,8 @@ test('ruch: pełne wychylenie = 1 pole na moveStepMs, pozycja ciągła, pole = f
   const mid = s.g.hostState({ conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 }).players.find((v) => v.id === s.p(0).id);
   assert.ok(mid?.fx !== undefined && !Number.isInteger(mid.fx), `TV dostaje ułamkową pozycję w trakcie ruchu (fx=${mid?.fx})`);
   hold(s, 0, 1, 0, 500);
-  // 600 ms / 150 ms = 4 pola: ze środka pola 1 na środek pola 5.
-  assert.ok(near(s.p(0).px, 1.5 + 600 / s.g.balance.moveStepMs), `px=${s.p(0).px}`);
+  // 600 ms / 150 ms = 4 pola minus krótki rozpęd: ze środka pola 1 prawie na środek pola 5.
+  assert.ok(near(s.p(0).px, 1.5 + (600 - rampLossMs(s)) / s.g.balance.moveStepMs), `px=${s.p(0).px}`);
   assert.equal(s.p(0).x, 5);
   assert.equal(s.p(0).y, 3);
   assert.equal(s.p(0).facing, 'right');
@@ -45,7 +52,7 @@ test('ruch: zamieć (moveCooldownMult) spowalnia, pół wychylenia = pół pręd
   put(s, 0, 1, 3);
   s.g.modifiers.moveCooldownMult = 1.4;
   hold(s, 0, 1, 0, 600);
-  assert.ok(near(s.p(0).px, 1.5 + 600 / (s.g.balance.moveStepMs * 1.4)), `zamieć: px=${s.p(0).px}`);
+  assert.ok(near(s.p(0).px, 1.5 + (600 - rampLossMs(s)) / (s.g.balance.moveStepMs * 1.4)), `zamieć: px=${s.p(0).px}`);
   s.g.modifiers.moveCooldownMult = 1;
   put(s, 0, 1, 3);
   hold(s, 0, 0.5, 0, 600);
@@ -92,7 +99,10 @@ test('ruch: puszczony joystick (albo brak wiadomości) = stop; pauza i faza bez 
   put(s, 0, 1, 3);
   hold(s, 0, 1, 0, 100);
   s.g.stick(s.tokens[0]!, 0, 0);
+  const xr = s.p(0).px;
+  s.run(s.g.balance.stickDecelMs + 50); // hamowanie
   const x0 = s.p(0).px;
+  assert.ok(x0 - xr <= s.g.balance.stickDecelMs / s.g.balance.moveStepMs + 1e-9, `krótkie hamowanie: ${x0 - xr}`);
   s.run(500);
   assert.equal(s.p(0).px, x0, '(0, 0) zatrzymuje');
   s.g.stick(s.tokens[0]!, 1, 0);
@@ -165,4 +175,78 @@ test('ruch: skos prosto w róg budynku – elf ześlizguje się z rogu zamiast s
   // Kopalnia = prostokąt [0, 2] × [9, 11]: środek elfa co najmniej o promień od niego.
   const qx = Math.min(Math.max(px, 0), 2), qy = Math.min(Math.max(py, 9), 11);
   assert.ok(Math.hypot(px - qx, py - qy) >= r - 1e-6, `nie wszedł w kopalnię (${px}, ${py})`);
+});
+
+/** Przesunięcia px w kolejnych taktach 50 ms przy joysticku (x, y) odświeżanym co 100 ms (jak telefon). */
+function deltas(s: S, i: number, x: number, y: number, ticks: number): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < ticks; k++) {
+    if (k % 2 === 0) s.g.stick(s.tokens[i]!, x, y);
+    const before = s.p(i).px;
+    s.advance(50);
+    out.push(s.p(i).px - before);
+  }
+  return out;
+}
+
+test('ruch: rozpęd – prędkość rośnie monotonicznie do pełnej, a trzymany joystick (co 100 ms) jedzie bez spadków', () => {
+  const s = scenario(2);
+  put(s, 0, 1, 3);
+  const full = 50 / s.g.balance.moveStepMs;
+  const d = deltas(s, 0, 1, 0, 30); // 1,5 s, wiersz 3 pusty do x = 13
+  for (let k = 1; k < d.length; k++) assert.ok(d[k]! >= d[k - 1]! - 1e-9, `monotonicznie w górę: takt ${k} ${d[k]} < ${d[k - 1]}`);
+  assert.ok(d[0]! > 0 && d[0]! < full, `pierwszy takt to rozpęd, nie skok: ${d[0]}`);
+  const fullAt = Math.ceil(s.g.balance.stickAccelMs / 50);
+  assert.ok(fullAt <= 2, 'pełna prędkość najdalej w 2 taktach (~100 ms)');
+  for (let k = fullAt; k < d.length; k++) assert.ok(near(d[k]!, full), `bez zacięć: takt ${k} = ${d[k]}`);
+});
+
+test('ruch: hamowanie – po puszczeniu prędkość maleje monotonicznie do zera w stickDecelMs', () => {
+  const s = scenario(2);
+  put(s, 0, 1, 3);
+  deltas(s, 0, 1, 0, 6);
+  s.g.stick(s.tokens[0]!, 0, 0);
+  const d: number[] = [];
+  for (let k = 0; k < 6; k++) { const b = s.p(0).px; s.advance(50); d.push(s.p(0).px - b); }
+  const full = 50 / s.g.balance.moveStepMs;
+  assert.ok(d[0]! < full && d[0]! >= 0, `pierwszy takt już wolniej: ${d[0]}`);
+  for (let k = 1; k < d.length; k++) assert.ok(d[k]! <= d[k - 1]! + 1e-9 && d[k]! >= 0, `monotonicznie w dół, bez cofania: ${d}`);
+  const stopAt = Math.ceil(s.g.balance.stickDecelMs / 50);
+  for (let k = stopAt; k < d.length; k++) assert.equal(d[k], 0, `stoi po stickDecelMs: ${d}`);
+});
+
+test('ruch: rozpęd nie wpycha w ścianę i nie przykleja – po puszczeniu i przy zawróceniu', () => {
+  const s = scenario(2);
+  put(s, 0, 3, 9); // kopalnia: x 0–1, y 9–10
+  const wall = 2 + s.g.balance.elfRadius;
+  deltas(s, 0, -1, 0, 20);
+  assert.ok(s.p(0).px >= wall - 1e-9, `nie w budynku: ${s.p(0).px}`);
+  s.g.stick(s.tokens[0]!, 0, 0);
+  s.run(300);
+  assert.ok(near(s.p(0).px, wall), `po puszczeniu stoi przy ścianie: ${s.p(0).px}`);
+  // Pchanie w ścianę i od razu zawrót: elf odjeżdża już w pierwszym takcie (składowa w ścianę była wygaszona).
+  deltas(s, 0, -1, 0, 6);
+  const d = deltas(s, 0, 1, 0, 2);
+  assert.ok(d[0]! > 0, `zawrót od ściany od razu: ${d}`);
+  // Skos wzdłuż ściany: x stoi na ścianie, y jedzie płynnie (bez spadków po rozpędzie).
+  put(s, 0, 2, 9);
+  const k = Math.SQRT1_2;
+  const ys: number[] = [];
+  for (let t = 0; t < 8; t++) {
+    if (t % 2 === 0) s.g.stick(s.tokens[0]!, -k, k);
+    const b = s.p(0).py; s.advance(50); ys.push(s.p(0).py - b);
+    if (s.p(0).py < 11) assert.ok(s.p(0).px >= wall - 1e-9, `skos: nie w budynku ${s.p(0).px}`); // y ≥ 11 = za rogiem
+  }
+  assert.ok(ys.every((v) => v > 0), `skos: ciągle jedzie ${ys}`);
+  for (let t = 4; t < 6; t++) assert.ok(near(ys[t]!, ys[3]!), `skos: stałe tempo wzdłuż ściany ${ys}`);
+});
+
+test('ruch: uderzenie (TV) dopiero po stickBumpAfterMs pchania w ścianę – muśnięcie nie trzęsie', () => {
+  const s = scenario(2);
+  put(s, 0, 2, 9);
+  const b0 = s.p(0).lastBumpAt;
+  deltas(s, 0, -1, 0, Math.floor(s.g.balance.stickBumpAfterMs / 50) - 1);
+  assert.equal(s.p(0).lastBumpAt, b0, 'krótkie pchnięcie bez uderzenia');
+  deltas(s, 0, -1, 0, 10);
+  assert.ok(s.p(0).lastBumpAt > b0, 'dłuższe pchanie = uderzenie');
 });
