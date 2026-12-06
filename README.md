@@ -6,8 +6,7 @@ Elfy Mikołaja z kołchozu „Czerwona Gwiazdka” muszą codziennie wykonać pl
 Każdy może jednak po cichu schować prezent do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo kopią węgiel w minigierce.
 Wieczorem elfy głosują, kogo wydać, a jeśli przez kradzieże stos nie dobije do planu, przegrywają wszyscy.
 
-![Ekran gry w trakcie dnia](docs/media/ekran-gry.png)
-<!-- TODO (zespół): zrzut ekranu gry (TV) w trakcie dnia, 4 elfy na mapie -->
+![Ekran gry w trakcie dnia: HUD z celem dnia (PLAN / ULEPSZENIE) i ciepłem, elf w kopalni z kilofem nad głową](docs/media/ekran-gry.png)
 
 ## Dlaczego „Wszystko ma swoją cenę”
 
@@ -62,8 +61,31 @@ Od dnia 2 obowiązuje **pogoda** (mróz, zamieć, odwilż), a w trakcie dnia rad
 
 Pełne zasady z liczbami: [`docs/PROJEKT.md`](docs/PROJEKT.md), skrót: [`docs/KONCEPCJA.md`](docs/KONCEPCJA.md).
 
-![Telefon: joystick i minigierka](docs/media/telefon.png)
-<!-- TODO (zespół): zrzut telefonu (joystick + AKCJA) i jednej minigierki obok siebie -->
+![Telefon: joystick + AKCJA (poziomo) i minigierka w kopalni](docs/media/telefon.png)
+
+### Jak to wygląda
+
+| Poczekalnia: kod QR i zasady w 3 zdaniach | Wieczór: TV pokazuje tylko, ile osób zagłosowało |
+|---|---|
+| ![Poczekalnia z kodem QR](docs/media/lobby.png) | ![Wieczór na ekranie gry](docs/media/wieczor.png) |
+
+| Głosowanie elfa | Lud wybiera pogodę | Wigilia na telefonie | Joystick w pionie |
+|---|---|---|---|
+| ![Głosowanie na telefonie](docs/media/telefon-glosowanie.png) | ![Karty pogody Ludu](docs/media/telefon-pogoda.png) | ![Ankieta po Wigilii](docs/media/telefon-wigilia.png) | ![Joystick w pionie przy kopalni](docs/media/telefon-krzyzak.png) |
+
+Minigierki w kopalni (losowane, z każdym dniem trudniejsze):
+
+| Podłącz lampy | Otwórz szyb | Wypchnij wagonik |
+|---|---|---|
+| ![Podłącz lampy](docs/media/minigierka-lampy.png) | ![Otwórz szyb](docs/media/minigierka-szyb.png) | ![Wypchnij wagonik](docs/media/minigierka-wagonik.png) |
+
+Werdykt (TV + telefon) i Wigilia (ujawnione worki, ranking):
+
+![Werdykt na ekranie gry i na telefonie](docs/media/werdykt.png)
+
+![Wigilia: wyniki](docs/media/wigilia.png)
+
+Zrzuty robi automatycznie `npx tsx tools/media.ts` (serwer + ekran gry 1920×1080 + telefony w Playwright, partia z 2 botami).
 
 ## Stan prac
 
