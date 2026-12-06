@@ -1,4 +1,4 @@
-// Faza Wigilia (docs/PROJEKT.md §5.4): Przodownik Pracy, Premia Mikołaja, ranking z ujawnieniem worków,
+// Faza Wigilia (docs/PROJEKT.md §5.4): Złoty Kilof, Premia Mikołaja, ranking z ujawnieniem worków,
 // wariant „Lista niegrzecznych”, match_end, ankieta na telefonach.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,20 +21,20 @@ function wigilia(elves: { sack: number; coal: number }[], dayResult: 'plan' | 'u
 
 const { przodownikPoints: PRZ, premiaPoints: PREM } = scenario(2).g.balance;
 
-test('wigilia: Przodownik +5 dla elfa z największą ilością węgla', () => {
+test('wigilia: Złoty Kilof +5 dla elfa z największą ilością węgla', () => {
   const s = wigilia([{ sack: 3, coal: 4 }, { sack: 5, coal: 2 }], 'plan');
   assert.equal(s.p(0).score, 3 + PRZ);
   assert.equal(s.p(1).score, 5);
 });
 
-test('wigilia: remis Przodownika – punkty dla wszystkich z remisu', () => {
+test('wigilia: remis Złotego Kilofa – punkty dla wszystkich z remisu', () => {
   const s = wigilia([{ sack: 1, coal: 3 }, { sack: 2, coal: 3 }, { sack: 0, coal: 1 }], 'plan');
   assert.equal(s.p(0).score, 1 + PRZ);
   assert.equal(s.p(1).score, 2 + PRZ);
   assert.equal(s.p(2).score, 0);
 });
 
-test('wigilia: nikt nic nie wykopał – brak Przodownika', () => {
+test('wigilia: nikt nic nie wykopał – brak Złotego Kilofa', () => {
   const s = wigilia([{ sack: 1, coal: 0 }, { sack: 2, coal: 0 }], 'plan');
   assert.equal(s.p(0).score, 1);
   assert.equal(s.p(1).score, 2);
@@ -47,11 +47,11 @@ test('wigilia: Premia +2 dla każdego elfa, gdy ostatni dzień do górnej kreski
   assert.deepEqual([off.p(0).score, off.p(1).score], [1, 2]);
 });
 
-test('wigilia: tabela na TV – worek, Przodownik, Premia, razem; posortowana', () => {
+test('wigilia: tabela na TV – worek, Złoty Kilof, Premia, razem; posortowana', () => {
   const s = wigilia([{ sack: 1, coal: 5 }, { sack: 9, coal: 0 }], 'upper');
   const panel = s.g.currentPhase().panel?.(s.g);
   assert.ok(panel);
-  assert.ok(panel.lines.some((l) => /worek.*Przodownik.*Premia.*razem/.test(l)));
+  assert.ok(panel.lines.some((l) => /worek · Złoty Kilof · Premia.*razem/.test(l)));
   assert.equal(panel.rows.length, 2);
   assert.match(panel.rows[0]!.label, /1\. G1/);
   assert.equal(panel.rows[0]!.value, `9 · – · +${PREM} · ${9 + PREM} pkt`);
@@ -76,7 +76,7 @@ test('wigilia: ranking w match_end posortowany, zdarzenie raz, S = lobby', () =>
 
 test('wigilia: porażka = Lista niegrzecznych, bez bonusów, worki ujawnione', () => {
   const s = wigilia([{ sack: 3, coal: 7 }, { sack: 1, coal: 2 }], 'fail');
-  assert.deepEqual([s.p(0).score, s.p(1).score], [3, 1], 'bez Przodownika i Premii');
+  assert.deepEqual([s.p(0).score, s.p(1).score], [3, 1], 'bez Złotego Kilofa i Premii');
   assert.equal(s.ends.length, 1);
   assert.equal(s.ends[0]!.result, 'lista niegrzecznych');
   const panel = s.g.currentPhase().panel?.(s.g);

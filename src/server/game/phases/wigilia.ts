@@ -1,6 +1,6 @@
 // WIGILIA (docs/PROJEKT.md §5.4): wynik partii, ujawnienie worków, ankieta na telefonach.
 // - enter: dayResult 'fail' (któryś dzień poniżej planu) → „Lista niegrzecznych”: bez bonusów, przegrywają wszyscy.
-//   Inaczej: Przodownik Pracy (+przodownikPoints dla elfów z największym coalMined, remis = wszyscy, tylko gdy > 0)
+//   Inaczej: Złoty Kilof (+przodownikPoints dla elfów z największym coalMined, remis = wszyscy, tylko gdy > 0)
 //   i Premia Mikołaja (+premiaPoints dla każdego elfa, gdy ostatni dzień skończył się górną kreską: dayResult 'upper').
 //   Potem match_end z rankingiem (podsumowanie partii w logs/summary-*.json).
 // - bez limitu czasu: S na ekranie gry (skip) = nowa partia (lobby).
@@ -100,7 +100,7 @@ export const wigilia = {
     }
     return {
       title: 'WIGILIA – WYNIKI',
-      lines: ['Worki ujawnione!', 'worek · Przodownik · Premia · razem'],
+      lines: ['Worki ujawnione!', 'worek · Złoty Kilof · Premia · razem'],
       rows: ranking(g).map((p, i) => ({
         label: `${i + 1}. ${p.nick}`,
         value: `${sackPoints(p)} · ${bonus(p.vars.przodownikBonus)} · ${bonus(p.vars.premiaBonus)} · ${p.score} pkt`,
