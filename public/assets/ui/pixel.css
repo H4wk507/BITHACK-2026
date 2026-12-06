@@ -6,10 +6,27 @@
  */
 
 /* ------------------------------------------------------------------ fonty (SIL OFL, licencje obok plików) */
+/* Pixelify Sans: dawny font tekstu, teraz zapas na znaki spoza Jerseya (i teaser.html). Pobierany tylko, gdy potrzebny. */
 @font-face {
   font-family: 'Pixelify Sans';
   src: url('fonts/PixelifySans.woff2') format('woff2');
   font-weight: 400 700; /* font zmienny: 400 tekst, 700 pogrubienie */
+  font-style: normal;
+  font-display: swap;
+}
+/* Tekst: Jersey 15 (otwarte C, wąskie 0, czytelne e – Pixelify zlewał C/O/0 przy 20 px). Pogrubienie (700) = Jersey 20,
+   grubsza odmiana tej samej rodziny, zamiast rozmazanego pogrubienia syntetycznego. */
+@font-face {
+  font-family: 'Jersey 15';
+  src: url('fonts/Jersey15.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Jersey 15';
+  src: url('fonts/Jersey20.woff2') format('woff2');
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
@@ -24,8 +41,8 @@
 /* ------------------------------------------------------------------ tokeny */
 :root {
   /* fonty: tekst (czytelny, polskie znaki) i nagłówki / liczby (wąski, gruby) */
-  --px-font: 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace;
-  --px-font-head: 'Jersey 10', 'Pixelify Sans', ui-monospace, Menlo, monospace;
+  --px-font: 'Jersey 15', 'Pixelify Sans', ui-monospace, Menlo, Consolas, monospace;
+  --px-font-head: 'Jersey 10', 'Jersey 15', 'Pixelify Sans', ui-monospace, Menlo, monospace;
 
   /* paleta (_paleta.gpl) */
   --bg: #140D06;        /* tło / kontur */

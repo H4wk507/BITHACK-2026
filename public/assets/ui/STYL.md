@@ -18,10 +18,11 @@ Własne style strony mogą nadpisywać rozmiary – **kolory, ramki i cienie bie
 
 | Token | Font | Do czego |
 |---|---|---|
-| `--px-font` | Pixelify Sans (zmienny, 400–700) | tekst, opisy, toasty, pola |
+| `--px-font` | Jersey 15 (400), pogrubienie 700 = Jersey 20; zapas: Pixelify Sans | tekst, opisy, toasty, pola, napisy na planszy |
 | `--px-font-head` | Jersey 10 | nagłówki, przyciski, liczby w HUD-zie, plakietki |
 
-Oba mają polskie znaki (ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ). Emoji i symbole (`✓ ★ ✕ ⚠`) nie są w fontach i wyglądają obco – **zamiast nich ikony `.px-ico`** (niżej).
+Wszystkie mają polskie znaki (ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ). Tekst to Jersey 15, a nie Pixelify Sans: w Pixelify „C”, „O” i „0” to prawie
+ten sam zaokrąglony kwadrat, a „e”/„c”/„o” zlewają się przy 20–28 px na TV. Jersey 15 ma otwarte C, węższe 0 i jest z tej samej rodziny co nagłówki. Emoji i symbole (`✓ ★ ✕ ⚠`) nie są w fontach i wyglądają obco – **zamiast nich ikony `.px-ico`** (niżej).
 Pixel font wygląda najlepiej w rozmiarach będących wielokrotnością 4 px (16, 20, 24, 32, 48…).
 
 ## Tokeny
