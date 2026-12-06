@@ -483,6 +483,18 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   await expect(table).toBeVisible();
   await expect(page.locator('#center h2')).toHaveText('WIGILIA – WYNIKI');
   await expect(table.locator('thead th')).toHaveCount(5);
+  // Tabela mieści się w ramce panelu (kolumna „razem” nie wychodzi poza prawą krawędź) – także na dużym ekranie.
+  for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(vp);
+    await page.waitForTimeout(150);
+    const fit = await page.evaluate(() => {
+      const box = document.querySelector('#center .box')!.getBoundingClientRect();
+      const t = document.querySelector('#center table.tbl')!.getBoundingClientRect();
+      return { boxR: box.right, tR: t.right, vw: innerWidth };
+    });
+    expect(fit.tR, `tabela w ramce panelu przy ${vp.width}px`).toBeLessThanOrEqual(fit.boxR + 0.5);
+    expect(fit.boxR, `panel na ekranie przy ${vp.width}px`).toBeLessThanOrEqual(fit.vw);
+  }
   await expect(table.locator('thead th.num')).toHaveText(['worek', 'Przodownik', 'Premia', 'razem']);
   await expect(table.locator('tbody tr')).toHaveCount(4);
   for (const tr of await table.locator('tbody tr').all()) await expect(tr.locator('td')).toHaveCount(5);
