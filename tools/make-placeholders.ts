@@ -174,19 +174,81 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   sprites['tiles/slizgawica.png'] = slide;
 }
 
-{ // STOS MIKOŁAJA w 4 etapach (2x2 pola, 64x72, środek podstawy 32,56): pusta platforma → góra prezentów
-  const GIFTS: [number, number, string][] = [
-    [22, 46, '#D7263D'], [34, 48, '#3E8ED0'], [28, 40, '#46A758'], [40, 42, '#F5C518'], [16, 42, '#8E4EC6'],
-    [26, 34, '#E93D82'], [36, 36, '#D7263D'], [31, 28, '#3E8ED0'], [20, 36, '#F76B15'], [42, 32, '#46A758'], [31, 22, '#F5C518'],
+{ // STOS MIKOŁAJA w 4 etapach (2x2 pola, 64x72, środek podstawy 32,56): drewniana paleta w izometrii → piramida prezentów
+  // Świat izometryczny: X w prawo-w-dół, Y w lewo-w-dół (1 pole = 8 jednostek), Z w górę w pikselach.
+  // Ekran: sx = 32 + 2(X − Y), sy = 40 + X + Y − Z  →  środek podstawy 2x2 (X = Y = 8, Z = 0) ląduje w (32, 56).
+  const K = '#140D06';
+  const scr = (X: number, Y: number, Z: number): [number, number] => [32 + 2 * (X - Y), 40 + X + Y - Z];
+  type Box = { x: number; y: number; z: number; a: number; b: number; h: number };
+  const quad = (img: Img, pts: [number, number, number][], c: string): void => img.poly(pts.map(([X, Y, Z]) => scr(X, Y, Z)), c);
+  const faces = (img: Img, { x, y, z, a, b, h }: Box, top: string, left: string, right: string): void => {
+    const X1 = x + a, Y1 = y + b, Z1 = z + h;
+    quad(img, [[x, Y1, z], [X1, Y1, z], [X1, Y1, Z1], [x, Y1, Z1]], left);     // ściana lewa (Y = Y1)
+    quad(img, [[X1, y, z], [X1, Y1, z], [X1, Y1, Z1], [X1, y, Z1]], right);    // ściana prawa (X = X1)
+    quad(img, [[x, y, Z1], [X1, y, Z1], [X1, Y1, Z1], [x, Y1, Z1]], top);      // wierzch
+  };
+  // Kontur 1 px wokół jednej bryły (rysowane od tyłu, więc bryła z przodu odcina się od tej za nią).
+  const outlineBox = (img: Img, bx: Box): void => {
+    const m = new Img(64, 72); faces(m, bx, K, K, K);
+    for (let yy = 0; yy < 72; yy++) for (let xx = 0; xx < 64; xx++) {
+      if (m.get(xx, yy)) continue;
+      if (m.get(xx + 1, yy) || m.get(xx - 1, yy) || m.get(xx, yy + 1) || m.get(xx, yy - 1)) img.set(xx, yy, K);
+    }
+  };
+  const WOOD = { top: '#B07A45', seam: '#8B5A2B', left: '#8B5A2B', right: '#5A3A22', dark: '#3E2614' };
+  const pallet = (img: Img): void => {
+    const p: Box = { x: 0.5, y: 0.5, z: 0, a: 15, b: 15, h: 5 };
+    outlineBox(img, p); faces(img, p, WOOD.top, WOOD.left, WOOD.right);
+    for (const Y of [3.5, 6.5, 9.5, 12.5]) quad(img, [[0.5, Y, 5], [15.5, Y, 5], [15.5, Y + 0.5, 5], [0.5, Y + 0.5, 5]], WOOD.seam); // deski wierzchu
+    quad(img, [[0.5, 15.5, 2], [15.5, 15.5, 2], [15.5, 15.5, 3], [0.5, 15.5, 3]], WOOD.dark);        // szczelina palety (lewa ściana)
+    quad(img, [[15.5, 0.5, 2], [15.5, 15.5, 2], [15.5, 15.5, 3], [15.5, 0.5, 3]], K);                // (prawa ściana)
+    for (const X of [5.5, 10.5]) quad(img, [[X, 15.5, 0], [X + 0.5, 15.5, 0], [X + 0.5, 15.5, 2], [X, 15.5, 2]], WOOD.dark); // klocki
+    for (const Y of [5.5, 10.5]) quad(img, [[15.5, Y, 0], [15.5, Y + 0.5, 0], [15.5, Y + 0.5, 2], [15.5, Y, 2]], K);
+  };
+  const flag = (img: Img): void => { // maszt z czerwoną flagą Partii, z tyłu palety
+    const [px, py] = scr(2.5, 2.5, 5);
+    img.rect(px - 2, 1, 4, py - 1, K); img.rect(px - 1, 2, 2, py - 2, '#8B5A2B'); img.set(px - 1, 2, '#B07A45');
+    img.rect(px - 1, 0, 2, 2, '#FFD34D'); img.set(px - 2, 1, K); img.set(px + 1, 0, K);  // gałka
+    img.poly([[px + 1, 2], [px + 14, 4], [px + 12, 7], [px + 14, 11], [px + 1, 10]], K);
+    img.poly([[px + 1, 3], [px + 12, 5], [px + 10, 7], [px + 12, 10], [px + 1, 9]], '#C8372D');
+    img.poly([[px + 1, 7], [px + 10, 7], [px + 12, 10], [px + 1, 9]], '#7A1F19');
+  };
+  const GIFT: Record<string, [string, string, string, string, string, string]> = { // wierzch, lewa, prawa, wstążka ×3
+    r: ['#E0533F', '#C8372D', '#7A1F19', '#FFE08A', '#FFD34D', '#B07A10'],
+    b: ['#6FAAE0', '#3E7DB8', '#24507A', '#FFE08A', '#FFD34D', '#B07A10'],
+    g: ['#4FB37A', '#2E8B57', '#1F5E3B', '#FFFFFF', '#F3E6C8', '#B7A894'],
+    y: ['#FFE08A', '#F2B21A', '#A86E0E', '#E0533F', '#C8372D', '#7A1F19'],
+    p: ['#B07ADB', '#7E46B0', '#4E2672', '#FFE08A', '#FFD34D', '#B07A10'],
+  };
+  const gift = (img: Img, bx: Box, col: string): void => {
+    const [t, l, r, rt, rl, rr] = GIFT[col]!;
+    outlineBox(img, bx); faces(img, bx, t, l, r);
+    const { x, y, z, a, b, h } = bx, xm = x + a / 2, ym = y + b / 2, Z1 = z + h, w = 0.5;
+    quad(img, [[xm - w, y, Z1], [xm + w, y, Z1], [xm + w, y + b, Z1], [xm - w, y + b, Z1]], rt);  // wstążka na wierzchu
+    quad(img, [[x, ym - w, Z1], [x + a, ym - w, Z1], [x + a, ym + w, Z1], [x, ym + w, Z1]], rt);
+    quad(img, [[xm - w, y + b, z], [xm + w, y + b, z], [xm + w, y + b, Z1], [xm - w, y + b, Z1]], rl); // w dół ścian
+    quad(img, [[x + a, ym - w, z], [x + a, ym + w, z], [x + a, ym + w, Z1], [x + a, ym - w, Z1]], rr);
+    const [cx, cy] = scr(xm, ym, Z1); // kokarda
+    for (const [dx, dy] of [[-3, -1], [-2, -2], [-2, -1], [2, -2], [2, -1], [3, -1]] as const) img.set(cx + dx - 0.5, cy + dy, rl);
+    for (const [dx, dy] of [[-4, -1], [-3, -2], [-2, -3], [-1, -2], [1, -2], [2, -3], [3, -2], [4, -1]] as const) img.set(cx + dx - 0.5, cy + dy, K);
+    img.set(cx - 1, cy - 1, rt); img.set(cx, cy - 1, rt);
+  };
+  // Prezenty [x, y, z, bok, wysokość, kolor] – kolejność rysowania od tyłu (X + Y rośnie, potem Z).
+  const S = 5;
+  const L1 = (x: number, y: number, c: string): [number, number, number, number, number, string] => [x, y, 5, 4.5, 10, c]; // dolna warstwa (z rantem palety)
+  const STAGES: [number, number, number, number, number, string][][] = [
+    [],
+    [L1(10, 9.5, 'r'), L1(5, 10.5, 'b'), [9.5, 4.5, 5, 4, 8, 'y']],
+    [L1(6, 1.5, 'p'), L1(10.5, 1.5, 'g'), L1(1.5, 6, 'y'), L1(6, 6, 'b'), L1(10.5, 6, 'r'), L1(6, 10.5, 'g'), L1(10.5, 10.5, 'y'),
+      [8, 8, 15, S, 10, 'r'], [8, 3, 15, S, 10, 'p']],
+    [L1(1.5, 1.5, 'g'), L1(6, 1.5, 'p'), L1(10.5, 1.5, 'y'), L1(1.5, 6, 'r'), L1(6, 6, 'b'), L1(10.5, 6, 'g'),
+      L1(1.5, 10.5, 'y'), L1(6, 10.5, 'p'), L1(10.5, 10.5, 'r'),
+      [3, 3, 15, S, 10, 'b'], [8, 3, 15, S, 10, 'r'], [3, 8, 15, S, 10, 'g'], [8, 8, 15, S, 10, 'y'], [5.5, 5.5, 25, S, 10, 'p']],
   ];
-  const counts = [0, 3, 7, 11];
-  counts.forEach((n, stage) => {
+  STAGES.forEach((gifts, stage) => {
     const img = new Img(64, 72);
-    diamond(img, 32, 56, 64, 32, '#6B4A2B');           // drewniany podest
-    diamond(img, 32, 56, 56, 28, '#8B5E34');
-    img.rect(52, 26, 2, 30, '#3A2A18'); img.poly([[54, 26], [62, 29], [54, 32]], '#C8372D'); // flaga Partii
-    for (const [x, y, c] of GIFTS.slice(0, n)) { img.rect(x, y, 8, 7, c); img.rect(x + 3, y, 2, 7, '#FFD34D'); img.rect(x, y + 3, 8, 1, '#FFD34D'); }
-    img.outline('#2A1A0C');
+    pallet(img); flag(img);
+    for (const [x, y, z, s, h, c] of [...gifts].sort((p, q) => p[2] - q[2] || p[0] + p[1] - (q[0] + q[1]))) gift(img, { x, y, z, a: s, b: s, h }, c);
     sprites[`objects/stos_${stage}.png`] = img;
   });
 }
