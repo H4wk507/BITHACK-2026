@@ -1,6 +1,6 @@
 // Renderer planszy na TV: izometria, pixel art w całkowitej skali.
 // Wszystko z danych serwera: mapa (world), gracze, nakładki obiektów, zablokowane pola, efekt pogody.
-import { COLORS, type ColorId } from '../../shared/constants.ts';
+import { COLORS, DIRS, type ColorId } from '../../shared/constants.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { HostState, PlayerView } from '../../shared/protocol.ts';
 import type { ObjectOverlay } from '../../shared/screens.ts';
@@ -12,11 +12,25 @@ const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
 const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
 const BADGE_SWING_MS = 450; // jeden zamach kilofa nad kopiącym elfem
+// Płynny ruch elfa (#184): serwer przesuwa o całe pola, TV rysuje przejście między nimi ze stałą prędkością.
+// Krok = powtórzenie joysticka na telefonie (150 ms, dpad.ts): przytrzymany joystick daje ciągły chód bez przystanków.
+const STEP_MS = 150;
+const SLIDE_TILE_MS = 85;   // poślizg (ślizgawica): szybciej niż chód, bez kołysania
+const MAX_SLIDE = 3;        // krok + 2 pola poślizgu (balance.slideTiles) – dłuższy skok = teleport, bez animacji
+const WALK_GRACE_MS = 70;   // kolejny krok w tym czasie po dojściu = chód trwa dalej (bez zerowania kołysania)
 const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
 const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
-interface Anim { rx: number; ry: number; actSrc: number; bumpSrc: number; actAt: number; bumpAt: number }
+/**
+ * Rysowana pozycja elfa: odcinek od (fx, fy) do pola z serwera (tx, ty) w czasie dur od t0 (stała prędkość).
+ * walkAt = początek chodu (faza kołysania), slide = poślizg (sunie bez kroków).
+ */
+interface Anim {
+  rx: number; ry: number; fx: number; fy: number; tx: number; ty: number; t0: number; dur: number;
+  walkAt: number; slide: boolean;
+  actSrc: number; bumpSrc: number; actAt: number; bumpAt: number;
+}
 interface Badge { badge: string; cx: number; bottom: number; alpha: number }
 /** Prostokąt napisu / paska / plakietki na canvasie (piksele urządzenia). Ostatnia klatka: window.__normaLabels (testy e2e). */
 export interface LabelRect { kind: 'pasek' | 'budynek' | 'wlasciciel' | 'nick' | 'plakietka'; text: string; x: number; y: number; w: number; h: number }
@@ -59,10 +73,15 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   const placed: LabelRect[] = [];
   const objBars: { x: number; y: number; w: number; h: number; frac: number; fill: string }[] = [];
   const weather = createWeatherFx();
-  Object.assign(window, { __normaLabels: placed });
+  // Testy e2e: rysowana pozycja elfów (pola mapy, ułamkowe w trakcie kroku) – liczona tylko na żądanie testu.
+  Object.assign(window, {
+    __normaLabels: placed,
+    __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: a.dur > 0 && !a.slide && performance.now() < a.t0 + a.dur })),
+  });
   let map: MapData | null = null;
   let blocked = new Set<string>();
   let groundKey = '';
+  let worldKey = '';
   let L: Layout | null = null;
   let dpr = 1;
   let debug = false;
@@ -264,13 +283,26 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     const hex = COLORS[p.color as ColorId].hex;
     const hopAge = now - a.actAt;
     const bumpAge = now - a.bumpAt;
-    const hop = hopAge < 260 ? Math.sin((hopAge / 260) * Math.PI) * 3 * k : 0;
+    // Chód: jeden podskok i przechył na krok (przechył na zmianę w lewo/prawo – „kaczy” krok), faza liczona od początku chodu,
+    // więc przy przytrzymanym joysticku rytm się nie zeruje. Poślizg i stanie: bez kołysania.
+    const walking = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
+    const wp = walking ? Math.sin(((now - a.walkAt) / STEP_MS) * Math.PI) : 0;
+    const hop = (hopAge < 260 ? Math.sin((hopAge / 260) * Math.PI) * 3 * k : 0) + Math.abs(wp) * 1.5 * k;
     const shake = bumpAge < 200 ? Math.sin(bumpAge / 18) * 2 * k : 0;
     ctx.globalAlpha = p.connected ? 1 : 0.4;
     ctx.fillStyle = 'rgba(20,30,50,.28)';
     ctx.beginPath(); ctx.ellipse(cx, cy0, 6 * k, 2.5 * k, 0, 0, Math.PI * 2); ctx.fill();
     const s = sprite('elf', hex);
-    blit(ctx, s, cx + shake, cy0 - hop, hex);
+    // Kierunek patrzenia: sprite patrzy w prawo; `up`/`right` idą na TV w prawo, `down`/`left` w lewo – wtedy lustro.
+    const left = p.facing === 'down' || p.facing === 'left';
+    if (left || wp !== 0) {
+      ctx.save();
+      ctx.translate(Math.round(cx + shake), Math.round(cy0 - hop));
+      if (wp !== 0) ctx.rotate(wp * 0.12);
+      if (left) ctx.scale(-1, 1);
+      blit(ctx, s, 0, 0, hex);
+      ctx.restore();
+    } else blit(ctx, s, cx + shake, cy0 - hop, hex);
     let top = cy0 - hop - (s ? s.anchor[1] : 24) * k;
     if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top - k); top -= (it ? it.h : 8) * k + 2 * k; }
     if (p.progress !== null) { bar(cx - 10 * k, top - 4 * k, 20 * k, 3 * k, p.progress, '#c9b18f'); top -= 6 * k; }
@@ -352,15 +384,18 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.drawImage(ground, 0, 0);
     weather.drawUnder(ctx, state.weatherFx, now);
 
-    const ease = 1 - Math.pow(0.0001, dt);
     const seen = new Set<string>();
     for (const p of state.players) {
       seen.add(p.id);
       let a = anim.get(p.id);
-      if (!a) { a = { rx: p.x, ry: p.y, actSrc: p.lastActionAt, bumpSrc: p.lastBumpAt, actAt: -1e9, bumpAt: -1e9 }; anim.set(p.id, a); }
-      a.rx += (p.x - a.rx) * ease; a.ry += (p.y - a.ry) * ease;
-      if (Math.abs(p.x - a.rx) < 0.01) a.rx = p.x;
-      if (Math.abs(p.y - a.ry) < 0.01) a.ry = p.y;
+      if (!a) {
+        a = { rx: p.x, ry: p.y, fx: p.x, fy: p.y, tx: p.x, ty: p.y, t0: now, dur: 0, walkAt: now, slide: false,
+          actSrc: p.lastActionAt, bumpSrc: p.lastBumpAt, actAt: -1e9, bumpAt: -1e9 };
+        anim.set(p.id, a);
+      }
+      if (p.x !== a.tx || p.y !== a.ty) retarget(a, p, now);
+      const u = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1;
+      a.rx = a.fx + (a.tx - a.fx) * u; a.ry = a.fy + (a.ty - a.fy) * u;
       if (p.lastActionAt !== a.actSrc) { a.actSrc = p.lastActionAt; a.actAt = now; }
       if (p.lastBumpAt !== a.bumpSrc) { a.bumpSrc = p.lastBumpAt; a.bumpAt = now; }
     }
@@ -387,11 +422,37 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     if (debug) drawDebug(state);
   }
 
+  /**
+   * Nowe pole elfa z serwera. Krok o 1 pole albo poślizg (prosto, w stronę patrzenia, do MAX_SLIDE pól) = odcinek od
+   * obecnej rysowanej pozycji (bez skoku, gdy poprzedni krok jeszcze trwa) do nowego pola. Dalszy skok (teleport z admina,
+   * nowa partia) = od razu na miejscu, bez animacji.
+   */
+  function retarget(a: Anim, p: PlayerView, now: number): void {
+    const dx = p.x - a.tx, dy = p.y - a.ty, n = Math.abs(dx) + Math.abs(dy);
+    const [fdx, fdy] = DIRS[p.facing];
+    const slide = n > 1 && n <= MAX_SLIDE && dx === fdx * n && dy === fdy * n;
+    if (n === 1 || slide) {
+      const dist = Math.hypot(p.x - a.rx, p.y - a.ry);
+      const walkingOn = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
+      if (!slide && !walkingOn) a.walkAt = now;
+      a.fx = a.rx; a.fy = a.ry;
+      // Chód ze stałą prędkością (1 pole / STEP_MS); gdy rysowanie zostaje w tyle o więcej niż półtora pola – dogania szybciej.
+      a.dur = slide ? dist * SLIDE_TILE_MS : STEP_MS * Math.min(dist, 1.5);
+      a.slide = slide;
+    } else {
+      a.fx = a.rx = p.x; a.fy = a.ry = p.y; a.dur = 0; a.slide = false;
+    }
+    a.tx = p.x; a.ty = p.y; a.t0 = now;
+  }
+
   window.addEventListener('resize', resize);
   resize();
   return {
     setWorld(m) {
       map = m;
+      // Nowa mapa (inne podłoże; nie zwykłe dodanie/zdjęcie obiektu, które też przysyła „world”): elfy od razu na swoich polach.
+      const wk = `${m.w}x${m.h}|${m.ground.join('/')}`;
+      if (wk !== worldKey) { worldKey = wk; anim.clear(); }
       blocked = new Set();
       m.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (BLOCKING_GROUND.has(ch)) blocked.add(`${x},${y}`); }));
       for (const o of m.objects) if (o.blocking) for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) blocked.add(`${o.x + dx},${o.y + dy}`);
