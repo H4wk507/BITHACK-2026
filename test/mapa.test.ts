@@ -42,18 +42,34 @@ const SEEDS = Array.from({ length: 200 }, (_, i) => i * 7919 + 1);
 const isFallback = (m: MapData): boolean => m === map;
 const thaw = (m: MapData): MapData => ({ ...m, ground: m.ground.map((r) => r.replaceAll('_', '~')) });
 
-test('B1: 200 seedów = 200 poprawnych, osiągalnych map, każda < 20 ms', () => {
+// Czas generatora mierzymy czasem CPU procesu (process.cpuUsage), a nie zegarem ściennym. Testy idą równolegle
+// (node --test, kilku agentów, CI), więc zegar ścienny liczy też czas, w którym system dał rdzeń innemu procesowi –
+// pod obciążeniem pojedyncze mapy „trwały” 21–43 ms, choć generator robi tę samą pracę (~1 ms).
+// Pomiar na 8 rdzeniach przy 24 procesach mielących CPU: ścienny max ~95 ms, CPU max ~17 ms, mediana CPU ~1,6 ms.
+// Czas CPU też trochę pływa (wątki GC i JIT V8 liczą się do procesu), dlatego:
+//  - mediana i p90 ze wszystkich 200 seedów – łapią realne spowolnienie całego generatora (dziś ~1 ms / ~2 ms),
+//  - twardy limit z PLAN-PRACY B1 (< 20 ms KAŻDA mapa) zostaje: seed ponad limit mierzymy jeszcze 2 razy i bierzemy
+//    najlepszy wynik – patologiczny seed (np. dużo ponowień) jest wolny za każdym razem, szum nie.
+const MS_LIMIT = 20;
+const MS_MEDIAN = 5;
+const MS_P90 = 10;
+const cpuMs = (fn: () => void): number => {
+  const c0 = process.cpuUsage();
+  fn();
+  const d = process.cpuUsage(c0);
+  return (d.user + d.system) / 1000;
+};
+const quantile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? NaN;
+
+test('B1: 200 seedów = 200 poprawnych, osiągalnych map, każda < 20 ms czasu CPU (mediana < 5 ms, p90 < 10 ms)', () => {
   generateMap(0, map); // rozgrzewka JIT
+  const times: number[] = [];
   for (const seed of SEEDS) {
-    // czas = najlepszy z 3 pomiarów: testy idą równolegle, pojedyncza pauza GC nie jest kosztem generatora
-    let ms = Infinity;
     let m = map;
-    for (let i = 0; i < 3 && ms >= 20; i++) {
-      const t0 = performance.now();
-      m = generateMap(seed, map);
-      ms = Math.min(ms, performance.now() - t0);
-    }
-    assert.ok(ms < 20, `seed ${seed}: ${ms.toFixed(1)} ms`);
+    let ms = cpuMs(() => { m = generateMap(seed, map); });
+    times.push(ms);
+    for (let i = 0; i < 2 && ms >= MS_LIMIT; i++) ms = Math.min(ms, cpuMs(() => { m = generateMap(seed, map); }));
+    assert.ok(ms < MS_LIMIT, `seed ${seed}: ${ms.toFixed(1)} ms CPU (najlepszy z 3 pomiarów)`);
     assert.ok(!isFallback(m), `seed ${seed}: generator oddał mapę zapasową`);
     assert.ok(MapDataSchema.safeParse(m).success, `seed ${seed}: schemat`);
     assert.equal(m.w, 14);
@@ -62,6 +78,11 @@ test('B1: 200 seedów = 200 poprawnych, osiągalnych map, każda < 20 ms', () =>
     // odwilż zamienia lód w przerębel – budynki dalej muszą być osiągalne
     assert.deepEqual(checkReachability(thaw(m)), [], `seed ${seed} po odwilży`);
   }
+  const sorted = [...times].sort((a, b) => a - b);
+  const median = quantile(sorted, 0.5);
+  const p90 = quantile(sorted, 0.9);
+  assert.ok(median < MS_MEDIAN, `mediana ${median.toFixed(2)} ms CPU na mapę (limit ${MS_MEDIAN} ms)`);
+  assert.ok(p90 < MS_P90, `p90 ${p90.toFixed(2)} ms CPU na mapę (limit ${MS_P90} ms)`);
 });
 
 test('B1: ten sam seed = ta sama mapa, inny seed = inna mapa', () => {
