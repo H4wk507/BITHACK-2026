@@ -17,6 +17,19 @@ const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
 const BADGE_STEP_MS = 400;
 const BADGE_UP_RAD = -0.3;   // ≈ -17°: kilof uniesiony
 const BADGE_HIT_RAD = 0.12;  // ≈ +7°: grot w dół, uderzenie
+// Odłamki skały przy każdym uderzeniu kilofa: 3–6 pikseli lecących łukiem, znikają przed kolejną pozą „uniesiony”.
+// Bez stanu: położenie = funkcja czasu od początku uderzenia i ziarna (docs/decisions/tech/2026-12-06-odlamki-kopania.md).
+const CHIP_GRAVITY = 300;    // pikseli sprite'a / s²
+const CHIP_COLORS = ['#9BADB7', '#808E96', '#9BADB7', '#5FCDE4', '#CBDBFC'] as const; // jasna skała i kryształ z kopalni (ciemny kontur – widać na śniegu i na nocnym tle)
+// Prawy szpic grotu w pozie „uderzenie”, względem chwytu trzonka (piksel (14; 7) ikony obrócony o BADGE_HIT_RAD).
+const TIP_X = 9 * Math.cos(BADGE_HIT_RAD) + 6 * Math.sin(BADGE_HIT_RAD);
+const TIP_Y = 9 * Math.sin(BADGE_HIT_RAD) - 6 * Math.cos(BADGE_HIT_RAD);
+/** Mieszanie liczb całkowitych (deterministyczne „losowanie” odłamków). */
+function mix(a: number, b: number): number {
+  let h = Math.imul(a ^ Math.imul(b, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
 // Płynny ruch elfa (#184): serwer przesuwa o całe pola, TV rysuje przejście między nimi ze stałą prędkością.
 // Krok = powtórzenie joysticka na telefonie (150 ms, dpad.ts): przytrzymany joystick daje ciągły chód bez przystanków.
 const STEP_MS = 150;
@@ -36,7 +49,8 @@ interface Anim {
   walkAt: number; slide: boolean;
   actSrc: number; bumpSrc: number; actAt: number; bumpAt: number;
 }
-interface Badge { badge: string; cx: number; bottom: number; alpha: number }
+/** ex, ey = wejście do kopalni obok elfa (piksele urządzenia), NaN = elf nie stoi przy kopalni. */
+interface Badge { badge: string; cx: number; bottom: number; alpha: number; ex: number; ey: number }
 /** Prostokąt napisu / paska / plakietki na canvasie (piksele urządzenia). Ostatnia klatka: window.__normaLabels (testy e2e). */
 export interface LabelRect { kind: 'pasek' | 'budynek' | 'wlasciciel' | 'nick' | 'plakietka'; text: string; x: number; y: number; w: number; h: number }
 /** Napis odłożony na koniec klatki: rysowany nad wszystkimi sprite'ami, przesuwany, gdy nachodzi na inny. */
@@ -44,7 +58,7 @@ interface Label {
   kind: LabelRect['kind']; str: string; x: number; y: number; size: number; color?: string;
   dirs: readonly (readonly [number, number])[];     // kolejne przesunięcia [x w szerokościach, y w wysokościach napisu]
   under?: string;                                   // kolor kreski pod nickiem gracza
-  badge?: { badge: string; alpha: number };         // plakietka nad tym nickiem (np. [[kilof]] = gra w minigierkę)
+  badge?: { badge: string; alpha: number; ex: number; ey: number }; // plakietka nad tym nickiem (np. [[kilof]] = gra w minigierkę)
   alpha: number;
 }
 /** Przesunięcia do wypróbowania, od najbliższego: w pionie (dy) i na boki (dx), na boki „drożej” niż w pionie. */
@@ -99,6 +113,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   const gctx = ground.getContext('2d')!;
   const anim = new Map<string, Anim>();
   const missing = new Set<string>();
+  const chips = { n: 0, t: 0, x0: 0, y0: 0, x1: 0, y1: 0 }; // odłamki z ostatniej klatki i jej czas (testy e2e)
   const badges: Badge[] = []; // plakietki nad głowami z bieżącej klatki – rysowane na końcu, nad obiektami
   const labels: Label[] = []; // napisy z bieżącej klatki – rozkładane bez nakładania i rysowane po sprite'ach
   const placed: LabelRect[] = [];
@@ -108,6 +123,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   Object.assign(window, {
     __normaLabels: placed,
     __normaFrames: frames,
+    __normaChips: chips,
     __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: a.dur > 0 && !a.slide && performance.now() < a.t0 + a.dur })),
   });
   let map: MapData | null = null;
@@ -276,7 +292,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
         const bottom = base.y + dy - 4;
         const bb = badgeBox(x, bottom);
         placed.push({ kind: 'plakietka', text: l.badge.badge, x: bb.x, y: bb.y, w: bb.w, h: bb.h });
-        badges.push({ badge: l.badge.badge, cx: x, bottom, alpha: l.badge.alpha });
+        badges.push({ badge: l.badge.badge, cx: x, bottom, alpha: l.badge.alpha, ex: l.badge.ex, ey: l.badge.ey });
       }
     }
   }
@@ -371,8 +387,16 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top + k); top -= ((it ? it.anchor[1] : 8) - 1) * k + 2 * k; }
     if (p.progress !== null) { bar(cx - 10 * k, top - 4 * k, 20 * k, 3 * k, p.progress, '#c9b18f'); top -= 6 * k; }
     const ly = Math.max(20, top - 4);
+    let ex = NaN, ey = NaN;
+    if (p.badge && map) for (const o of map.objects) {
+      // Elf na polu przy podstawie kopalni: odłamki lecą też z wejścia do sztolni (lewa ściana sprite'a, 4 px w lewo i 3 w górę od środka).
+      if (o.type !== 'kopalnia' || p.x < o.x - 1 || p.x > o.x + o.w || p.y < o.y - 1 || p.y > o.y + o.h) continue;
+      const [ox, oy] = centerOf(o);
+      ex = ox - 4 * k; ey = oy - 3 * k;
+      break;
+    }
     labels.push({ kind: 'nick', str: p.nick, x: cx, y: ly, size: 6.5, dirs: NICK_DIRS, under: hex, alpha: ctx.globalAlpha,
-      ...(p.badge ? { badge: { badge: p.badge, alpha: ctx.globalAlpha } } : {}) });
+      ...(p.badge ? { badge: { badge: p.badge, alpha: ctx.globalAlpha, ex, ey } } : {}) });
     ctx.globalAlpha = 1;
   }
 
@@ -383,6 +407,35 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   // Każdy token [[id]] w plakietce = sprite icon.<id>; plakietka bez tokenu = zwykły napis na ciemnym tle.
   // Nad nickiem (nie zasłania rzeczy w rękach), rysowana po wszystkich obiektach (budynek z przodu jej nie zakryje).
   // Tylko arytmetyka i jeden drawImage na elfa, bez alokacji na klatkę.
+  // Odłamki przy uderzeniu (ozdoba sygnału kopania): 3–6 pikseli 1–2 jednostki (u = piksel sprite'a w skali planszy)
+  // z punktu (ox, oy) łukiem z grawitacją, w większości od grotu w prawo. Znikają po 0,25–0,35 s, przed pozą „uniesiony”.
+  // Bez stanu i alokacji: wszystko z numeru uderzenia i ziarna. Przy prefers-reduced-motion nie ma ich wcale
+  // (sam kilof dalej zmienia pozy – to on jest sygnałem).
+  function drawChips(ox: number, oy: number, u: number, seed: number, now: number): void {
+    if (reduced.matches) return;
+    const cyc = Math.floor(now / BADGE_STEP_MS);
+    const age = (now - cyc * BADGE_STEP_MS) / 1000;
+    const h0 = mix(cyc, seed);
+    const n = 3 + (h0 % 4);
+    for (let i = 0; i < n; i++) {
+      const h = mix(h0, i + 1);
+      const life = 0.25 + ((h & 255) / 255) * 0.1;
+      if (age >= life) continue;
+      const dir = ((h >>> 8) & 3) === 0 ? -1 : 1;
+      const vx = dir * (14 + ((h >>> 10) & 31) * 0.7);
+      const vy = -(30 + ((h >>> 15) & 31) * 0.8);
+      const size = (h >>> 20) % 3 !== 0 && age < life * 0.6 ? 2 : 1; // większe kurczą się pod koniec lotu
+      const x = Math.round(ox + Math.round(vx * age) * u), y = Math.round(oy + Math.round(vy * age + 0.5 * CHIP_GRAVITY * age * age) * u);
+      ctx.fillStyle = '#140D06';
+      ctx.fillRect(x - u, y - u, (size + 2) * u, (size + 2) * u);
+      ctx.fillStyle = CHIP_COLORS[(h >>> 24) % CHIP_COLORS.length]!;
+      ctx.fillRect(x, y, size * u, size * u);
+      if (chips.n === 0) { chips.x0 = x; chips.y0 = y; chips.x1 = x + size * u; chips.y1 = y + size * u; }
+      else { chips.x0 = Math.min(chips.x0, x); chips.y0 = Math.min(chips.y0, y); chips.x1 = Math.max(chips.x1, x + size * u); chips.y1 = Math.max(chips.y1, y + size * u); }
+      chips.n++;
+    }
+  }
+
   function drawBusyBadge(b: Badge, now: number): void {
     if (!L) return;
     const u = badgeUnit(L.k), ip = 16 * u;
@@ -400,6 +453,10 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       ctx.fillStyle = '#140D06';
       drawIcon(ico, -5 * u, -13 * u, ip);
       ctx.restore();
+      if (hit) {
+        drawChips(ix + (5 + TIP_X) * u, iy + (13 + TIP_Y + 1) * u, u, Math.round(b.cx), now);
+        if (!Number.isNaN(b.ex)) drawChips(b.ex, b.ey, Math.max(1, Math.round(L.k)), Math.round(b.cx) + 7, now);
+      }
     } else {
       const fs = Math.round(ip * 0.6);
       ctx.font = `bold ${fs}px ${font}`;
@@ -488,6 +545,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     for (const p of state.players) { const a = anim.get(p.id)!; items.push({ d: a.rx + a.ry + 0.01, f: () => drawPlayer(p, a, now) }); }
     items.sort((a, b) => a.d - b.d);
     badges.length = 0;
+    chips.n = 0; chips.t = now;
     labels.length = 0;
     objBars.length = 0;
     for (const it of items) it.f();

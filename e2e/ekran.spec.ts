@@ -377,12 +377,111 @@ test('kopiący elf: duży pikselowy kilof nad głową, spokojnie przełącza dwi
     expect(d.y1, 'zmiana w plakietce (dół)').toBeLessThanOrEqual(box.y + box.h + 2);
   }
   expect(most, 'plakietka się rusza (kilof zmienia pozę)').toBeGreaterThan(50);
+  // Odłamki skały to ozdoba: przy reduced motion ich nie ma (kilof dalej zmienia pozy).
+  expect(await page.evaluate(() => (window as unknown as { __normaChips: { n: number } }).__normaChips.n), 'odłamki przy reduced motion').toBe(0);
 
   // Koniec minigierki: plakietka znika, plansza wraca do stanu sprzed.
   busy = false;
   await page.waitForTimeout(500);
   await snap('after');
   expect((await diff('idle', 'after')).n, 'po minigierce nic nie zostaje nad głową').toBeLessThan(20);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
+
+test('kopiący elf: przy każdym uderzeniu kilofa sypią się odłamki skały (przy grocie i przy wejściu do kopalni) i szybko znikają', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let pos: [number, number] = [0, 0];
+  let spawn: [number, number] = [0, 0];
+  let mine: { x: number; y: number; w: number; h: number } | null = null;
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { spawns?: [number, number][]; objects?: { type: string; x: number; y: number; w: number; h: number }[] }; state?: Record<string, unknown> };
+      if (msg.t === 'world' && msg.map) {
+        spawn = msg.map.spawns?.at(-1) ?? spawn; pos = spawn;
+        mine = msg.map.objects?.find((o) => o.type === 'kopalnia') ?? null;
+      }
+      if (msg.t === 'state' && msg.state) {
+        msg.state.weatherFx = 'none';
+        msg.state.players = [{
+          id: 'kopacz', nick: 'Kopacz', color: 'red', role: 'elf', slot: 0, x: pos[0], y: pos[1], facing: 'down',
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: '[[kilof]]', progress: null, lastActionAt: 0, lastBumpAt: 0,
+        }];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' });
+
+  type Sample = { t: number; n: number; x0: number; y0: number; x1: number; y1: number; painted: number; badge: { x: number; y: number; w: number; h: number } | null };
+  // Próbki po narysowaniu klatki: liczba odłamków, ich ramka i ile pikseli w ramce ma kolor odłamka (skała / kryształ).
+  const sample = (ms: number) => page.evaluate((dur) => new Promise<Sample[]>((done) => {
+    const w = window as unknown as { __normaChips: Omit<Sample, 'painted' | 'badge'>; __normaLabels: { kind: string; x: number; y: number; w: number; h: number }[] };
+    const c = document.getElementById('c') as HTMLCanvasElement, g = c.getContext('2d')!;
+    const COLORS = new Set(['155,173,183', '128,142,150', '95,205,228', '203,219,252']);
+    const out: Sample[] = [], end = performance.now() + dur;
+    const tick = (): void => {
+      const ch = w.__normaChips;
+      let painted = 0;
+      if (ch.n > 0) {
+        const d = g.getImageData(ch.x0, ch.y0, Math.max(1, ch.x1 - ch.x0), Math.max(1, ch.y1 - ch.y0)).data;
+        for (let i = 0; i < d.length; i += 4) if (COLORS.has(`${d[i]},${d[i + 1]},${d[i + 2]}`)) painted++;
+      }
+      const b = w.__normaLabels.find((l) => l.kind === 'plakietka');
+      out.push({ ...ch, painted, badge: b ? { x: b.x, y: b.y, w: b.w, h: b.h } : null });
+      if (performance.now() < end) setTimeout(tick, 15); else done(out);
+    };
+    tick();
+  }), ms);
+
+  // 1) Elf z dala od kopalni: odłamki tylko przy grocie kilofa nad głową.
+  await page.waitForTimeout(600);
+  const far = await sample(1700);
+  const hits = far.filter((s) => s.n > 0);
+  expect(hits.length, 'odłamki się pojawiają').toBeGreaterThan(3);
+  for (const s of hits) {
+    expect(s.n, 'liczba odłamków (jedno uderzenie)').toBeGreaterThanOrEqual(1);
+    expect(s.n).toBeLessThanOrEqual(6);
+    // tylko w pozie „uderzenie” i najwyżej 0,35 s od jej początku
+    expect(Math.floor(s.t / 400) % 2, 'odłamki w pozie uderzenia').toBe(1);
+    expect(s.t % 400, 'odłamki znikają po ~0,35 s').toBeLessThan(360);
+    expect(s.painted, 'odłamki widać na canvasie').toBeGreaterThan(0);
+    // blisko grotu: ramka odłamków dotyka okolicy plakietki (do 1 wysokości plakietki obok)
+    const b = s.badge!;
+    expect(s.x1).toBeGreaterThan(b.x - b.h); expect(s.x0).toBeLessThan(b.x + b.w + b.h);
+    expect(s.y1).toBeGreaterThan(b.y - b.h); expect(s.y0).toBeLessThan(b.y + b.h * 2);
+  }
+  expect(Math.max(...far.map((s) => s.n)), 'na początku uderzenia 3–6 odłamków').toBeGreaterThanOrEqual(3);
+  // znikają: w każdym oknie 0,8 s są klatki bez odłamków
+  expect(far.filter((s) => s.n === 0).length, 'klatki bez odłamków').toBeGreaterThan(far.length * 0.4);
+  const firstHit = far.findIndex((s) => s.n > 0);
+  const gone = far.findIndex((s, i) => i > firstHit && s.n === 0);
+  expect(gone, 'odłamki znikają').toBeGreaterThan(firstHit);
+  expect(far[gone]!.t - far[firstHit]!.t, 'odłamki znikają w ~0,4 s').toBeLessThan(450);
+  // zrzut w trakcie uderzenia
+  await page.waitForFunction(() => { const c = (window as unknown as { __normaChips: { n: number } }).__normaChips; return c.n >= 3; });
+  await shot(page, testInfo, 'ekran-odlamki-grot');
+
+  // 2) Elf przy kopalni: drugie źródło odłamków przy wejściu do sztolni (niżej niż plakietka, przy budynku).
+  expect(mine, 'kopalnia na mapie').not.toBeNull();
+  pos = [mine!.x - 1, mine!.y + 1];
+  await page.waitForTimeout(600);
+  const near = await sample(1700);
+  const nearHits = near.filter((s) => s.n > 0);
+  expect(Math.max(...near.map((s) => s.n)), 'odłamki z grotu i z wejścia').toBeGreaterThan(6);
+  for (const s of nearHits) expect(s.n).toBeLessThanOrEqual(12);
+  // ramka odłamków sięga wyraźnie poniżej plakietki (wejście do kopalni przy ziemi)
+  expect(Math.max(...nearHits.map((s) => s.y1 - (s.badge!.y + s.badge!.h))), 'odłamki przy wejściu do kopalni').toBeGreaterThan(20);
+  await page.waitForFunction(() => { const c = (window as unknown as { __normaChips: { n: number } }).__normaChips; return c.n >= 7; });
+  await shot(page, testInfo, 'ekran-odlamki-kopalnia');
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
