@@ -4,8 +4,6 @@ Gra imprezowa w przeglądarce: elfy razem wykonują plan prezentów, ale każdy 
 
 **BIT Festiwal 2026** · temat **„Wszystko ma swoją cenę”** · wspólny ekran (TV/rzutnik) + telefony jako piloty, nic do instalowania.
 
-[![Teaser NORMY (kliknij, żeby obejrzeć wideo)](docs/media/teaser.png)](docs/media/teaser.webm)
-
 ![Ekran gry w trakcie dnia](docs/media/ekran-gry.png)
 
 ## Jak grać
