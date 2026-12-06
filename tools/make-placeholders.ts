@@ -339,6 +339,28 @@ const UI_ICONS: Record<string, string[]> = {
 };
 for (const [id, rows] of Object.entries(UI_ICONS)) sprites[`icons/${id}.png`] = asciiIcon(rows);
 
+{ // gwiazdka świąteczna (logo NORMA na ekranie gry): 16x16 + pasek migotania 4 klatki (64x16, .px-ico--gwiazdka-migot)
+  // Fasetki: każde ramię dzielone wzdłuż osi – strona od światła (lewo-góra) złota, dalej bursztyn i cień (ogień).
+  const star = (): Img => asciiIcon([
+    '',
+    '.......YA.......', '.......YA.......', '......YYAA......', '......YHAA......', '.YYYYYYHYAAAAAA.', '..YYYYYYYAAAAF..', '...AAYYYYYAFF...',
+    '....AAYYYAFF....', '....AAYYAAFF....', '...AAAYAAAFFF...', '...AAAA..FFFF...', '..AAAA....FFFF..', '..AAA......FFF..', '..AA........FF..',
+  ]);
+  sprites['icons/gwiazdka.png'] = star();
+  // Migotanie: iskry (bez konturu, świecą na ciemnym tle) wędrują po rogach; klatka 0 = sama gwiazdka.
+  const SPARKS: [number, number, 'S' | 'L'][][] = [[], [[2, 2, 'S']], [[2, 2, 'L'], [13, 2, 'S']], [[13, 2, 'L'], [7, 13, 'S']]];
+  const strip = new Img(64, 16);
+  SPARKS.forEach((sparks, f) => {
+    paste(strip, star(), f * 16, 0);
+    for (const [x, y, size] of sparks) {
+      const sx = f * 16 + x;
+      strip.set(sx, y, '#FFFFFF');
+      if (size === 'L') for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) strip.set(sx + dx, y + dy, '#FFD34D');
+    }
+  });
+  sprites['icons/gwiazdka_migot.png'] = strip;
+}
+
 // ================================================================ szablony do LibreSprite (_szablony/)
 // Półprzezroczyste prowadnice: romb podstawy (turkus), punkt kotwicy (czerwony), oś środka (szara).
 // W LibreSprite: otwórz szablon, rysuj na NOWEJ warstwie nad nim, przed eksportem ukryj warstwę szablonu.

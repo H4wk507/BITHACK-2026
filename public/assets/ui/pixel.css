@@ -361,6 +361,11 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-ico--kilof { background-image: url('../icons/kilof.png'); }
 .px-ico--wycisz { background-image: url('../icons/wycisz.png'); }
 .px-ico--gwiazda { background-image: url('../icons/gwiazda.png'); }
+.px-ico--gwiazdka { background-image: url('../icons/gwiazdka.png'); }
+/* Gwiazdka świąteczna, która migocze: pasek 4 klatek 64x16, klatki co 0.25 s (steps), bez animacji przy prefers-reduced-motion. */
+.px-ico--gwiazdka-migot { background-image: url('../icons/gwiazdka_migot.png'); background-size: 400% 100%; background-position: 0 0; animation: px-migot 1s steps(4) infinite; }
+@keyframes px-migot { from { background-position: 0 0; } to { background-position: 133.333% 0; } }
+@media (prefers-reduced-motion: reduce) { .px-ico--gwiazdka-migot { animation: none; } }
 .px-ico--zaspa { background-image: url('../icons/zaspa.png'); }
 .px-ico--awaria { background-image: url('../icons/awaria.png'); }
 .px-ico--zawal { background-image: url('../icons/zawal.png'); }

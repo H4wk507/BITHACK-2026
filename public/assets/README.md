@@ -97,6 +97,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
 | `gwiazda` | złota gwiazda | ⭐ ★ |
+| `gwiazdka` | świąteczna gwiazdka z fasetkami (logo NORMA); `gwiazdka_migot.png` = pasek 4 klatek 64×16, klasa `.px-ico--gwiazdka-migot` | ⭐ (święta) |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
 | `awaria` | pęknięte koło zębate | ⚙ |
 | `zawal` | spadające kamienie na kupce skał | 🪨 |
