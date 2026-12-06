@@ -443,8 +443,20 @@ export class Game {
     if (t > s.until) { m.stick = null; return; }
     const v = dt / (this.balance.moveStepMs * this.modifiers.moveCooldownMult);
     const wantX = s.x * v, wantY = s.y * v;
-    const [nx, ny] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, wantX, wantY, this.balance.elfRadius);
-    const got = (nx - p.px) * s.x + (ny - p.py) * s.y, want = wantX * s.x + wantY * s.y;
+    const r = this.balance.elfRadius;
+    let [nx, ny] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, wantX, wantY, r);
+    let got = (nx - p.px) * s.x + (ny - p.py) * s.y;
+    const want = wantX * s.x + wantY * s.y;
+    if (got < want * 0.25 && s.x !== 0 && s.y !== 0) {
+      // Skos prosto w róg budynku: wypchnięcie wprost do tyłu zatrzymałoby elfa na wierzchołku. Próbujemy samej osi x
+      // albo samej y (pełna prędkość) i bierzemy tę, która posuwa dalej – elf ześlizguje się z rogu (przy remisie oś x).
+      const len = Math.hypot(s.x, s.y) * v;
+      for (const [ax, ay] of [[Math.sign(s.x) * len, 0], [0, Math.sign(s.y) * len]] as const) {
+        const [qx, qy] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, ax, ay, r);
+        const g2 = (qx - p.px) * s.x + (qy - p.py) * s.y;
+        if (g2 > got + 1e-9) { nx = qx; ny = qy; got = g2; }
+      }
+    }
     p.px = nx; p.py = ny;
     p.facing = Math.abs(s.x) >= Math.abs(s.y) ? (s.x > 0 ? 'right' : 'left') : (s.y > 0 ? 'down' : 'up');
     if (want > 0 && got < want * 0.25 && t - m.lastBumpAt >= this.balance.stickBumpEveryMs / this.speed) { m.lastBumpAt = t; p.lastBumpAt = t; }
