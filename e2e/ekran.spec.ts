@@ -1550,3 +1550,96 @@ test('kupka prezentów przy pakowalni: izometryczny stos paczek rośnie z liczb�
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+  test(`pasek ciepła nad kotłownią ${vp.width}×${vp.height}: obrys, cień, płomyk, wypełnienie proporcjonalne do ciepła`, async ({ page, request }, testInfo) => {
+    const errors: string[] = [];
+    await admin(request, { cmd: 'reset' });
+    await page.setViewportSize(vp);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const inj = { heat: 100, color: '#ff5a36', show: false };
+    let kot = '';
+    await page.routeWebSocket('**/ws', (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => {
+        if (typeof m !== 'string') { ws.send(m); return; }
+        const msg = JSON.parse(m) as { t?: string; map?: { objects?: { id: string; type: string }[] }; state?: Record<string, unknown> };
+        if (msg.t === 'world' && msg.map) kot = msg.map.objects?.find((o) => o.type === 'kotlownia')?.id ?? kot;
+        if (msg.t === 'state' && msg.state) {
+          msg.state.weatherFx = 'none';
+          msg.state.overlays = inj.show ? [{ id: kot, bar: { value: inj.heat, max: 100, color: inj.color } }] : [];
+          ws.send(JSON.stringify(msg));
+        } else ws.send(m);
+      });
+    });
+    collectErrors(page, 'ekran', errors);
+    await page.goto('/host');
+    await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+    await page.addStyleTag({ content: '#center { display: none !important; }' });
+    expect(kot, 'kotłownia na mapie').not.toBe('');
+
+    // Plansza bez paska – do porównania cienia (ten sam piksel z paskiem ma być ciemniejszy).
+    await page.waitForTimeout(400);
+    await page.evaluate(() => {
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      (window as unknown as { base: ImageData }).base = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    });
+    inj.show = true;
+    type Bar = { x: number; y: number; w: number; h: number; u: number; frac: number; fillW: number; flame: boolean };
+    type Px = [number, number, number, number];
+    const look = () => page.evaluate(() => {
+      const b = (window as unknown as { __normaBars: () => Bar[] }).__normaBars()[0];
+      if (!b) return null;
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      const g = c.getContext('2d')!;
+      const at = (x: number, y: number): Px => [...g.getImageData(x, y, 1, 1).data] as Px;
+      const base = (window as unknown as { base: ImageData }).base;
+      const was = (x: number, y: number): Px => { const i = (y * base.width + x) * 4; return [base.data[i]!, base.data[i + 1]!, base.data[i + 2]!, 255]; };
+      const sx = b.x + b.w + b.u + Math.floor(b.u / 2), sy = b.y + b.h + b.u + Math.floor(b.u / 2); // róg cienia: prawo-dół za obrysem
+      const mid = b.y + Math.floor(b.h / 2);
+      // Długość wypełnienia z pikseli: od lewej krawędzi toru, dopóki kolor jest jasny (tor jest ciemny #2a1c0e).
+      let painted = 0;
+      for (let x = b.x; x < b.x + b.w; x++) { const [r, gg, bb] = at(x, mid); if (r + gg + bb > 200) painted = x - b.x + 1; }
+      return {
+        bar: b, painted,
+        outline: at(b.x - 1, mid), // obrys z lewej (u px)
+        shadow: at(sx, sy),
+        shadowRef: was(sx, sy), // ten sam piksel bez paska
+        top: at(b.x + 2 * b.u, b.y + Math.floor(b.u / 2)), // jasny wierzch wypełnienia
+        body: at(b.x + 2 * b.u, mid),
+        bottom: at(b.x + 2 * b.u, b.y + b.h - 1 - Math.floor(b.u / 2)), // ciemny spód wypełnienia
+        flame: at(b.x - 6 * b.u + Math.floor(b.u / 2), b.y + b.h - 3 * b.u + Math.floor(b.u / 2)),
+      };
+    });
+    const lum = (p: Px): number => p[0] + p[1] + p[2];
+    const results: Record<number, NonNullable<Awaited<ReturnType<typeof look>>>> = {};
+    for (const [heat, color] of [[100, '#ff5a36'], [50, '#ffb347'], [10, '#6ec6ff']] as const) {
+      inj.heat = heat; inj.color = color;
+      await expect.poll(async () => (await look())?.bar.frac).toBeCloseTo(heat / 100, 2);
+      const r = (await look())!;
+      results[heat] = r;
+      await shot(page, testInfo, `ekran-pasek-ciepla-${vp.width}-${heat}`);
+      // Zbliżenie paska (do obejrzenia): 4× wokół paska z płomykiem.
+      const dpr = await page.evaluate(() => devicePixelRatio);
+      await page.screenshot({ path: testInfo.outputPath(`pasek-${heat}.png`), clip: { x: (r.bar.x - 14 * r.bar.u) / dpr, y: (r.bar.y - 8 * r.bar.u) / dpr, width: (r.bar.w + 24 * r.bar.u) / dpr, height: (r.bar.h + 16 * r.bar.u) / dpr } });
+      await testInfo.attach(`pasek-${heat}`, { path: testInfo.outputPath(`pasek-${heat}.png`) });
+
+      expect(r.bar.u, 'piksel paska ≥ 2 px urządzenia').toBeGreaterThanOrEqual(2);
+      expect(r.bar.flame, 'płomyk przy pasku ciepła').toBe(true);
+      expect(lum(r.outline), 'ciemny obrys').toBeLessThan(80);
+      expect(lum(r.shadow), 'cień w prawo-dół ciemniejszy od tła').toBeLessThan(lum(r.shadowRef) * 0.75 + 1);
+      expect(Math.abs(r.painted - r.bar.w * heat / 100), 'wypełnienie proporcjonalne do ciepła').toBeLessThanOrEqual(r.bar.u * 3 + 1);
+      expect(lum(r.top), 'jasny wierzch wypełnienia').toBeGreaterThan(lum(r.body));
+      expect(lum(r.bottom), 'ciemny spód wypełnienia').toBeLessThan(lum(r.body));
+      expect(lum(r.flame), 'płomyk narysowany (jasny)').toBeGreaterThan(200);
+    }
+    expect(results[100]!.painted).toBeGreaterThan(results[50]!.painted);
+    expect(results[50]!.painted).toBeGreaterThan(results[10]!.painted);
+    // Kolor wg poziomu (z serwera): wysokie = czerwono-pomarańczowe, niskie = zimne niebieskie.
+    expect(results[100]!.body[0] - results[100]!.body[2], '100: ciepły').toBeGreaterThan(100);
+    expect(results[10]!.body[2] - results[10]!.body[0], '10: zimny').toBeGreaterThan(60);
+
+    expect(errors, 'błędy w przeglądarce').toEqual([]);
+    await admin(request, { cmd: 'reset' });
+  });
+}
