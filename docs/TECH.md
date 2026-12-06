@@ -24,8 +24,9 @@ src/
   shared/                 kod wspólny serwera i klientów (TYLKO typy, stałe, schematy zod)
     constants.ts          kolory, kierunki, role, poziomy logów
     protocol.ts           wszystkie wiadomości WebSocket + komendy admina (schematy zod → typy)
-    screens.ts            ekrany telefonu (dpad / choice / card / minigame), HUD, panel, nakładki, komunikaty
+    screens.ts            ekrany telefonu (dpad = joystick + AKCJA / choice / card / minigame), HUD, panel, nakładki, komunikaty
     map.ts                format mapy (schemat zod)
+    icons.ts              pikselowe ikony w tekstach: ICON_IDS, token `[[id]]`, icon(), splitIcons(), stripIcons()
   server/
     main.ts               start: gra + HTTP + WebSocket + tunel + QR
     http.ts               strony, /health, /log, /admin (tylko lokalnie), /debug
@@ -38,20 +39,29 @@ src/
       vars.ts             stan gry z typami: PlayerVars, GameVars + wartości domyślne
       events.ts           mapa zdarzeń gry z typami (wszystkie trafiają do dziennika meczu)
       balance.ts          WSZYSTKIE liczby
-      map.ts              wczytanie mapy, sprawdzenie osiągalności, generateMap (do zrobienia)
+      map.ts              wczytanie mapy, checkReachability, generateMap(seed, fallback) (do 50 prób, potem mapa zapasowa)
+      mapgen.ts           generator losowej mapy 14×14 (jedna próba: tryGenerateMap)
+      weather.ts          pogoda dnia: mróz / zamieć / odwilż (karty, mnożniki g.modifiers, przerębel, weatherFx)
+      hazards.ts          utrudnienia dnia: zaspa, awaria, zawał, ślizgawica (installHazards, plan dnia, takt z szyny zdarzeń)
       bots.ts             boty + BFS (nextStep)
       util.ts             RNG z seedem, szyna zdarzeń, plural()
       phases/             fazy: lobby, dzien, wieczor, werdykt, wigilia + _template.ts + index.ts (rejestr)
       stations/           stacje: kopalnia, kotlownia, pakowalnia, stos, dacza, zaspa + _template.ts + index.ts (rejestr)
   client/
-    common/net.ts         połączenie z powrotem, walidacja wiadomości, przechwytywanie błędów, token
-    host/                 ekran gry: main.ts (HUD, panel, komunikaty, klawisze, debug), render.ts (plansza), assets.ts
-    phone/                telefon: main.ts (profil, routing ekranów), screens/*, minigames/* (+ _template.ts, index.ts)
+    common/net.ts         połączenie z powrotem, walidacja wiadomości, przechwytywanie błędów, token, przeładowanie po nowej budowie (version.json)
+    common/icons.ts       tokeny `[[id]]` → <i class="px-ico"> w HTML (iconEl, appendIconText, setIconText)
+    host/                 ekran gry: main.ts (HUD, panel, komunikaty, klawisze, debug, wyrzucanie z lobby), render.ts (plansza), assets.ts,
+                          widgets.ts (pasek z kreskami, kolor ciepła, tabele paneli), weatherfx.ts (efekty pogody),
+                          sound.ts (muzyka bg.wav + syntezowane efekty Web Audio, M = wycisz)
+    phone/                telefon: main.ts (profil, routing ekranów, układ poziomy), screens/* (dpad.ts = joystick + AKCJA,
+                          stick.ts = logika 8 sektorów joysticka, choice, card, minigame), minigames/* (+ _template.ts, index.ts)
     admin/main.ts         panel admina
-public/                   host.html, join.html, admin.html, assets/ (PNG + manifest.json), build/ (generowane)
+public/                   host.html, join.html, admin.html, assets/ (PNG + manifest.json, icons/, music/bg.wav),
+                          assets/ui/ (pixel.css – wspólny styl pikselowy, fonts/, STYL.md), build/ (generowane, z version.json)
 content/map.json          mapa zapasowa
-test/                     engine, protocol, map, kontrakty, niezmienniki (*.test.ts), smoke.ts, helpers.ts (setup, scenario)
-e2e/                      gra.spec.ts, minigierki.spec.ts, harness/ (Playwright; konfiguracja: playwright.config.ts)
+test/                     <obszar>.test.ts (stacje, fazy, pogoda, mapa, boty, telefon, rdzeń), kontrakty, niezmienniki, bez-emoji,
+                          smoke.ts, helpers.ts (setup, scenario), wzorzec.ts / mutacje.ts (golden master, testy mutacyjne)
+e2e/                      gra, minigierki, minigierka-szyb, telefon, ekran, admin, rdzen (*.spec.ts), harness/ (Playwright: playwright.config.ts)
 tools/                    build-client.ts, dev.ts, sim.ts, sim-diff.ts, check-rules.ts, make-placeholders.ts, verify.sh, hooks/
 .github/workflows/ci.yml  CI na każdy PR (reguły, typy, testy, smoke, e2e, porównanie balansu)
 ```
@@ -66,6 +76,8 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 | stan gry (z typami) | `g.vars.<pole>` (GameVars), `p.vars.<pole>` (PlayerVars), `g.round` (numer dnia) |
 | mnożniki dnia (pogoda) | `g.modifiers.moveCooldownMult` (odstęp między krokami elfów; 1 = normalnie, zamieć 1,4), `.heatDecayMult` (spadek ciepła; mróz 1,5, odwilż 0,6), `.weatherFx` (efekt na TV); ustawia `weather.ts`, zerowane na starcie partii i w lobby |
 | pogoda (`weather.ts`) | `startDayWeather(g)` (faza „dzien”, `enter`), `drawWeatherCards(g)`, `pickRandomWeather(g, karty)`, `weatherCard(g, id)` (faza „wieczor”), `setWeather(g, id)` |
+| utrudnienia (`hazards.ts`) | `installHazards(g)` (faza „dzien”, `enter`; raz na grę, dalej przez szynę: `phase`, `positions`, `moved`, `object_removed`), `startHazard(g, id)`, `clearHazards(g, ogłoś)`; skutki w `g.vars` (`pakBrokenUntil`, `mineClosedUntil`, zaspy, `slizgawica`) |
+| ikony w tekstach | `icon('kilof')` z `src/shared/icons.ts` → token `[[kilof]]` w `toast`, `hud`, `panel`, ekranach telefonu; bez emoji (test `bez-emoji`) |
 | gracze | `g.elves()`, `g.spectators()`, `g.byId(id)`, `g.get(token)`; pola: `p.carry`, `p.score`, `p.slot`, `p.x/y`, `p.progress`, `p.role` |
 | punkty i statystyki | `g.addScore(p, delta, powód)`, `g.stat(p, 'klucz', ile)` (trafiają do podsumowania partii) |
 | zdarzenia | `g.emit('nazwa', dane)` (typ z `events.ts`), `g.bus.on('nazwa', fn)` |
@@ -75,10 +87,10 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 | minigierka | `g.startMinigame(p, obj, 'id', poziom)` → po weryfikacji serwera `station.minigameDone(g, p, obj)` |
 | komunikat na TV | `g.toast('tekst', 'info' \| 'warn' \| 'good')` |
 | fazy | `g.go('id')`, `g.skip()`, `g.currentPhase()`, `g.phase.id` |
-| ekran telefonu | `g.defaultDpad(p, podpowiedź)` (krzyżak z podpisem AKCJI ze stacji obok) |
+| ekran telefonu | `g.defaultDpad(p, podpowiedź)` (joystick + AKCJA z podpisem ze stacji obok) |
 
 **Weryfikacja minigierki przez serwer:** zgodny `attempt`, faza z akcją, brak pauzy, czas ≥ `balance.minigameMinMs`, gracz nadal obok stacji.
-Ruch krzyżakiem i koniec fazy przerywają minigierkę.
+Ruch (joystick), poślizg, zniknięcie stacji i koniec fazy przerywają minigierkę.
 
 ## 4. Kontrakty
 
@@ -105,8 +117,11 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 | Ciepło, stos, kupka, ulepszenia, pogoda | `GameVars` w `vars.ts` |
 | Worek, wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |
 | Minigierki lampy / szyb / wagonik / skała | `client/phone/minigames/*.ts` |
-| Losowa mapa | `map.ts` → `generateMap(seed, fallback)` |
-| Pogoda, utrudnienia | `src/server/game/weather.ts`, `src/server/game/hazards.ts` (nowe) + wpięcie w fazę „dzien” |
+| Losowa mapa | `map.ts` → `generateMap(seed, fallback)`, generator w `mapgen.ts` |
+| Pogoda, utrudnienia | `src/server/game/weather.ts`, `src/server/game/hazards.ts` (obszar `pogoda`), wpięte w `phases/dzien.ts` → `enter` |
+| Efekty pogody na TV | `HostState.weatherFx` → `client/host/weatherfx.ts` |
+| Joystick w 8 kierunkach | `client/phone/screens/stick.ts` (sektory → kierunki serwera), `dpad.ts` (dotyk, powtarzanie) |
+| Dźwięk i muzyka | `client/host/sound.ts` (efekty z różnicy kolejnych `HostState`) |
 | Lud wybiera pogodę | `phases/wieczor.ts` → `ludPhone()` + `choose()` z `p.role === 'lud'` |
 | Grafiki i podpisy budynków | `public/assets/` + `manifest.json` (`label`) |
 
@@ -119,9 +134,18 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
   a zmiany kontraktu proponują człowiekowi (AGENTS.md, zasada 5).
 - Każda zmiana zachowania ma test (AGENTS.md, „Testy”); `npm run rules` i CI to sprawdzają.
 
-## 7. Debugowanie
+## 7. Interfejs: styl pikselowy, ikony, przeładowanie
+
+- **`public/assets/ui/pixel.css`** – wspólny styl TV, telefonu i admina: tokeny kolorów (`--bg`, `--ink`, `--amber`…) z palety grafik,
+  fonty pikselowe (Pixelify Sans, Jersey 10; SIL OFL), komponenty `.px-btn`, `.px-panel`, `.px-ico` itd., tryb bazowy `body.px-ui`.
+  Opis i zasady: `public/assets/ui/STYL.md`. Minigierki nie importują spoza `types.ts` i `src/shared`, więc czytają tokeny z wartościami zapasowymi.
+- **Ikony zamiast emoji:** `public/assets/icons/*.png` (16×16), lista w `src/shared/icons.ts`. Teksty z serwera niosą tokeny `[[id]]`
+  (`docs/protocol.md`). `test/bez-emoji.test.ts` pilnuje, żeby emoji nie wróciły do kodu i stron.
+- **Przeładowanie po nowej budowie:** `public/build/version.json` + `net.ts` (`docs/protocol.md`, „Nowa wersja klientów”).
+
+## 8. Debugowanie
 
 Logi: konsola + `logs/game-*.log` (serwer, TV, telefony; wiadomości niezgodne z protokołem też). Dziennik partii: `logs/match-*.jsonl`,
-podsumowanie: `logs/summary-*.json`. `/admin`: stan na żywo, boty, pomijanie faz, teleport, punkty, prędkość, nowa mapa, zrzut ekranu.
+podsumowanie: `logs/summary-*.json`. `/admin`: stan na żywo, boty, pomijanie faz, teleport, punkty, wyrzucenie gracza z lobby, prędkość, nowa mapa, zrzut ekranu.
 `D` na TV: współrzędne i zablokowane pola. `SEED=123`, `SPEED=10`, `DEBUG=1`, `/join?debug`.
 Każda partia startuje na nowej mapie z seeda partii; `MAP=fallback` = zawsze `content/map.json` (smoke, e2e, CI).
