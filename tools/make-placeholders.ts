@@ -133,12 +133,45 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   img.rect(7, 22, 4, 4, '#FFB347'); img.rect(20, 26, 4, 7, '#3A1A14');
   img.outline('#1E120A'); sprites['objects/dacza.png'] = img;
 }
-{ // przedmioty nad głową 8x8
-  const coal = new Img(8, 8); coal.poly([[1, 6], [3, 1], [6, 2], [7, 6], [4, 7]], '#2B2B2B'); coal.set(3, 3, '#5B5F66'); coal.outline('#000000');
-  sprites['items/coal.png'] = coal;
-  const gift = new Img(8, 8); gift.rect(1, 2, 6, 5, '#D7263D'); gift.rect(3, 2, 2, 5, '#FFD34D'); gift.rect(1, 4, 6, 1, '#FFD34D');
-  gift.set(2, 1, '#FFD34D'); gift.set(5, 1, '#FFD34D'); gift.outline('#3A0A10');
+{ // przedmioty nad głową: małe izometryczne bryły 14×14, anchor = dolny róg bryły (stoi na głowie albo na ziemi)
+  const grid = (img: Img, rows: string[], pal: Record<string, string>): void => rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = pal[r[x]!]; if (c) img.set(x, y, c); } });
+  // Prezent: czerwone pudełko (góra jasna T, lewa L, prawa ciemna R), złota wstążka na krzyż przez górę (g) i w dół ścian (y/o), kokarda (B/b).
+  const gift = new Img(14, 14);
+  grid(gift, [
+    '..............',
+    '..............',
+    '....BB..BB....',
+    '....BbBBbB....',
+    '...ggTbbTgg...',
+    '.TTTTggggTTTT.',
+    '.TTTTggggTTTT.',
+    '.LLggTTTTggRR.',
+    '.LLyyTTTTooRR.',
+    '.LLyyLLRRooRR.',
+    '.LLyyLLRRooRR.',
+    '...yyLLRRoo...',
+    '.....LLRR.....',
+  ], { T: '#EE6A4E', L: '#C8372D', R: '#7A1F19', g: '#FFD34D', y: '#FFB000', o: '#B07A00', B: '#FFD34D', b: '#B07A00' });
+  gift.outline('#140D06');
   sprites['items/gift.png'] = gift;
+  // Węgiel: bryłka w tym samym stylu (jaśniejsza góra, ciemne boki, błysk w).
+  const coal = new Img(14, 14);
+  grid(coal, [
+    '..............',
+    '..............',
+    '..............',
+    '..............',
+    '..............',
+    '.....aaT......',
+    '...aaTwTTT....',
+    '..LaTTTTTTTR..',
+    '.LLLTTTTTRRRR.',
+    '.LLLLLTRRRRRR.',
+    '..LLLLLRRRRR..',
+    '....LLLRRR....',
+  ], { a: '#6B6F78', T: '#4A4E56', w: '#C9D6E3', L: '#2B2B2B', R: '#14141A' });
+  coal.outline('#000000');
+  sprites['items/coal.png'] = coal;
 }
 
 { // elf 16x24, stopy w (8, 23). Magenta #FF00FF = kolor gracza, #B400B4 = cień koloru gracza.

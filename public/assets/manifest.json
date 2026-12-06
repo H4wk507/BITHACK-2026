@@ -107,15 +107,15 @@
     "item.coal": {
       "file": "items/coal.png",
       "anchor": [
-        4,
-        8
+        7,
+        12
       ]
     },
     "item.gift": {
       "file": "items/gift.png",
       "anchor": [
-        4,
-        8
+        7,
+        13
       ]
     },
     "ground.przerebel": {
