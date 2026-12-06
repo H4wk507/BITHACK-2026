@@ -36,6 +36,9 @@ const STEP_MS = 150;
 const SLIDE_TILE_MS = 85;   // poślizg (ślizgawica): szybciej niż chód, bez kołysania
 const MAX_SLIDE = 3;        // krok + 2 pola poślizgu (balance.slideTiles) – dłuższy skok = teleport, bez animacji
 const WALK_GRACE_MS = 70;   // kolejny krok w tym czasie po dojściu = chód trwa dalej (bez zerowania kołysania)
+// Ruch ciągły (docs/decisions/tech/2026-12-06-swobodny-ruch.md): serwer przysyła pozycję fx/fy 20×/s, TV jedzie od
+// rysowanej pozycji do nowej ze stałą prędkością w czasie trochę dłuższym niż odstęp stanów – bez przystanków przy drganiu sieci.
+const SNAPSHOT_MS = 60;
 const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
 const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
 
@@ -640,12 +643,17 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     for (const p of state.players) {
       seen.add(p.id);
       let a = anim.get(p.id);
+      // Pozycja do narysowania: ciągła z serwera (fx/fy), a bez niej – pole (podglądy sceny).
+      const px = p.fx ?? p.x, py = p.fy ?? p.y;
       if (!a) {
-        a = { rx: p.x, ry: p.y, fx: p.x, fy: p.y, tx: p.x, ty: p.y, t0: now, dur: 0, walkAt: now, slide: false,
+        a = { rx: px, ry: py, fx: px, fy: py, tx: px, ty: py, t0: now, dur: 0, walkAt: now, slide: false,
           actSrc: p.lastActionAt, bumpSrc: p.lastBumpAt, actAt: -1e9, bumpAt: -1e9 };
         anim.set(p.id, a);
       }
-      if (p.x !== a.tx || p.y !== a.ty) retarget(a, p, now);
+      if (px !== a.tx || py !== a.ty) {
+        if (p.fx !== undefined && p.fy !== undefined) follow(a, px, py, now);
+        else retarget(a, p, now);
+      }
       const u = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1;
       a.rx = a.fx + (a.tx - a.fx) * u; a.ry = a.fy + (a.ty - a.fy) * u;
       if (p.lastActionAt !== a.actSrc) { a.actSrc = p.lastActionAt; a.actAt = now; }
@@ -696,6 +704,22 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       a.fx = a.rx = p.x; a.fy = a.ry = p.y; a.dur = 0; a.slide = false;
     }
     a.tx = p.x; a.ty = p.y; a.t0 = now;
+  }
+
+  /**
+   * Nowa pozycja ciągła z serwera: odcinek od obecnej rysowanej pozycji w SNAPSHOT_MS (chód z kołysaniem trwa, dopóki
+   * przychodzą zmiany). Skok dalej niż MAX_SLIDE + 1 pól (teleport, nowa partia) = od razu na miejscu.
+   */
+  function follow(a: Anim, x: number, y: number, now: number): void {
+    const dist = Math.hypot(x - a.rx, y - a.ry);
+    if (dist > MAX_SLIDE + 1) { a.fx = a.rx = x; a.fy = a.ry = y; a.dur = 0; }
+    else {
+      const walkingOn = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
+      if (!walkingOn) a.walkAt = now;
+      a.fx = a.rx; a.fy = a.ry; a.dur = SNAPSHOT_MS;
+    }
+    a.slide = false;
+    a.tx = x; a.ty = y; a.t0 = now;
   }
 
   window.addEventListener('resize', resize);
