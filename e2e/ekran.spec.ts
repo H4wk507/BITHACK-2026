@@ -1049,7 +1049,7 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
   await page.route('**/assets/manifest.json*', async (route) => {
     const res = await route.fetch();
     const m = (await res.json()) as { sprites: Record<string, Record<string, unknown>> };
-    m.sprites.kotlownia = { ...m.sprites.kotlownia, frames: 4, fps: 8 };
+    m.sprites.kotlownia = { ...m.sprites.kotlownia, file: 'objects/kotlownia.png', anchor: [32, 56], frames: 4, fps: 8 };
     m.sprites.pakowalnia = { ...m.sprites.pakowalnia, frames: 4 };
     await route.fulfill({ response: res, json: m });
   });
