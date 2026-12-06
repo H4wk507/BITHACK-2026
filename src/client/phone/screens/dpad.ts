@@ -13,6 +13,11 @@ import { DEAD, DIR_SECTOR, sectorAngle, sectorVector, stickSector } from './stic
 
 /** Ponawianie wychylenia: serwer uznaje joystick za puszczony po balance.stickTimeoutMs (500 ms) bez wiadomości. */
 const REPEAT_MS = 100;
+/**
+ * Najkrótsze pchnięcie: puszczenie wcześniej (tapnięcie strzałki) wysyła stop dopiero po tylu ms od wychylenia –
+ * inaczej `stick` i `(0, 0)` trafiłyby w ten sam takt serwera i elf by nie drgnął. 150 ms = ok. 1 pole (moveStepMs).
+ */
+const MIN_PUSH_MS = 150;
 
 // ------------------------------------------------------------------ piksele
 const C_BASE = '#1f150b', C_RING = '#3a2a18', C_EDGE = '#000000', C_ARROW = '#5a4126', C_DOT = '#2a1c0e';
@@ -135,6 +140,8 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
   /** Sektor gałki (0…7, stick.ts) – wysyłany jako wektor w osiach mapy, ponawiany co REPEAT_MS. */
   let sector: number | null = null;
   let timer = 0;
+  let stopTimer = 0;
+  let pushedAt = 0;
   const fire = (): void => {
     if (sector === null) return;
     const [x, y] = sectorVector(sector);
@@ -144,12 +151,19 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
     if (s === sector) return;
     sector = s;
     clearInterval(timer);
+    clearTimeout(stopTimer);
     lit = s;
     drawBase(baseCv, view.n, lit, me);
     base.classList.toggle('on', s !== null);
     base.dataset.sector = s === null ? '' : String(s);
-    if (s === null) { client.send({ t: 'stick', x: 0, y: 0 }); return; }
+    if (s === null) {
+      const stop = (): void => { client.send({ t: 'stick', x: 0, y: 0 }); };
+      const wait = pushedAt + MIN_PUSH_MS - performance.now();
+      if (wait > 0) stopTimer = window.setTimeout(stop, wait); else stop();
+      return;
+    }
     buzz(8);
+    pushedAt = performance.now();
     fire();
     timer = window.setInterval(fire, REPEAT_MS);
   };
