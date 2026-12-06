@@ -93,7 +93,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `uwaga` | żółty trójkąt z wykrzyknikiem | ⚠ |
 | `muzyka` | dwie nuty | 🎵 🎶 |
 | `ok` | zielony „ptaszek” | ✓ ✔ ✅ |
-| `radio` | drewniane radio z anteną (komunikaty Partii) | 📻 |
+| `radio` | drewniane radio z anteną (komunikaty radia) | 📻 |
 | `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
 | `gwiazda` | złota gwiazda | ⭐ ★ |
