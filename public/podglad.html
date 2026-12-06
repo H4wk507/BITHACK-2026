@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORMA · podgląd grafik</title>
+<link rel="stylesheet" href="assets/ui/pixel.css">
+<style>
+  /* Podgląd grafik (dev, tylko lokalnie): styl pikselowy z assets/ui/pixel.css (STYL.md), kolory z tokenów. */
+  :root { --mono: ui-monospace, Menlo, Consolas, monospace; --check-a: #2A1C0E; --check-b: #3A2A18; }
+  html { background: var(--bg); }
+  body.px-ui { font-size: 16px; line-height: 1.35; margin: 0; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 8px 16px;
+    background: var(--bg-2); border-bottom: var(--px-bw) solid var(--black); box-shadow: 0 var(--px) 0 var(--amber); }
+  header .px-title { font-size: 32px; }
+  .seg { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .seg > span { color: var(--dim); }
+  .px-btn--sm { min-height: 32px; font-size: 20px; padding: 0 10px; }
+  #live { margin-left: auto; color: var(--dim); font-size: 16px; }
+  #live::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--green); border: 2px solid var(--black); vertical-align: 0; animation: blink 2s steps(2) infinite; }
+  #live.is-hot { color: var(--amber); }
+  @keyframes blink { 50% { background: var(--bg-3); } }
+  #err { margin: 12px 16px 0; padding: 8px 12px; background: var(--red-dark); border: var(--px-bw) solid var(--red); box-shadow: var(--px-shadow); font: 14px/1.4 var(--mono); }
+  .bar { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; padding: 12px 16px; }
+  .hint { color: var(--dim); font-size: 14px; }
+  /* tła: TV, jasne, szachownica (przezroczystość) */
+  [data-bg="szachownica"] { background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0 / 16px 16px; }
+  [data-bg="tv"] { background: #121C30; }
+  [data-bg="jasne"] { background: var(--ink); }
+  #mapWrap { width: fit-content; max-width: calc(100% - 32px); margin: 0 16px 16px; overflow: auto; border: var(--px-bw) solid var(--black); box-shadow: var(--px-shadow); max-height: calc(100vh - 170px); }
+  #mapa { display: block; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; padding: 4px 16px 24px; align-items: start; background: none !important; }
+  .card { padding: 0 0 8px; min-width: 0; }
+  .card.is-warn { border-color: var(--amber); }
+  .card.is-err { border-color: var(--red); }
+  .card__head { display: flex; gap: 6px; align-items: center; margin: 0; padding: 2px 10px; font-size: 20px; text-transform: none; overflow-wrap: anywhere; }
+  .card.is-warn > .card__head { background: var(--amber); color: var(--bg); }
+  .card.is-err > .card__head { background: var(--red); color: var(--ink); }
+  .card__head > span:first-child { flex: 1; }
+  .card__head .px-badge { font-size: 14px; }
+  .card__stage { display: flex; align-items: center; justify-content: center; min-height: 96px; margin: 8px 10px; padding: 8px; overflow: auto; border: 2px solid var(--black); }
+  #cards[data-bg="szachownica"] .card__stage { background: repeating-conic-gradient(var(--check-a) 0 25%, var(--check-b) 0 50%) 0 0 / 16px 16px; }
+  #cards[data-bg="tv"] .card__stage { background: #121C30; }
+  #cards[data-bg="jasne"] .card__stage { background: var(--ink); }
+  .card__img { display: block; flex: none; }
+  .card__meta { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; margin: 0 10px; font: 13px/1.5 var(--mono); }
+  .card__meta dt { color: var(--dim); }
+  .card__meta dd { margin: 0; overflow-wrap: anywhere; }
+  .card__meta b { color: var(--amber); font-weight: normal; }
+  .card__warn { list-style: none; margin: 6px 10px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .card__warn .px-badge { font: 13px/1.4 var(--mono); padding: 2px 6px; white-space: normal; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+  #colors .px-swatch { width: 28px; height: 28px; padding: 0; cursor: pointer; }
+  #colors .px-swatch.is-sel { outline: var(--px) solid var(--ink); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body class="px-ui">
+<header>
+  <span class="px-title px-title--sm">NORMA · podgląd grafik</span>
+  <span class="seg" id="tabs"><button class="px-btn px-btn--sm" data-v="mapa"><i class="px-ico px-ico--mapa" aria-hidden="true"></i> mapa</button><button class="px-btn px-btn--sm" data-v="galeria"><i class="px-ico px-ico--gwiazda" aria-hidden="true"></i> galeria</button></span>
+  <span id="live" title="Strona co sekundę sprawdza pliki w public/assets: zapis PNG lub manifest.json odświeża podgląd.">na żywo: zapisz PNG, a podgląd się odświeży</span>
+</header>
+<div id="err" hidden></div>
+
+<section id="tabMapa">
+  <div class="bar">
+    <span class="seg" id="mapScale"><span>skala</span><button class="px-btn px-btn--sm px-btn--alt" data-v="1">1×</button><button class="px-btn px-btn--sm px-btn--alt" data-v="2">2×</button><button class="px-btn px-btn--sm px-btn--alt" data-v="3">3×</button></span>
+    <span class="seg" id="mapBg"><span>tło</span><button class="px-btn px-btn--sm px-btn--alt" data-v="tv">TV</button><button class="px-btn px-btn--sm px-btn--alt" data-v="jasne">jasne</button><button class="px-btn px-btn--sm px-btn--alt" data-v="szachownica">przezroczyste</button></span>
+    <span class="seg"><button class="px-btn px-btn--sm px-btn--alt" id="grid">siatka pól</button></span>
+    <span class="hint">Prawdziwy renderer TV, sztuczna plansza: każdy budynek i wariant, stos 0–3, dacze 4 kolorów i wolna, elfy w 4 kolorach w obie strony.</span>
+  </div>
+  <div id="mapWrap" data-bg="tv"><canvas id="mapa"></canvas></div>
+</section>
+
+<section id="tabGaleria" hidden>
+  <div class="bar">
+    <span class="seg" id="galScale"><span>skala</span><button class="px-btn px-btn--sm px-btn--alt" data-v="1">1×</button><button class="px-btn px-btn--sm px-btn--alt" data-v="2">2×</button><button class="px-btn px-btn--sm px-btn--alt" data-v="3">3×</button><button class="px-btn px-btn--sm px-btn--alt" data-v="4">4×</button></span>
+    <span class="seg" id="galBg"><span>tło</span><button class="px-btn px-btn--sm px-btn--alt" data-v="tv">TV</button><button class="px-btn px-btn--sm px-btn--alt" data-v="jasne">jasne</button><button class="px-btn px-btn--sm px-btn--alt" data-v="szachownica">przezroczyste</button></span>
+    <span class="seg" id="colors"><span>kolor gracza</span></span>
+    <span class="seg"><button class="px-btn px-btn--sm is-sel" id="play"><i class="px-ico px-ico--pauza" aria-hidden="true"></i> pauza</button><button class="px-btn px-btn--sm px-btn--alt" id="step">klatka +1</button></span>
+    <span class="hint" id="galSummary"></span>
+  </div>
+  <div id="cards"></div>
+</section>
+<script type="module" src="build/podglad.js"></script>
+</body>
+</html>

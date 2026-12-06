@@ -11,6 +11,17 @@ Wszystko tutaj to **proste grafiki zastępcze**. Przemalowujecie je w LibreSprit
 - **Magenta** `#FF00FF` (cień `#B400B4`) = kolor gracza: gra podmienia ją na kolor elfa (elf, dach daczy).
 - Paleta: `_paleta.gpl` (LibreSprite: menu palety → Load Palette). Trzymajcie się jej, żeby było spójnie.
 
+## Podgląd: http://localhost:8788/podglad
+
+Strona dla grafików (tylko z komputera, na którym działa serwer – jak `/admin`), **bez startu gry**:
+
+- **Mapa** – prawdziwy renderer TV na sztucznej planszy z każdym budynkiem i wariantem (`_kilof`, `_piec`, `_tasma`, `_awaria`), stosem 0–3,
+  daczami w 4 kolorach + wolną, zaspami, ślizgawicą, lodem, przeręblem, skałą, drogą i elfami w 4 kolorach patrzącymi w obie strony
+  (z węglem, prezentem, kilofem nad głową, paskiem). Skala 1×/2×/3× (1× = piksel w piksel), tło, siatka pól.
+- **Galeria** – karta na każdy wpis z `manifest.json`: plik, rozmiar, anchor (czerwona kropka), klatki/fps, podgląd w kolorze gracza,
+  graj/pauza/klatka +1 i ostrzeżenia: brak pliku, pasek niepodzielny przez `frames`, `tint` bez magenty, nietypowe płótno.
+- **Na żywo** – zapisz PNG albo `manifest.json` w LibreSprite, a podgląd odświeży się sam w ~1 s.
+
 ## Rozmiary
 
 | Co | Pliki | Płótno | anchor |

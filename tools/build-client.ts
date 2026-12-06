@@ -1,4 +1,4 @@
-// Buduje klientów (TV, telefon, admin) z src/client do public/build. Flaga --watch: przebudowa przy zmianie.
+// Buduje klientów (TV, telefon, admin, podgląd grafik) z src/client do public/build. Flaga --watch: przebudowa przy zmianie.
 import fs from 'node:fs';
 import * as esbuild from 'esbuild';
 
@@ -17,7 +17,7 @@ const writeVersion: esbuild.Plugin = {
 
 const watch = process.argv.includes('--watch');
 const options: esbuild.BuildOptions = {
-  entryPoints: { host: 'src/client/host/main.ts', phone: 'src/client/phone/main.ts', admin: 'src/client/admin/main.ts' },
+  entryPoints: { host: 'src/client/host/main.ts', phone: 'src/client/phone/main.ts', admin: 'src/client/admin/main.ts', podglad: 'src/client/admin/podglad.ts' },
   outdir: 'public/build',
   bundle: true,
   format: 'esm',
