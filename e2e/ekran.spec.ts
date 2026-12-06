@@ -1082,3 +1082,49 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
   expect((await serverErrors(request, since)).filter((e) => !/nie dzieli się/.test(e)), 'inne błędy w logu serwera').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('logo NORMA: gwiazdki po obu stronach, całość wyśrodkowana w panelu bocznym, kreski pod spodem na całą szerokość', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  collectErrors(page, 'ekran', errors);
+  await admin(request, { cmd: 'reset' });
+  for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(vp);
+    await page.goto('/host');
+    await page.evaluate(() => document.fonts.ready);
+    const logo = page.locator('aside h1');
+    await expect(logo).toHaveText('NORMA');
+    const stars = logo.locator('.px-ico--gwiazdka-migot');
+    await expect(stars).toHaveCount(2);
+    for (const s of await stars.all()) await expect(s).toBeVisible();
+    // Gwiazdka naprawdę ma obrazek (pasek 4 klatek 16x16), a nie pusty kwadrat.
+    expect(await stars.first().evaluate(async (el) => {
+      const url = /url\("?([^")]+)"?\)/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? '';
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img.naturalWidth;
+    }), 'pasek gwiazdki wczytany').toBe(64);
+
+    const l = await box(stars.nth(0)), r = await box(stars.nth(1)), text = await box(logo.locator('.t'));
+    expect(l.x + l.width, `${vp.width}: lewa gwiazdka przed napisem`).toBeLessThanOrEqual(text.x);
+    expect(r.x, `${vp.width}: prawa gwiazdka za napisem`).toBeGreaterThanOrEqual(text.x + text.width - 4);
+    expect(l.height, `${vp.width}: gwiazdka co najmniej 2x ikona`).toBeGreaterThanOrEqual(32);
+    for (const s of [l, r]) expect(Math.abs(s.y + s.height / 2 - (text.y + text.height / 2)), `${vp.width}: gwiazdka na wysokości napisu`).toBeLessThanOrEqual(6);
+
+    // Wyśrodkowanie: odstęp blok logo ↔ brzeg treści panelu po lewej i po prawej prawie równy.
+    const inner = await page.locator('aside').evaluate((el) => {
+      const b = el.getBoundingClientRect(), c = getComputedStyle(el);
+      return { left: b.left + el.clientLeft + parseFloat(c.paddingLeft), right: b.left + el.clientLeft + el.clientWidth - parseFloat(c.paddingRight) };
+    });
+    const gapL = l.x - inner.left, gapR = inner.right - (r.x + r.width);
+    expect(gapL, `${vp.width}: miejsce po lewej`).toBeGreaterThan(0);
+    expect(Math.abs(gapL - gapR), `${vp.width}: logo wyśrodkowane (lewo ${gapL.toFixed(1)}, prawo ${gapR.toFixed(1)})`).toBeLessThanOrEqual(3);
+
+    // Kreskowana linia pod logo zostaje: nagłówek na całą szerokość, a linia niżej niż gwiazdki i napis.
+    const h1 = await box(logo);
+    expect(h1.width, `${vp.width}: nagłówek na całą szerokość`).toBeGreaterThanOrEqual(inner.right - inner.left - 1);
+    expect(h1.y + h1.height, `${vp.width}: linia pod gwiazdkami`).toBeGreaterThan(Math.max(l.y + l.height, text.y + text.height) + 4);
+    await shot(page, testInfo, `ekran-logo-${vp.width}`);
+  }
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});

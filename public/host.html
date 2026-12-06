@@ -33,6 +33,12 @@
     display:flex; flex-direction:column; gap:12px; overflow:auto; }
   h1 { margin:0; font-size:44px; }
   h1::after { content:''; display:block; height:4px; margin-top:10px; background:repeating-linear-gradient(90deg, var(--amber) 0 12px, transparent 12px 16px); }
+  /* Logo: gwiazdka | NORMA | gwiazdka, wyśrodkowane w kolumnie; kreskowana linia (::after) na całą szerokość pod spodem.
+   * Gwiazdki 32 px = ikona 16x16 w skali 2 (całkowita – ostre piksele). Ujemny margines znosi odstęp liter po ostatnim „A”. */
+  #logo { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; column-gap:12px; }
+  #logo::after { flex-basis:100%; }
+  #logo .px-ico { width:32px; height:32px; }
+  #logo .t { margin-right:-.08em; }
   .muted { color:var(--dim); font-size:16px; line-height:1.3; }
   .ok { color:var(--ok); font-size:16px; font-weight:bold; }
   #qr { background:#FFF6E5; padding:8px; border:4px solid var(--k); box-shadow:inset 0 0 0 3px var(--amber), var(--shadow); }
@@ -171,7 +177,7 @@
     <pre id="debug"></pre>
   </div>
   <aside>
-    <h1 class="px-title">NORMA</h1>
+    <h1 class="px-title" id="logo"><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i><span class="t">NORMA</span><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i></h1>
     <div class="muted">Zeskanuj kod telefonem</div>
     <div id="qr"></div>
     <div id="url">…</div>
