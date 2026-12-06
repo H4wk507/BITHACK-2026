@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { MapDataSchema, type MapData } from '../src/shared/map.ts';
 import { Game } from '../src/server/game/game.ts';
 import { generateMap, checkReachability } from '../src/server/game/map.ts';
-import { randomMapFromEnv } from '../src/server/config.ts';
+import { mapFileFromEnv, randomMapFromEnv } from '../src/server/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PHASE_IDS, STATION_TYPES } from '../src/server/game/ids.ts';
@@ -59,6 +59,13 @@ test('B2: ten sam seed = ta sama mapa (też z prawdziwym generatorem)', () => {
   c.start(); d.start();
   assert.deepEqual(c.map, d.map);
   assert.deepEqual(checkReachability(c.map), [], 'mapa partii jest grywalna');
+});
+
+test('MAP=pokaz = stała mapa pokazowa content/pokaz.json, bez losowania; domyślnie bez zmian', () => {
+  assert.equal(randomMapFromEnv({ MAP: 'pokaz' }), false);
+  assert.ok(mapFileFromEnv({ MAP: 'pokaz' }).endsWith(path.join('content', 'pokaz.json')));
+  assert.ok(mapFileFromEnv({}).endsWith(path.join('content', 'map.json')));
+  assert.ok(mapFileFromEnv({ MAP: 'fallback' }).endsWith(path.join('content', 'map.json')));
 });
 
 test('B2: MAP=fallback = stała mapa content/map.json w każdej partii', () => {

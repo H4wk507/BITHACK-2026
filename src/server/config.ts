@@ -7,16 +7,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const env = process.env;
 const num = (v: string | undefined): number | null => (v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
-/** Losowa mapa na partię, chyba że MAP=fallback. SEED jej nie wyłącza: ten sam SEED = te same mapy kolejnych partii. */
+/** Losowa mapa na partię, chyba że MAP=fallback albo MAP=pokaz. SEED jej nie wyłącza: ten sam SEED = te same mapy kolejnych partii. */
 export function randomMapFromEnv(e: NodeJS.ProcessEnv): boolean {
-  return e.MAP !== 'fallback';
+  return e.MAP !== 'fallback' && e.MAP !== 'pokaz';
+}
+
+/** Plik stałej mapy: MAP=pokaz = mapa pokazowa content/pokaz.json (prezentacja na TV), inaczej mapa zapasowa content/map.json. */
+export function mapFileFromEnv(e: NodeJS.ProcessEnv): string {
+  return path.join(ROOT, 'content', e.MAP === 'pokaz' ? 'pokaz.json' : 'map.json');
 }
 
 export const config = {
   root: ROOT,
   publicDir: path.join(ROOT, 'public'),
   logDir: path.join(ROOT, 'logs'),
-  mapFile: path.join(ROOT, 'content', 'map.json'),
+  mapFile: mapFileFromEnv(env),
 
   port: num(env.PORT) ?? 8788,
   hostIp: env.HOST_IP || null,
@@ -28,7 +33,7 @@ export const config = {
   /** SPEED=10 przyspiesza czas gry (smoke testy), SEED=123 wymusza losowanie. */
   speed: num(env.SPEED) ?? 1,
   seed: num(env.SEED),
-  /** Każda partia na nowej mapie z seeda partii (B2). MAP=fallback = zawsze content/map.json (smoke, e2e, CI). */
+  /** Każda partia na nowej mapie z seeda partii (B2). MAP=fallback = zawsze content/map.json (smoke, e2e, CI), MAP=pokaz = zawsze content/pokaz.json. */
   randomMap: randomMapFromEnv(env),
   debug: Boolean(env.DEBUG),
 
