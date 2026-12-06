@@ -1,6 +1,6 @@
 # NORMA: koncepcja w 2 minuty
 
-**BITHACK 2026**, game jam 24 h, temat: **„Wszystko ma swoją cenę”**.
+**BIT Festiwal 2026**, game jam 24 h, temat: **„Wszystko ma swoją cenę”**.
 Oddanie: publiczne repo + prezentacja (formularz do 6.12.2026, 11:15), pokaz przed jury 7 min.
 
 ## O co chodzi

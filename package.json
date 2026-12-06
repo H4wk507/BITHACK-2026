@@ -2,7 +2,7 @@
   "name": "norma",
   "version": "0.1.0",
   "private": true,
-  "description": "NORMA: gra imprezowa w przeglądarce, telefony jako kontrolery (BITHACK 2026)",
+  "description": "NORMA: gra imprezowa w przeglądarce, telefony jako kontrolery (BIT Festiwal 2026)",
   "type": "module",
   "scripts": {
     "build": "tsx tools/build-client.ts",
