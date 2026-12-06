@@ -34,8 +34,16 @@ export interface Player {
   disconnectedAt: number | null;
   rtt: number | null;
   // --- na mapie (tylko elfy)
+  /** Pole, na którym stoi elf (logika gry: sąsiedztwo, stacje, zdarzenia) = floor(px, py). */
   x: number;
   y: number;
+  /**
+   * Pozycja ciągła środka elfa (pola, ułamki): pole (x, y) to [x, x+1) × [y, y+1), środek pola = x + 0,5.
+   * Zmienia ją tylko rdzeń (takt ruchu). Kod, który ustawia x/y wprost (teleport, poślizg, testy), nie musi jej ruszać:
+   * rdzeń dociąga elfa do środka nowego pola.
+   */
+  px: number;
+  py: number;
   facing: Dir;
   carry: ItemId | null;
   /** Pasek nad głową 0..1 (np. postęp pracy) albo null. */

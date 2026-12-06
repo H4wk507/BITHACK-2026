@@ -12,7 +12,7 @@ import { isStationType, type PhaseId } from './ids.ts';
 import { PHASES } from './phases/index.ts';
 import { STATIONS } from './stations/index.ts';
 import type { ChooseResult, PhaseDef, Player, StationDef } from './types.ts';
-import { Bus, createRng, tileKey, type Rng } from './util.ts';
+import { Bus, createRng, moveCircle, tileKey, type Rng } from './util.ts';
 import { defaultGameVars, defaultPlayerVars, type GameVars } from './vars.ts';
 import { tickBot } from './bots.ts';
 
@@ -40,6 +40,19 @@ export interface GameModifiers {
 export const defaultModifiers = (): GameModifiers => ({ moveCooldownMult: 1, heatDecayMult: 1, weatherFx: 'none' });
 
 export type MoveResult = 'moved' | 'bump' | 'too_fast' | 'not_joined' | 'locked';
+export type StickResult = 'ok' | 'not_joined' | 'locked';
+
+/** Stan ruchu ciągłego elfa (tylko rdzeń). */
+interface Motion {
+  /** Wychylenie joysticka w osiach mapy (|v| ≤ 1) i do kiedy obowiązuje (zegar gry). */
+  stick: { x: number; y: number; until: number } | null;
+  /** Pole, które takt ruchu ostatnio uznał za pole elfa; inne p.x/p.y = ktoś je ustawił (krok, poślizg, teleport, test). */
+  tx: number;
+  ty: number;
+  /** Elf dojeżdża do środka pola (p.x, p.y) po prostej (krok `move`, poślizg) – joystick czeka. Pola na ms gry. */
+  glide: number | null;
+  lastBumpAt: number;
+}
 export type ActionResult = 'station' | 'none' | 'locked' | 'not_joined' | 'busy';
 export type ProfileResult = { player: Player; created: boolean } | { error: { code: string; msg: string } };
 
@@ -85,6 +98,7 @@ export class Game {
   private toasts: (Toast & { until: number })[] = [];
   private toastSeq = 0;
   private posAcc = 0;
+  private readonly motion = new WeakMap<Player, Motion>();
 
   constructor(opts: GameOptions) {
     this.balance = opts.balance ?? BALANCE;
@@ -282,17 +296,17 @@ export class Game {
     const t = this.now();
     return {
       id: Math.random().toString(36).slice(2, 8), token, nick, color, role, slot, isBot, connected: true, disconnectedAt: null, rtt: null,
-      x: pos[0], y: pos[1], facing: 'down', carry: null, progress: null, minigame: null,
+      x: pos[0], y: pos[1], px: pos[0] + 0.5, py: pos[1] + 0.5, facing: 'down', carry: null, progress: null, minigame: null,
       score: 0, stats: {}, vars: defaultPlayerVars(), lastMoveAt: 0, lastActionAt: 0, lastBumpAt: 0, lastActiveAt: t,
     };
   }
 
   private changeRole(p: Player, role: Role): void {
     p.role = role;
-    if (role === 'lud') { p.slot = null; p.x = -1; p.y = -1; p.carry = null; p.minigame = null; return; }
+    if (role === 'lud') { p.slot = null; this.place(p, -1, -1); p.carry = null; p.minigame = null; return; }
     p.slot = this.freeSlot();
     const sp = this.freeSpawn();
-    if (sp) { p.x = sp[0]; p.y = sp[1]; }
+    if (sp) this.place(p, sp[0], sp[1]);
   }
 
   setConnected(token: string, connected: boolean): void {
@@ -321,6 +335,10 @@ export class Game {
 
   // ================================================================ wejście graczy
 
+  /**
+   * Krok o jedno pole (boty, starsze telefony, testy): pole zmienia się od razu (jak dawniej: odstęp, `bump`, elf nie wchodzi
+   * na elfa), a pozycja ciągła dojeżdża do środka nowego pola w takcie (`tick` → ruch). Ludzie z joystickiem: `stick`.
+   */
   move(token: string, dir: Dir): MoveResult {
     const p = this.get(token);
     if (!p || p.role !== 'elf') return 'not_joined';
@@ -362,6 +380,80 @@ export class Game {
       this.sliding = false;
     }
     return n;
+  }
+
+  /**
+   * Joystick (ruch ciągły): wychylenie (x, y) w osiach mapy, |v| ≤ 1 (dłuższy wektor jest skracany), (0, 0) = stop.
+   * Obowiązuje do następnej wiadomości, najdłużej `stickTimeoutMs`. Ruch liczy takt (`tick`): koło o promieniu
+   * `elfRadius` ślizga się po ścianach, prędkość = 1 pole na `moveStepMs` × mnożnik pogody.
+   */
+  stick(token: string, x: number, y: number): StickResult {
+    const p = this.get(token);
+    if (!p || p.role !== 'elf') return 'not_joined';
+    const m = this.motionOf(p);
+    if (this.paused || !this.currentPhase().allowMove) { m.stick = null; return 'locked'; }
+    const len = Math.hypot(x, y);
+    if (!Number.isFinite(len) || len < 1e-3) { m.stick = null; return 'ok'; }
+    const k = len > 1 ? 1 / len : 1;
+    const t = this.now();
+    m.stick = { x: x * k, y: y * k, until: t + this.balance.stickTimeoutMs / this.speed };
+    p.lastActiveAt = t;
+    if (p.minigame) this.cancelMinigame(p, 'ruch');
+    return 'ok';
+  }
+
+  /** Postaw elfa na środku pola (start, teleport, Lud = -1, -1): bez dojeżdżania. */
+  private place(p: Player, x: number, y: number): void {
+    p.x = x; p.y = y; p.px = x + 0.5; p.py = y + 0.5;
+    const m = this.motionOf(p);
+    m.tx = x; m.ty = y; m.glide = null; m.stick = null;
+  }
+
+  private motionOf(p: Player): Motion {
+    let m = this.motion.get(p);
+    if (!m) { m = { stick: null, tx: p.x, ty: p.y, glide: null, lastBumpAt: 0 }; this.motion.set(p, m); }
+    return m;
+  }
+
+  private tileBlocked = (tx: number, ty: number): boolean => {
+    if (tx < 0 || ty < 0 || tx >= this.map.w || ty >= this.map.h) return true;
+    const k = tileKey(tx, ty);
+    return this.blocked.has(k) || this.dynamic.has(k);
+  };
+
+  /** Takt ruchu jednego elfa: dojeżdżanie do pola ustawionego z zewnątrz albo joystick z kolizją. dt = ms gry. */
+  private stepMotion(p: Player, dt: number, allowMove: boolean): void {
+    const m = this.motionOf(p);
+    const t = this.now();
+    if (p.x !== m.tx || p.y !== m.ty) {
+      // Ktoś przestawił pole elfa (krok `move`, poślizg, teleport w teście): pozycja ciągła dojeżdża do jego środka.
+      m.tx = p.x; m.ty = p.y;
+      const far = Math.abs(p.x + 0.5 - p.px) + Math.abs(p.y + 0.5 - p.py) > this.balance.slideTiles + 2;
+      if (far) { p.px = p.x + 0.5; p.py = p.y + 0.5; m.glide = null; }
+      else m.glide = 1 / ((p.isBot ? this.balance.botGlideMs : this.balance.moveStepMs) * this.modifiers.moveCooldownMult);
+    }
+    if (m.glide !== null) {
+      const ex = p.x + 0.5 - p.px, ey = p.y + 0.5 - p.py, d = Math.hypot(ex, ey), step = m.glide * dt;
+      if (d <= step) { p.px = p.x + 0.5; p.py = p.y + 0.5; m.glide = null; }
+      else { p.px += (ex / d) * step; p.py += (ey / d) * step; }
+      return;
+    }
+    const s = m.stick;
+    if (!s || !allowMove) return;
+    if (t > s.until) { m.stick = null; return; }
+    const v = dt / (this.balance.moveStepMs * this.modifiers.moveCooldownMult);
+    const wantX = s.x * v, wantY = s.y * v;
+    const [nx, ny] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, wantX, wantY, this.balance.elfRadius);
+    const got = (nx - p.px) * s.x + (ny - p.py) * s.y, want = wantX * s.x + wantY * s.y;
+    p.px = nx; p.py = ny;
+    p.facing = Math.abs(s.x) >= Math.abs(s.y) ? (s.x > 0 ? 'right' : 'left') : (s.y > 0 ? 'down' : 'up');
+    if (want > 0 && got < want * 0.25 && t - m.lastBumpAt >= this.balance.stickBumpEveryMs / this.speed) { m.lastBumpAt = t; p.lastBumpAt = t; }
+    const tx = Math.floor(p.px), ty = Math.floor(p.py);
+    if (tx !== p.x || ty !== p.y) {
+      p.x = tx; p.y = ty; m.tx = tx; m.ty = ty;
+      p.lastMoveAt = t;
+      this.emit('moved', { pid: p.id, x: tx, y: ty });
+    }
   }
 
   action(token: string): ActionResult {
@@ -453,6 +545,10 @@ export class Game {
     this.lastTick = t;
     if (this.paused) return;
     const ph = this.currentPhase();
+    for (const p of this.players.values()) {
+      if (p.role !== 'elf') continue;
+      try { this.stepMotion(p, dt, ph.allowMove); } catch (err) { this.onError(err, `ruch ${p.nick}`); }
+    }
     try { ph.tick?.(this, dt); } catch (err) { this.onError(err, `tick fazy ${ph.id}`); }
     if (ph.allowAction) {
       for (const o of this.map.objects) {
@@ -494,7 +590,7 @@ export class Game {
       p.lastActiveAt = this.now();
       if (p.role === 'elf') {
         const sp = spawns.shift() ?? this.freeSpawn();
-        if (sp) { p.x = sp[0]; p.y = sp[1]; }
+        if (sp) this.place(p, sp[0], sp[1]);
       }
     }
     this.emit('match_start', {
@@ -569,8 +665,7 @@ export class Game {
   teleport(pid: string, x: number, y: number): boolean {
     const p = this.byId(pid);
     if (!p || p.role !== 'elf' || !this.isFree(x, y, p.token)) return false;
-    p.x = x;
-    p.y = y;
+    this.place(p, x, y);
     return true;
   }
 
@@ -608,7 +703,7 @@ export class Game {
       if (ov) overlays.push({ id: o.id, ...ov });
     }
     const players: PlayerView[] = this.elves().map((p) => ({
-      id: p.id, nick: p.nick, color: p.color, role: p.role, slot: p.slot, x: p.x, y: p.y, facing: p.facing,
+      id: p.id, nick: p.nick, color: p.color, role: p.role, slot: p.slot, x: p.x, y: p.y, fx: p.px - 0.5, fy: p.py - 0.5, facing: p.facing,
       connected: p.connected, isBot: p.isBot, rtt: p.rtt, carrySprite: p.carry ? `item.${p.carry}` : null,
       badge: p.minigame ? icon('kilof') : null, progress: p.progress, lastActionAt: p.lastActionAt, lastBumpAt: p.lastBumpAt,
     }));

@@ -13,6 +13,13 @@ export const BALANCE = {
   minigameMinMs: 1500,      // krótsza minigierka = odrzucona (ochrona przed oszukiwaniem)
   idleAfterMs: 5000,        // brak ruchu i akcji dłużej = bezczynność (statystyka)
   positionsEveryMs: 1000,   // co ile pozycje graczy trafiają do dziennika meczu
+  // Ruch ciągły (docs/decisions/tech/2026-12-06-swobodny-ruch.md): pełne wychylenie joysticka = 1 pole na moveStepMs
+  // (× moveCooldownMult pogody). 150 ms = dotychczasowe tempo trzymanego joysticka (REPEAT_MS telefonu), więc gra nie przyspiesza.
+  moveStepMs: 150,
+  elfRadius: 0.3,           // promień koła kolizji elfa (pola)
+  stickTimeoutMs: 500,      // brak wiadomości `stick` dłużej = joystick puszczony (zgubione puszczenie, rozłączenie)
+  stickBumpEveryMs: 700,    // najczęstsze „uderzenie” (TV) przy pchaniu joysticka w ścianę
+  botGlideMs: 250,          // bot (krok po polu przez move) dojeżdża do środka pola w tyle ms – krócej niż botStepMs, więc nie zostaje w tyle
 
   // --- boty (rdzeń)
   botStepMs: 320,           // tempo bota zbliżone do człowieka z telefonem

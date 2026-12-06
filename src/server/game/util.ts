@@ -81,3 +81,44 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) return `${n} ${few}`;
   return `${n} ${many}`;
 }
+
+// ================================================================ ruch ciągły (docs/decisions/tech/2026-12-06-swobodny-ruch.md)
+
+/** Najdłuższy pod-krok ruchu (pola): mniejszy od promienia elfa, więc elf nie przeskoczy przez cienką ścianę nawet przy SPEED=10. */
+const MAX_SUBSTEP = 0.2;
+
+/**
+ * Ruch koła (środek x, y w polach – pole (tx, ty) to kwadrat [tx, tx+1) × [ty, ty+1), promień r) o (dx, dy) z kolizją
+ * z zablokowanymi polami i brzegiem mapy. Po każdym pod-kroku koło jest wypychane z każdego zablokowanego pola wzdłuż
+ * najkrótszej drogi (od najbliższego punktu pola), więc przy ścianie zostaje tylko składowa wzdłuż niej (ślizg), a róg
+ * budynku elf obchodzi łukiem. Pole, w którym leży sam środek koła (np. zaspa wyrosła pod elfem), jest pomijane – elf może z niego zejść.
+ */
+export function moveCircle(
+  blocked: (tx: number, ty: number) => boolean, w: number, h: number,
+  x: number, y: number, dx: number, dy: number, r: number,
+): [number, number] {
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / MAX_SUBSTEP));
+  for (let s = 0; s < steps; s++) {
+    x += dx / steps;
+    y += dy / steps;
+    for (let it = 0; it < 3; it++) {
+      x = Math.min(Math.max(x, r), w - r);
+      y = Math.min(Math.max(y, r), h - r);
+      const cx = Math.floor(x), cy = Math.floor(y);
+      let pushed = false;
+      for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++) {
+        for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+          if ((tx === cx && ty === cy) || !blocked(tx, ty)) continue;
+          const qx = Math.min(Math.max(x, tx), tx + 1), qy = Math.min(Math.max(y, ty), ty + 1);
+          const ex = x - qx, ey = y - qy, d = Math.hypot(ex, ey);
+          if (d >= r || d < 1e-9) continue;
+          x += (ex / d) * (r - d);
+          y += (ey / d) * (r - d);
+          pushed = true;
+        }
+      }
+      if (!pushed) break;
+    }
+  }
+  return [x, y];
+}
