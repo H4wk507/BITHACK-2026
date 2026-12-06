@@ -28,15 +28,16 @@
 <div id="start" role="button" tabindex="0" aria-label="Odtwórz zwiastun">
   <div>
     <h1 class="px-title">NORMA</h1>
-    <p>zwiastun · 45 s · z dźwiękiem</p>
+    <p>zwiastun · 50 s · z dźwiękiem</p>
     <button class="px-btn" type="button">ODTWÓRZ</button>
     <p>klik albo <kbd>SPACJA</kbd> · <kbd>R</kbd> = od nowa</p>
   </div>
 </div>
 <div id="hint" hidden><kbd>R</kbd> jeszcze raz</div>
 <script type="module">
-// Zwiastun NORMY (~45 s): 0–12 s stary film w sepii (dron, bębny, terkot projektora), zgrzyt płyty, 12,4–41,2 s wesoły
-// chiptune i cięcia w kolorowym pikselu (każde ujęcie 3,2 s – napis wskakuje i potem stoi, da się go przeczytać), 41,2–44,2 s logo. Wszystko rysowane z grafik gry (public/assets/),
+// Zwiastun NORMY (~50 s): 0–12 s stary film w sepii (dron, bębny, terkot projektora), zgrzyt płyty, 12,4–49,2 s wesoły
+// chiptune i cięcia w kolorowym pikselu: ujęcia 3,2 s, a trzy o cenie strategii („Wszystko ma swoją cenę”) po 4,8 s –
+// napis wskakuje w ~0,1 s i potem stoi, puenta stoi ≥ 3 s. 49,2–52,2 s logo. Wszystko rysowane z grafik gry (public/assets/),
 // dźwięk syntezowany Web Audio (bez plików), fonty z assets/ui/fonts. Klatka = czysta funkcja czasu, więc da się przewinąć.
 // Parametry URL: ?lagodnie (łagodniejsze słowo), ?t=12.5 (zatrzymana klatka – do zrzutów), ?nagranie (start bez kliknięcia).
 const Q = new URLSearchParams(location.search);
@@ -177,8 +178,8 @@ function world(g, cam, elves, t, o = {}) {
     if (ob.elf) {
       const e = ob.elf, [x, y0] = iso(e.i, e.j), y = y0 - (e.bob ?? 0);
       sprite(g, 'elf', x, y, { tint: e.c, flip: e.flip });
-      if (e.carry && IMG[e.carry]) g.drawImage(IMG[e.carry], Math.round(x - 4), Math.round(y - 31));
-      if (e.badge) badges.push([x, y - (e.carry ? 34 : 25)]);
+      if (e.carry && IMG[e.carry]) g.drawImage(IMG[e.carry], Math.round(x - 7), Math.round(y - 34)); // na czapce, jak w render.ts
+      if (e.badge) badges.push([x, y - (e.carry ? 37 : 25)]);
     } else {
       const [x, y] = iso(ob.i, ob.j);
       sprite(g, ob.k, x, y, ob.tint ? { tint: ob.tint } : {});
@@ -301,10 +302,8 @@ function film(t) {
 
 // ------------------------------------------------------------------ AKT 2: kolor, chiptune, szybkie cięcia
 const T2 = 12.4, BEAT = 0.4, BAR = 1.6;
-const SC = 3.2;                  // długość jednego ujęcia w akcie 2 (2 takty) – napis wskakuje w ~0,1 s i potem stoi ≥ 1,9 s
-const BARS2 = 18;                // akt 2 = 9 ujęć × 2 takty po 150 BPM = 28,8 s
-const T_LOGO = T2 + BARS2 * BAR; // 41,2 s: logo
-const END = T_LOGO + 3;
+const SC = 2 * BAR;              // zwykłe ujęcie w akcie 2 (2 takty = 3,2 s) – napis wskakuje w ~0,1 s i potem stoi ≥ 1,9 s
+const SC_CENA = 3 * BAR;         // ujęcie o cenie strategii (3 takty = 4,8 s): pytanie, a od 1,6 s puenta, która stoi 3,2 s
 const beatPulse = (t) => { const b = ((t - T2) % BEAT) / BEAT; return b < 0 ? 0 : (1 - b) ** 3; };
 function sky(g, a = C.night, b = '#26305a') {
   g.fillStyle = a; g.fillRect(0, 0, W, H);
@@ -448,14 +447,14 @@ function elfBig(g, x, y, s, c, o = {}) {
   g.save(); g.translate(x, y); if (o.flip) g.scale(-1, 1);
   g.drawImage(img, -12 * s, -22 * s, 24 * s, 24 * s);
   g.restore();
-  if (o.carry && IMG[o.carry]) g.drawImage(IMG[o.carry], x - 4 * s, y - 31 * s, 8 * s, 8 * s);
+  if (o.carry && IMG[o.carry]) g.drawImage(IMG[o.carry], x - 7 * s, y - 34 * s, 14 * s, 14 * s);
 }
 function sceneStos(g, t, lt) {
   sky(g, '#1d2a4a', '#24345c');
   const lvl = Math.min(3, Math.floor(lt / 0.6));
   const img = IMG[`stos_${lvl}`];
   g.imageSmoothingEnabled = false;
-  const s = 6 + beatPulse(t) * 0.3;
+  const s = 5 + beatPulse(t) * 0.25;
   if (img) g.drawImage(img, 640 - 32 * s, 700 - 72 * s, 64 * s, 72 * s);
   // pasek celu dnia z kreskami PLAN i ULEPSZENIE (jak HUD na TV)
   panel(g, 240, 40, 800, 120);
@@ -518,17 +517,6 @@ function sceneWigilia(g, t, lt) {
     g.restore();
   }
 }
-function sceneLud(g, t, lt) {
-  const k = Math.min(2, Math.floor(lt / (SC / 3)));
-  const sets = [['MRÓZ', 'i_mroz', '#3e7db8', '#5591c8'], ['ZAMIEĆ', 'i_zamiec', '#4a4f6a', '#5d637f'], ['ODWILŻ', 'i_odwilz', '#2e8b57', '#3aa36a']];
-  const [n, ic, a, b] = sets[k];
-  rays(g, t, a, b);
-  if (k === 1) snowfall(g, t * 3, 160);
-  const s = 1 + 0.4 * (1 - steps(((lt % (SC / 3)) / 0.12), 3));
-  g.save(); g.translate(400, 330); g.scale(s, s); g.imageSmoothingEnabled = false; icon(g, ic, -128, -128, 256); g.restore();
-  title(g, n, 900, 300, 150, { color: C.ink, shadowColor: C.black });
-  caption(g, 'LUD ZSYŁA POGODĘ', lt, { bg: C.bg2, y: 600 });
-}
 function sceneCena(g, t, lt) {
   g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? C.bg2 : C.bg; g.fillRect(0, i * 60, W, 60); }
@@ -537,25 +525,87 @@ function sceneCena(g, t, lt) {
   punch(g, 'WSZYSTKO MA', 640, 420, 120, lt - 0.2, { color: C.ink });
   punch(g, 'SWOJĄ CENĘ.', 640, 540, 140, lt - 0.6, { color: C.amber });
 }
-function sceneElves(g, t, lt) {
-  rays(g, t, C.green, '#3a9e66');
-  const el = [[P.kasia, 'Kasia', 'coal'], [P.igor, 'Igor', 'gift'], [P.wasia, 'Wasia', 'gift'], [P.ola, 'Ola', 'coal']];
-  el.forEach(([c, n, carry], i) => {
-    const lt2 = lt - i * 0.2;
-    if (lt2 < 0) return;
-    const x = 220 + i * 280, y = 520 - Math.abs(Math.sin((t - T2) * Math.PI / BEAT + i)) * 20;
-    elfBig(g, x, y, 10, c, { carry, flip: i % 2 === 1 });
-    text(g, n, x, 600, 44, C.ink, 'center', HEAD);
+// ---- cena strategii: pytanie od razu, puenta od 1,6 s (stoi 3,2 s do końca ujęcia)
+const PUNCH_AT = BAR;
+/** Pieczątka z napisem (wbijana jak w głosowaniu). */
+function stamp(g, str, x, y, lt, o = {}) {
+  if (lt < 0) return;
+  const s = 1 + 1.2 * (1 - steps(lt / 0.12, 3));
+  g.save(); g.translate(x, y); g.rotate(o.rot ?? -0.18); g.scale(s, s);
+  const w = o.w ?? 340;
+  g.strokeStyle = o.color ?? C.red; g.lineWidth = 10; g.strokeRect(-w / 2, -48, w, 96);
+  title(g, str, 0, 2, o.size ?? 84, { color: o.color ?? C.red, shadowColor: C.black });
+  g.restore();
+}
+/** Worek z licznikiem prezentów nad nim. */
+function sack(g, x, bottom, size, n, color) {
+  g.imageSmoothingEnabled = false;
+  icon(g, 'i_worek', x - size / 2, bottom - size, size);
+  title(g, String(n), x, bottom - size - 40, 72, { color, shadowColor: C.black });
+}
+function sceneGreedy(g, t, lt) { // gra dla siebie: worek rośnie… dopóki cię nie wydadzą
+  rays(g, t, '#2e1a52', '#3c2468');
+  const caught = lt >= PUNCH_AT;
+  const n = caught ? 0 : Math.min(9, 1 + Math.floor(lt / 0.16));
+  elfBig(g, 190, 640, 9, P.wasia, { carry: caught ? false : 'gift' });
+  sack(g, 440, 640, caught ? 96 : 128 + n * 16, n, caught ? C.red : C.gold);
+  if (!caught) for (let i = 0; i < 2; i++) { // prezenty wpadają do worka
+    const ph = ((lt + i * 0.08) % 0.16) / 0.16;
+    icon(g, 'i_prezent', 410, 200 + ph * 200, 56);
+  }
+  stamp(g, 'WYDANY!', 360, 300, lt - PUNCH_AT - 0.1);
+  punch(g, 'CHOWASZ DO WORKA?', 900, 150, 76, lt, { color: C.ink });
+  punch(g, 'ZYSK…', 900, 260, 120, lt - 0.5, { color: C.gold });
+  punch(g, '…DOPÓKI CIĘ', 900, 420, 80, lt - PUNCH_AT, { color: C.red, shadowColor: C.black });
+  punch(g, 'NIE WYDADZĄ.', 900, 510, 80, lt - PUNCH_AT, { color: C.red, shadowColor: C.black });
+}
+function sceneTeam(g, t, lt) { // gra dla drużyny: plan wyrobiony, worek pusty
+  rays(g, t, '#2f6aa3', '#3e7db8');
+  const lvl = Math.min(3, Math.floor(lt / 0.4));
+  const img = IMG[`stos_${lvl}`];
+  g.imageSmoothingEnabled = false;
+  if (img) g.drawImage(img, 300 - 32 * 6, 700 - 72 * 6, 64 * 6, 72 * 6);
+  if (lt > 0.4) elfBig(g, 120, 640, 7, P.kasia, { carry: lt < 1.2 ? 'gift' : false });
+  punch(g, 'DOKŁADASZ NA STOS?', 880, 150, 76, lt, { color: C.ink });
+  punch(g, 'PLAN WYROBIONY…', 880, 260, 96, lt - 0.6, { color: C.gold });
+  punch(g, '…A WOREK PUSTY.', 880, 420, 96, lt - PUNCH_AT, { color: C.ink, shadowColor: C.black });
+  if (lt >= PUNCH_AT) sack(g, 880, 660, 96, 0, C.red);
+}
+function sceneFail(g, t, lt) { // plan niewyrobiony: Lista niegrzecznych, przegrywają wszyscy
+  rays(g, t, C.redDark, '#5e1813');
+  // kartka jak .px-card--stamp: papier, czerwony pasek u góry
+  const x = 100, y = 90, w = 470, h = 540;
+  g.fillStyle = C.black; g.fillRect(x + 8, y + 8, w, h);
+  g.fillStyle = C.ink; g.fillRect(x, y, w, h);
+  g.fillStyle = C.red; g.fillRect(x, y, w, 70);
+  title(g, 'LISTA NIEGRZECZNYCH', x + w / 2, y + 36, 44, { color: C.ink, shadowColor: C.black });
+  [['Kasia', P.kasia], ['Igor', P.igor], ['Wasia', P.wasia], ['Ola', P.ola]].forEach(([n, c], i) => {
+    const ry = y + 140 + i * 100;
+    g.fillStyle = c; g.fillRect(x + 50, ry - 18, 36, 36);
+    text(g, n, x + 110, ry, 56, C.bg, 'left', HEAD);
+    if (lt > 0.5 + i * 0.25) { g.fillStyle = C.red; g.fillRect(x + 40, ry + 2, w - 100, 6); } // skreślony
   });
-  punch(g, '3–4 ELFY. 1 TV. ZERO ZAUFANIA.', 640, 90, 76, lt, { color: C.ink });
+  punch(g, 'PLAN', 920, 150, 96, lt, { color: C.ink });
+  punch(g, 'NIEWYROBIONY?', 920, 250, 96, lt, { color: C.ink });
+  punch(g, 'PRZEGRYWAJĄ', 920, 420, 110, lt - PUNCH_AT, { color: C.gold, shadowColor: C.black });
+  punch(g, 'WSZYSCY.', 920, 540, 130, lt - PUNCH_AT, { color: C.gold, shadowColor: C.black });
 }
 function sceneMapCaption(g, t, lt) {
   sceneMap(g, t, lt);
   punch(g, `KTO ${WORD}`, 640, 130, 120, lt, { color: C.ink, rot: -0.03 });
   punch(g, 'NAJWIĘCEJ?', 640, 250, 120, lt - 0.9, { color: C.gold, rot: 0.03 });
 }
-const ACT2 = [sceneMapCaption, sceneMini, sceneVote, sceneStos, sceneNorma, sceneWigilia, sceneLud, sceneElves, sceneCena]
-  .map((fn, i) => [T2 + i * SC, T2 + (i + 1) * SC, fn]);
+// Kolejność: kradzież → kopanie → głosowanie → cena gry dla siebie → cena gry dla drużyny → plan → NORMĘ! →
+// cena niewyrobionego planu → Wigilia (uczciwa z zerem) → „Wszystko ma swoją cenę.” Długości to całe takty, więc cięcia
+// i uderzenie na „NORMĘ!” trafiają w muzykę.
+const SHOTS = [[sceneMapCaption, SC], [sceneMini, SC], [sceneVote, SC], [sceneGreedy, SC_CENA], [sceneTeam, SC_CENA],
+  [sceneStos, SC], [sceneNorma, SC], [sceneFail, SC_CENA], [sceneWigilia, SC], [sceneCena, SC]];
+const ACT2 = [];
+{ let a = T2; for (const [fn, d] of SHOTS) { ACT2.push([a, a + d, fn]); a += d; } }
+const T_LOGO = ACT2[ACT2.length - 1][1];                    // 49,2 s: logo
+const BARS2 = Math.round((T_LOGO - T2) / BAR);              // 23 takty muzyki
+const T_NORMA = ACT2.find(([, , fn]) => fn === sceneNorma)[0]; // 34,8 s: talerz i uderzenie
+const END = T_LOGO + 3;
 
 // ------------------------------------------------------------------ AKT 3: logo
 function logo(t) {
@@ -670,19 +720,18 @@ function scoreAct1(T) {
 function scoreAct2(T) {
   const t0 = T + T2;
   const CH = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]]; // C a F G
-  // melodia: 8 ósemek na takt (null = pauza): A, B (wyżej), A, B, kulminacja, ostatni takt – przejście do logo
-  const MEL = [
-    [12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null],
-    [19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23],
-    [12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null],
-    [19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23],
-    [24, null, 19, 16, 12, 16, 19, 24],
-    [24, 24, 24, 24, 26, 26, 26, 26],
-  ];
+  // melodia: 8 ósemek na takt (null = pauza): A i B (wyżej) na zmianę, kulminacja, ostatni takt – przejście do logo
+  const A = [[12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null]];
+  const B = [[19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23]];
+  const MEL = Array.from({ length: BARS2 }, (_, b) => {
+    if (b === BARS2 - 1) return [24, 24, 24, 24, 26, 26, 26, 26];               // przejście do logo
+    if (b === BARS2 - 2) return [24, null, 19, 16, 12, 16, 19, 24];             // kulminacja
+    return (Math.floor(b / 4) % 2 ? B : A)[b % 4];
+  });
   const lead = ac.createGain(); lead.gain.value = 0.22; lead.connect(master);
   const echo = ac.createDelay(); echo.delayTime.value = BEAT * 0.75; const eg = ac.createGain(); eg.gain.value = 0.25;
   lead.connect(echo).connect(eg).connect(master);
-  const bars = BARS2;
+  const bars = BARS2, nb = Math.round((T_NORMA - T2) / BAR); // takt z „NORMĘ!”
   for (let b = 0; b < bars; b++) {
     const bt = t0 + b * BAR, ch = CH[b % 4], fill = b === bars - 1;
     const mel = MEL[b];
@@ -700,10 +749,10 @@ function scoreAct2(T) {
       nz(at, 0.04, i % 2 ? 0.12 : 0.07, 'highpass', 7000, 0.7);
       if (fill) { snare(at); snare(at + 0.1); kick(at); }
     }
-    if (b === 8) { nz(bt, 1.6, 0.4, 'highpass', 5000, 0.5); osc('square', hz(0) / 4, bt, 0.6, 0.5, { to: hz(0) / 8 }); } // NORMĘ!: talerz + uderzenie
-    if (b === 7) nz(bt + 0.4, 1.2, 0.25, 'bandpass', 400, 2, { to: 6000, atk: 1.1 }); // narastający szum przed NORMĄ
+    if (b === nb) { nz(bt, 1.6, 0.4, 'highpass', 5000, 0.5); osc('square', hz(0) / 4, bt, 0.6, 0.5, { to: hz(0) / 8 }); } // NORMĘ!: talerz + uderzenie
+    if (b === nb - 1) nz(bt + 0.4, 1.2, 0.25, 'bandpass', 400, 2, { to: 6000, atk: 1.1 }); // narastający szum przed NORMĄ
   }
-  // finał (logo, 41,2 s): akord C-dur, talerz, długi bas
+  // finał (logo, 49,2 s): akord C-dur, talerz, długi bas
   const F = T + T_LOGO;
   for (const s of [0, 4, 7, 12, 16]) osc('square', hz(s), F, 1.8, 0.07, { hold: false });
   osc('triangle', hz(-24), F, 2, 0.6);
