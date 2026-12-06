@@ -60,6 +60,10 @@ Port zajęty? `PORT=8789 npm start`.
 **Klawisze na ekranie gry:** `S` start / nowa partia, `P` pauza, `D` debug, `F` pełny ekran, `M` wycisz,
 `R` reset, `K` usuń rozłączonych.
 
+## Zespół
+
+Jakub Pietrasik, Piotr Skowroński, Krzysztof Czuba, Bartosz Smolarz.
+
 ## Technologia
 
 TypeScript (serwer i klienci), Node.js + WebSocket, serwer jako jedyne źródło prawdy, walidacja wiadomości przez zod,
