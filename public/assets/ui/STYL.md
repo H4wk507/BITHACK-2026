@@ -32,7 +32,7 @@ Pixel font wygląda najlepiej w rozmiarach będących wielokrotnością 4 px (16
 | tło | `--bg` #140D06, `--bg-2` #1F150B (panel), `--bg-3` #2A1C0E (tor paska), `--line` #3A2A18 (ramka) |
 | tekst | `--ink` #F3E6C8, `--dim` #A67C4E |
 | akcent | `--amber` #FFB000, `--gold` #FFD34D, `--fire` #FF7A1A |
-| stany | `--red` #C8372D / `--red-dark` (źle, Partia), `--green` #2E8B57 (dobrze), `--water` #3E7DB8 (zimno), `--ice`, `--snow`, `--coal`, `--black` |
+| stany | `--red` #C8372D / `--red-dark` (źle, alarm), `--green` #2E8B57 (dobrze), `--water` #3E7DB8 (zimno), `--ice`, `--snow`, `--coal`, `--black` |
 | gracz | `--me` – kolor gracza; ustaw w JS: `document.documentElement.style.setProperty('--me', hex)` |
 | siatka | `--px` = 4px (jednostka), `--px-bw` ramka, `--px-shadow` = 4px 4px 0 #000, `--px-shadow-sm` = 2px 2px 0 #000, `--px-bevel` (wypukłość przycisku) |
 
