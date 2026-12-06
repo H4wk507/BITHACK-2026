@@ -130,6 +130,8 @@ test('pogoda Ludu: dzień 1 spokojny, brak kart po porażce i w ostatnim dniu', 
 
   const fail = evening({ lud: 1, stack: 2 });
   assert.equal(ludScreen(fail, 0).kind, 'card');
+  const elfCard = fail.g.phoneScreen(fail.p(0)).body;
+  assert.match(elfCard.kind === 'card' ? elfCard.text : '', /Mikołaj jest niezadowolony/);
   assert.equal(fail.g.choose(fail.lud[0]!, 'mroz'), 'locked');
 });
 

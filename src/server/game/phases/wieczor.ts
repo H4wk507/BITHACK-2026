@@ -135,7 +135,7 @@ export const wieczor: PhaseDef = {
     return 'ok';
   },
   phone(g, p) {
-    if (g.vars.dayResult === 'fail') return { kind: 'card', title: 'PLAN NIEWYKONANY', text: 'Stos za niski. Komisarz jest niezadowolony…' };
+    if (g.vars.dayResult === 'fail') return { kind: 'card', title: 'PLAN NIEWYKONANY', text: 'Stos za niski. Mikołaj jest niezadowolony…' };
     const options = [
       ...g.elves().filter((e) => e.id !== p.id).map((e) => ({ id: e.id, label: e.nick, color: e.color })),
       { id: NIKOGO, label: 'NIKOGO' },
