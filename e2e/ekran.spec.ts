@@ -1765,8 +1765,8 @@ test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i 
     return p;
   };
   // Mapa e2e = content/map.json: kopalnia na polach x 0–1, y 9–10; wiersz 9 od x = 2 do 11 wolny.
-  await admin(request, { cmd: 'teleport', pid: (await me()).id, x: 5, y: 9 });
-  await expect.poll(async () => { const p = await me(); return `${p.x},${p.y}`; }).toBe('5,9');
+  await admin(request, { cmd: 'teleport', pid: (await me()).id, x: 11, y: 9 });
+  await expect.poll(async () => { const p = await me(); return `${p.x},${p.y}`; }).toBe('11,9');
   await page.waitForTimeout(300);
 
   type Sample = { t: number; x: number; y: number };
@@ -1781,13 +1781,13 @@ test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i 
     requestAnimationFrame(tick);
   }, (await me()).id);
 
-  // Joystick w stronę kopalni (oś x mapy) przez 1,2 s: ~8 pól przy 150 ms/pole, a do ściany są 3 – elf musi się zatrzymać.
+  // Joystick w stronę kopalni (oś x mapy) przez 2 s: ~13 pól przy 150 ms/pole, a do ściany jest 9 – elf musi się zatrzymać.
   await phone.evaluate(() => new Promise<void>((resolve) => {
     const ws = (window as unknown as { ws: WebSocket }).ws;
     const send = (x: number): void => ws.send(JSON.stringify({ t: 'stick', x, y: 0 }));
     send(-1);
     const iv = setInterval(() => send(-1), 100);
-    setTimeout(() => { clearInterval(iv); send(0); resolve(); }, 1200);
+    setTimeout(() => { clearInterval(iv); send(0); resolve(); }, 2000);
   }));
   await shot(page, testInfo, 'ekran-ruch-ciagly-przy-budynku');
   await page.waitForTimeout(300);
@@ -1795,7 +1795,7 @@ test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i 
 
   const p = await me();
   expect(`${p.x},${p.y}`, 'serwer: elf na polu obok kopalni').toBe('2,9');
-  const moving = rec.filter((s) => s.x < 5 - 0.01 && s.x > 1.8 + 0.01);
+  const moving = rec.filter((s) => s.x < 11 - 0.01 && s.x > 1.8 + 0.01);
   expect(moving.filter((s) => Math.abs(s.x - Math.round(s.x)) > 0.1).length, 'w ruchu elf jest między środkami pól (nie skacze po polach)').toBeGreaterThan(10);
   expect(rec.every((s, i) => i === 0 || s.x <= rec[i - 1]!.x + 1e-9), 'elf nie cofa się').toBe(true);
   expect(rec.every((s) => Math.abs(s.y - 9) < 1e-9), 'tylko w osi x').toBe(true);
@@ -1808,6 +1808,27 @@ test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i 
     stall = Math.max(stall, still);
   }
   expect(stall, 'najdłuższy przystanek w trakcie ruchu (ms)').toBeLessThan(80);
+  // Gładkość (#gladszy-ruch): w ustalonym chodzie (bez rozpędu i hamowania) prędkość rysowana klatka po klatce ma być
+  // równa – bez szarpnięć „dogonić stan z serwera”, bez stojących klatek i bez cofania. Pola/s z kolejnych klatek.
+  const t0 = moving[0]!.t + 150, t1 = moving.at(-1)!.t - 150;
+  const steady = rec.filter((s) => s.t >= t0 && s.t <= t1);
+  const vs: number[] = [];
+  let stalls = 0, back = 0;
+  for (let i = 1; i < steady.length; i++) {
+    const dt = steady[i]!.t - steady[i - 1]!.t, dx = steady[i - 1]!.x - steady[i]!.x;
+    if (dt <= 0) continue;
+    if (dx === 0) stalls++;
+    if (dx < 0) back++;
+    vs.push((dx / dt) * 1000);
+  }
+  const mean = vs.reduce((a, b) => a + b, 0) / vs.length;
+  const cv = Math.sqrt(vs.reduce((a, b) => a + (b - mean) ** 2, 0) / vs.length) / mean;
+  const ruch = { klatek: vs.length, srednia: +mean.toFixed(2), cv: +cv.toFixed(3), stalls, back, maxV: +Math.max(...vs).toFixed(2), minV: +Math.min(...vs).toFixed(2) };
+  console.log('gładkość ruchu', JSON.stringify(ruch));
+  expect(stalls, 'stojące klatki w ustalonym chodzie').toBe(0);
+  expect(back, 'klatki z cofnięciem').toBe(0);
+  expect(cv, 'zmienność prędkości klatka po klatce (odchylenie / średnia)').toBeLessThan(0.15);
+  await testInfo.attach('gladkosc-ruchu.json', { body: JSON.stringify({ ruch, rec }), contentType: 'application/json' });
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
