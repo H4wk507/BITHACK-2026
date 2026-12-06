@@ -810,3 +810,113 @@ test('lobby: klik w gracza na liście = „Wyrzucić NICK? [TAK] [NIE]”; TAK w
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('płynny ruch elfa: między polami w trakcie kroku, ciągły chód bez przystanków, poślizg po drodze, teleport bez animacji', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+
+  // Jeden elf sterowany z testu: pozycja liczona z czasu przy każdym stanie z serwera (20×/s), tak jak przy joysticku
+  // (krok co 150 ms). `every: 0` = cały skok w jednym stanie (poślizg, teleport).
+  type Facing = 'up' | 'down' | 'left' | 'right';
+  type Route = { at: number; x: number; y: number; dx: number; steps: number; every: number; facing: Facing };
+  let route: Route | null = null;
+  let start: [number, number] = [5, 5];
+  const pos = (): [number, number, Facing] => {
+    if (!route) return [start[0], start[1], 'down'];
+    const done = route.every === 0 ? route.steps : Math.min(route.steps, Math.floor((Date.now() - route.at) / route.every) + 1);
+    return [route.x + route.dx * done, route.y, route.facing];
+  };
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { w: number; spawns?: [number, number][] }; state?: HostState };
+      if (msg.t === 'world' && msg.map?.spawns?.[0]) { const [sx, sy] = msg.map.spawns[0]; start = [Math.max(1, Math.min(sx, msg.map.w - 8)), sy]; }
+      if (msg.t === 'state' && msg.state) {
+        const [x, y, facing] = pos();
+        msg.state.weatherFx = 'none';
+        msg.state.panel = null;
+        msg.state.players = [{
+          id: 'chodziarz', nick: 'Chodziarz', color: 'green', role: 'elf', slot: 0, x, y, facing,
+          connected: true, isBot: false, rtt: null, carrySprite: null, badge: null, progress: null, lastActionAt: 0, lastBumpAt: 0,
+        }];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' });
+
+  type Sample = { t: number; x: number; y: number; walking: boolean };
+  type Elf = { id: string; x: number; y: number; walking: boolean };
+  // Próbki rysowanej pozycji z każdej klatki (requestAnimationFrame w przeglądarce).
+  const record = () => page.evaluate(() => {
+    const w = window as unknown as { rec: Sample[]; recOn: boolean; __normaElves: () => Elf[] };
+    w.rec = []; w.recOn = true;
+    const tick = (t: number): void => {
+      const e = w.__normaElves().find((p) => p.id === 'chodziarz');
+      if (e) w.rec.push({ t, x: e.x, y: e.y, walking: e.walking });
+      if (w.recOn) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const stop = (): Promise<Sample[]> => page.evaluate(() => {
+    const w = window as unknown as { rec: Sample[]; recOn: boolean };
+    w.recOn = false;
+    return w.rec;
+  });
+  const elf = (): Promise<Elf | undefined> => page.evaluate(() => (window as unknown as { __normaElves: () => Elf[] }).__normaElves().find((p) => p.id === 'chodziarz'));
+  const between = (v: number, a: number, b: number): boolean => v > Math.min(a, b) + 0.05 && v < Math.max(a, b) - 0.05;
+
+  await expect.poll(async () => (await elf())?.x).toBe(start[0]);
+  const [sx, sy] = start;
+
+  // 1) Przytrzymany joystick: 4 kroki w prawo co 150 ms. Rysowany elf jest między polami, idzie tylko do przodu
+  //    i nie staje między krokami (krótszy przystanek niż ziarno stanów serwera 50 ms + klatka).
+  await record();
+  route = { at: Date.now(), x: sx, y: sy, dx: 1, steps: 4, every: 150, facing: 'right' };
+  await page.waitForTimeout(230);
+  const mid = await elf();
+  await shot(page, testInfo, 'ekran-ruch-w-trakcie-kroku');
+  await expect.poll(async () => (await elf())?.x, { timeout: 3000 }).toBe(sx + 4);
+  await page.waitForTimeout(200);
+  const walk = await stop();
+  expect(mid !== undefined && mid.x % 1 !== 0, `w trakcie kroku elf rysuje się między polami (x=${mid?.x})`).toBe(true);
+  expect(mid?.walking, 'w trakcie kroku – animacja chodu').toBe(true);
+  expect(walk.filter((s) => s.x % 1 !== 0).length, 'klatki między polami').toBeGreaterThan(8);
+  expect(walk.every((s, i) => i === 0 || s.x >= walk[i - 1]!.x - 1e-9), 'elf nie cofa się w trakcie chodu').toBe(true);
+  expect(walk.every((s) => s.y === sy), 'ruch tylko w osi x').toBe(true);
+  const moving = walk.filter((s) => s.x > sx && s.x < sx + 4);
+  let stall = 0, still = 0;
+  for (let i = 1; i < moving.length; i++) {
+    still = moving[i]!.x === moving[i - 1]!.x ? still + moving[i]!.t - moving[i - 1]!.t : 0;
+    stall = Math.max(stall, still);
+  }
+  expect(stall, 'najdłuższy przystanek w trakcie ciągłego chodu (ms)').toBeLessThan(80);
+  expect((await elf())?.walking, 'po dojściu elf stoi').toBe(false);
+
+  // 2) Poślizg (ślizgawica): serwer przesuwa o 3 pola naraz w stronę patrzenia – elf jedzie po drodze, bez kroków.
+  await record();
+  route = { at: Date.now(), x: sx + 4, y: sy, dx: -1, steps: 3, every: 0, facing: 'left' };
+  await expect.poll(async () => (await elf())?.x, { timeout: 3000 }).toBe(sx + 1);
+  await page.waitForTimeout(100);
+  const slide = await stop();
+  expect(slide.filter((s) => between(s.x, sx + 4, sx + 1)).length, 'poślizg widać po drodze').toBeGreaterThan(5);
+  expect(slide.some((s) => between(s.x, sx + 3, sx + 2)), 'poślizg przejeżdża przez środkowe pola').toBe(true);
+  expect(slide.every((s) => !s.walking), 'poślizg bez kroków').toBe(true);
+
+  // 3) Teleport (np. z /admin): skok dalszy niż poślizg = od razu na nowym polu, bez przejazdu przez planszę.
+  await record();
+  route = { at: Date.now(), x: sx + 1, y: sy, dx: 1, steps: 5, every: 0, facing: 'down' };
+  await expect.poll(async () => (await elf())?.x, { timeout: 3000 }).toBe(sx + 6);
+  await page.waitForTimeout(200);
+  const tp = await stop();
+  expect(tp.filter((s) => s.x !== sx + 1 && s.x !== sx + 6).map((s) => s.x), 'teleport bez pozycji pośrednich').toEqual([]);
+  await shot(page, testInfo, 'ekran-ruch-po-teleporcie');
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
