@@ -3,23 +3,16 @@
 // Skosy telefonu = kierunki serwera (plansza izometryczna: 'up' to na TV skos w górę-w prawo itd.), osie telefonu
 // (prosto w górę/prawo/dół/lewo) = dwa sąsiednie kierunki serwera na zmianę – elf idzie na TV prosto w tę stronę.
 // Decyzja: docs/decisions/tech/2026-12-06-joystick-8-kierunkow.md.
-// Trzymanie: `move` od razu po wejściu w sektor, potem co REPEAT_MS; puszczenie = stop. Grafika: piksele na <canvas>.
+// Trzymanie: `stick` (wektor sektora w osiach mapy, sectorVector) od razu po wejściu w sektor, potem co REPEAT_MS;
+// puszczenie = `stick` (0, 0). Ruch ciągły liczy serwer (docs/decisions/tech/2026-12-06-swobodny-ruch.md). Grafika: piksele na <canvas>.
 import type { DpadScreen } from '../../../shared/screens.ts';
-import { DIR_NAMES, type Dir } from '../../../shared/constants.ts';
+import { DIR_NAMES } from '../../../shared/constants.ts';
 import { setIconText } from '../../common/icons.ts';
 import { $, type NetClient } from '../../common/net.ts';
-import { DEAD, DIR_SECTOR, SECTOR_DIRS, firstStep, sectorAngle, stickSector } from './stick.ts';
+import { DEAD, DIR_SECTOR, sectorAngle, sectorVector, stickSector } from './stick.ts';
 
-/** Pierwsze powtórzenie trochę później: krótkie pchnięcie = dokładnie jeden krok (ustawianie się przy stacji). */
-const FIRST_REPEAT_MS = 200;
-/**
- * Potem równy krok – także przy krokach na zmianę (oś ekranu): każdy krok to osobny `move`, więc odstęp musi być
- * większy od odnowienia serwera: moveCooldownMs 70 (×1,4 w zamieci = 98) – 150 ms nie trafia w „too_fast”
- * nawet z drganiem sieci, a odrzucony krok zepsułby naprzemienność (elf zjechałby ze skosu).
- */
-const REPEAT_MS = 150;
-/** Zmiana kierunku tuż po kroku: czekamy do tylu ms od poprzedniego, żeby serwer nie odrzucił ruchu. */
-const MIN_GAP_MS = 110;
+/** Ponawianie wychylenia: serwer uznaje joystick za puszczony po balance.stickTimeoutMs (500 ms) bez wiadomości. */
+const REPEAT_MS = 100;
 
 // ------------------------------------------------------------------ piksele
 const C_BASE = '#1f150b', C_RING = '#3a2a18', C_EDGE = '#000000', C_ARROW = '#5a4126', C_DOT = '#2a1c0e';
@@ -139,37 +132,26 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
   new ResizeObserver(layout).observe(zone);
 
   // ---------------------------------------------------------------- ruch
-  /** Sektor gałki (0…7, stick.ts) i jego kierunki serwera; przy dwóch – kolejny krok to `dirs[step % 2]`. */
+  /** Sektor gałki (0…7, stick.ts) – wysyłany jako wektor w osiach mapy, ponawiany co REPEAT_MS. */
   let sector: number | null = null;
-  let dirs: readonly Dir[] = [];
-  let step = 0;
-  let lastDir: Dir | null = null;
   let timer = 0;
-  let lastSent = -Infinity;
-  // Krok zablokowany (serwer odpowie `bump`) nie zatrzymuje naprzemienności: następny idzie w drugą stronę.
   const fire = (): void => {
-    const d = dirs[step % dirs.length];
-    if (!d) return;
-    step++;
-    client.send({ t: 'move', dir: d });
-    lastDir = d;
-    lastSent = performance.now();
+    if (sector === null) return;
+    const [x, y] = sectorVector(sector);
+    client.send({ t: 'stick', x, y });
   };
-  const repeat = (ms: number): void => { timer = window.setTimeout(() => { fire(); repeat(REPEAT_MS); }, ms); };
   const setSector = (s: number | null): void => {
     if (s === sector) return;
     sector = s;
-    dirs = s === null ? [] : SECTOR_DIRS[s] ?? [];
-    step = firstStep(dirs, lastDir);
-    clearTimeout(timer);
+    clearInterval(timer);
     lit = s;
     drawBase(baseCv, view.n, lit, me);
     base.classList.toggle('on', s !== null);
     base.dataset.sector = s === null ? '' : String(s);
-    if (s === null) return;
+    if (s === null) { client.send({ t: 'stick', x: 0, y: 0 }); return; }
     buzz(8);
-    const wait = Math.max(0, lastSent + MIN_GAP_MS - performance.now());
-    if (wait === 0) { fire(); repeat(FIRST_REPEAT_MS); } else timer = window.setTimeout(() => { fire(); repeat(FIRST_REPEAT_MS); }, wait);
+    fire();
+    timer = window.setInterval(fire, REPEAT_MS);
   };
 
   // ---------------------------------------------------------------- gałka
