@@ -718,6 +718,10 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     const dx = p.x - a.tx, dy = p.y - a.ty, n = Math.abs(dx) + Math.abs(dy);
     const [fdx, fdy] = DIRS[p.facing];
     const slide = n > 1 && n <= MAX_SLIDE && dx === fdx * n && dy === fdy * n;
+    // Krok, gdy poprzedni już doszedł: odcinek liczony od końca poprzedniego (w ciągłym chodzie najwyżej 50 ms wstecz,
+    // z postoju – jedna klatka), więc elf rusza już w tej klatce – bez klatki stania na środku pola.
+    const end = a.t0 + a.dur;
+    const t0 = n === 1 && end <= now ? Math.max(end, now - (!a.slide && a.dur > 0 && now < end + WALK_GRACE_MS ? 50 : 17)) : now;
     if (n === 1 || slide) {
       const dist = Math.hypot(p.x - a.rx, p.y - a.ry);
       a.fx = a.rx; a.fy = a.ry;
@@ -727,7 +731,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     } else {
       a.fx = a.rx = p.x; a.fy = a.ry = p.y; a.dur = 0; a.slide = false;
     }
-    a.tx = p.x; a.ty = p.y; a.t0 = now;
+    a.tx = p.x; a.ty = p.y; a.t0 = t0;
   }
 
   /** Nowy stan z serwera: odstęp (średnia krocząca) i wygładzony czas stanu – równe kroki, ściągane lekko do przyjścia. */
