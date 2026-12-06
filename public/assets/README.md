@@ -105,3 +105,17 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `pogoda_mroz` | płatek śniegu (karta pogody: mróz) | 🥶 ❄ |
 | `pogoda_zamiec` | smugi wiatru ze śniegiem (zamieć) | 🌨 |
 | `pogoda_odwilz` | kropla wody (odwilż) | 💧 |
+
+## Fonty (`ui/fonts/`)
+
+Pikselowe fonty z Google Fonts (github.com/google/fonts), licencja **SIL OFL 1.1** – tekst licencji obok każdego pliku (`*-OFL.txt`).
+Tokeny i zasady użycia: `ui/STYL.md`.
+
+| Plik | Font | Do czego |
+|---|---|---|
+| `Jersey15.woff2` | Jersey 15 | tekst (`--px-font`) |
+| `Jersey20.woff2` | Jersey 20 | pogrubienie tekstu (rodzina „Jersey 15”, waga 700) |
+| `Jersey10.woff2` | Jersey 10 | nagłówki, przyciski, liczby (`--px-font-head`) |
+| `PixelifySans.woff2` | Pixelify Sans | zapas na znaki spoza Jerseya, teaser |
+
+Podmiana fontu: `woff2` z polskimi znakami (ąćęłńóśźż ĄĆĘŁŃÓŚŹŻ) + plik licencji, potem `@font-face` i tokeny w `ui/pixel.css`.
