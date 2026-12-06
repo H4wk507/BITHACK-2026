@@ -187,6 +187,17 @@ test('telefon: iPhone nie powiększa strony (szczypanie, dwa palce, podwójne ta
 // Mapowanie na planszę izometryczną: skos w dół-w prawo = 'right', w górę-w prawo = 'up' (tak idzie elf na ekranie gry).
 // Wiadomości liczymy, przechwytując WebSocket telefonu (page.routeWebSocket), a ruch elfa sprawdzamy w /admin/state.
 type Sent = { at: number; t: string; dir?: string };
+/**
+ * Ruch ciągły: telefon wysyła `stick {x, y}` (wektor w osiach mapy). Dla czytelności asercji: kierunki serwera, które
+ * składają się na wektor, posortowane i złączone „+” (np. 'right', 'left+up'); (0, 0) = 'stop'.
+ */
+function stickDirs(x: unknown, y: unknown): string {
+  if (typeof x !== 'number' || typeof y !== 'number') return '?';
+  const out: string[] = [];
+  if (x > 0.01) out.push('right'); else if (x < -0.01) out.push('left');
+  if (y > 0.01) out.push('down'); else if (y < -0.01) out.push('up');
+  return out.length ? out.sort().join('+') : 'stop';
+}
 type Pt = { x: number; y: number };
 
 /** Wolny pas pól w prawo (x…x+len) bez obiektów, wody, skał i innych graczy. */
@@ -220,13 +231,13 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
       const server = ws.connectToServer();
       ws.onMessage((m) => {
         try {
-          const j = JSON.parse(String(m)) as { t?: unknown; dir?: unknown };
-          if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(typeof j.dir === 'string' ? { dir: j.dir } : {}) });
+          const j = JSON.parse(String(m)) as { t?: unknown; x?: unknown; y?: unknown };
+          if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(j.t === 'stick' ? { dir: stickDirs(j.x, j.y) } : {}) });
         } catch { /* nie-JSON: tylko przekazujemy */ }
         server.send(m);
       });
     });
-    const moves = (): Sent[] => sent.filter((m) => m.t === 'move');
+    const moves = (): Sent[] => sent.filter((m) => m.t === 'stick' && m.dir !== 'stop');
 
     await phone.goto('/join');
     await phone.locator('#nick').fill(nick);
@@ -292,13 +303,18 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
     await touch('touchEnd', []);
     const held = moves();
     expect(held.every((m) => m.dir === 'right'), `same 'right': ${JSON.stringify(held)}`).toBe(true);
-    expect(held.length, 'kilka ruchów przy trzymaniu ~1 s').toBeGreaterThanOrEqual(4);
-    expect(held.length, 'bez zalewania serwera').toBeLessThanOrEqual(9);
+    // Wychylenie ponawiane co 100 ms (serwer zatrzymuje elfa po 500 ms ciszy): ~1,15 s trzymania = ~12 wiadomości.
+    expect(held.length, 'wychylenie ponawiane przy trzymaniu ~1 s').toBeGreaterThanOrEqual(8);
+    expect(held.length, 'bez zalewania serwera').toBeLessThanOrEqual(16);
     const gaps = held.slice(1).map((m, i) => m.at - (held[i]?.at ?? 0));
-    expect(Math.min(...gaps), 'odstęp między ruchami ≥ czasu odnowienia serwera').toBeGreaterThanOrEqual(80);
+    expect(Math.min(...gaps), 'odstęp między wiadomościami ~100 ms').toBeGreaterThanOrEqual(60);
     await expect.poll(async () => (await me()).x - x0, { timeout: 2000 }).toBeGreaterThanOrEqual(3);
     await phone.waitForTimeout(400);
-    expect(moves().length, 'puszczenie = stop').toBe(held.length);
+    expect(moves().length, 'puszczenie = koniec wychylenia').toBe(held.length);
+    expect(sent.filter((m) => m.t === 'stick').at(-1)?.dir, 'puszczenie = stick (0, 0)').toBe('stop');
+    const xStop = (await me()).x;
+    await phone.waitForTimeout(300);
+    expect((await me()).x, 'po puszczeniu elf stoi').toBe(xStop);
 
     // 3) Skos w górę-w prawo = 'up'.
     sent.length = 0;
@@ -319,7 +335,7 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
     await phone.waitForTimeout(450);
     await touch('touchEnd', []);
     expect(sent.filter((m) => m.t === 'action').length, 'AKCJA przy trzymanym joysticku').toBe(1);
-    expect(sent.slice(beforeAct).filter((m) => m.t === 'move' && m.dir === 'down').length, 'ruch trwa z wciśniętą AKCJĄ').toBeGreaterThanOrEqual(2);
+    expect(sent.slice(beforeAct).filter((m) => m.t === 'stick' && m.dir === 'down').length, 'ruch trwa z wciśniętą AKCJĄ').toBeGreaterThanOrEqual(2);
     expect(moves().every((m) => m.dir === 'down')).toBe(true);
     await expect(phone.locator('#act')).not.toHaveClass(/down-pressed/);
 
@@ -421,7 +437,9 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
     sent.length = 0;
     await phone.locator('#dpad [data-dir="left"]').tap();
     await phone.waitForTimeout(400);
-    expect(moves().map((m) => m.dir)).toEqual(['left']);
+    expect(moves().length, 'tapnięcie strzałki = krótkie pchnięcie').toBeGreaterThanOrEqual(1);
+    expect(moves().every((m) => m.dir === 'left'), JSON.stringify(moves())).toBe(true);
+    expect(sent.filter((m) => m.t === 'stick').at(-1)?.dir, 'i od razu stop').toBe('stop');
 
     expect(errors, 'błędy w przeglądarce').toEqual([]);
     expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
@@ -664,7 +682,7 @@ function wallAbove(len: number, taken: Set<string>): [number, number] | null {
   return null;
 }
 
-test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na zmianę, elf idzie po skosie mapy', async ({ browser, request }, testInfo) => {
+test('telefon: joystick w 8 kierunkach – osie ekranu = suma dwóch kierunków serwera, elf idzie po skosie mapy', async ({ browser, request }, testInfo) => {
   const since = Date.now();
   const errors: string[] = [];
   const nick = 'JOY8';
@@ -678,13 +696,13 @@ test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na
     const server = ws.connectToServer();
     ws.onMessage((m) => {
       try {
-        const j = JSON.parse(String(m)) as { t?: unknown; dir?: unknown };
-        if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(typeof j.dir === 'string' ? { dir: j.dir } : {}) });
+        const j = JSON.parse(String(m)) as { t?: unknown; x?: unknown; y?: unknown };
+        if (typeof j.t === 'string') sent.push({ at: Date.now(), t: j.t, ...(j.t === 'stick' ? { dir: stickDirs(j.x, j.y) } : {}) });
       } catch { /* nie-JSON: tylko przekazujemy */ }
       server.send(m);
     });
   });
-  const moves = (): Sent[] => sent.filter((m) => m.t === 'move');
+  const moves = (): Sent[] => sent.filter((m) => m.t === 'stick' && m.dir !== 'stop');
 
   await phone.goto('/join');
   await phone.locator('#nick').fill(nick);
@@ -735,13 +753,12 @@ test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na
     if (!sq) throw new Error(`brak wolnego skosu na mapie (${k.name})`);
     await teleport(sq[0], sq[1]);
     sent.length = 0;
-    await hold(k.ux, k.uy, 1000, k.name === 'gora' ? 'telefon-joystick-8-gora' : undefined);
+    // 600 ms: ~2,8 pola w każdej osi – mieści się w wolnym skosie 4 pól.
+    await hold(k.ux, k.uy, 600, k.name === 'gora' ? 'telefon-joystick-8-gora' : undefined);
     const ds = moves().map((m) => m.dir ?? '?');
-    expect(ds.length, `${k.name}: kilka kroków przy trzymaniu ~1 s`).toBeGreaterThanOrEqual(5);
-    expect(new Set(ds), `${k.name}: tylko kierunki z pary ${k.pair.join('+')}: ${ds.join(',')}`).toEqual(new Set(k.pair));
-    expect(ds.every((d, i) => i === 0 || d !== ds[i - 1]), `${k.name}: na zmianę: ${ds.join(',')}`).toBe(true);
-    const at = moves().map((m) => m.at);
-    expect(Math.min(...at.slice(1).map((t, i) => t - (at[i] ?? 0))), `${k.name}: odstęp ≥ odnowienia serwera`).toBeGreaterThanOrEqual(80);
+    expect(ds.length, `${k.name}: wychylenie ponawiane przy trzymaniu`).toBeGreaterThanOrEqual(4);
+    const pair = [...k.pair].sort().join('+');
+    expect(new Set(ds), `${k.name}: jeden wektor = suma pary ${pair}: ${ds.join(',')}`).toEqual(new Set([pair]));
     // Serwer: elf przeszedł po skosie mapy (obie współrzędne w stronę pary, prawie po równo).
     const p = await me();
     const dx = p.x - sq[0], dy = p.y - sq[1];
@@ -749,7 +766,6 @@ test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na
     expect(Math.sign(dy), `${k.name}: y (${dx}, ${dy})`).toBe(k.sy);
     expect(Math.abs(Math.abs(dx) - Math.abs(dy)), `${k.name}: po równo w obu osiach (${dx}, ${dy})`).toBeLessThanOrEqual(1);
     expect(Math.abs(dx) + Math.abs(dy), `${k.name}: przeszedł ≥ 4 pola`).toBeGreaterThanOrEqual(4);
-    expect(Math.abs(dx) + Math.abs(dy), `${k.name}: każdy krok przeszedł (bez too_fast)`).toBe(ds.length);
   }
 
   // Skos telefonu (w dół-w prawo) dalej = jeden kierunek serwera ('right').
@@ -762,18 +778,17 @@ test('telefon: joystick w 8 kierunkach – osie ekranu = dwa kierunki serwera na
     expect(new Set(moves().map((m) => m.dir))).toEqual(new Set(['right']));
   }
 
-  // Ściana nad elfem: w górę na ekranie = left + up; 'up' odbija się (bump), a 'left' idzie dalej – naprzemiennie.
+  // Ściana nad elfem: w górę na ekranie = left + up; składowa 'up' oparta o ścianę, elf ślizga się wzdłuż niej w lewo.
   const wall = wallAbove(4, new Set());
   if (!wall) throw new Error('brak ściany na mapie');
   await teleport(wall[0], wall[1]);
   sent.length = 0;
-  await hold(0, -1, 1000);
+  await hold(0, -1, 600);
   const ds = moves().map((m) => m.dir ?? '?');
-  expect(ds.filter((d) => d === 'up').length, `kroki w ścianę dalej wysyłane: ${ds.join(',')}`).toBeGreaterThanOrEqual(2);
-  expect(ds.every((d, i) => i === 0 || d !== ds[i - 1]), `na zmianę mimo odbicia: ${ds.join(',')}`).toBe(true);
+  expect(new Set(ds), `wektor w ścianę: ${ds.join(',')}`).toEqual(new Set(['left+up']));
   const p = await me();
   expect(p.y, 'ściana: y bez zmian').toBe(wall[1]);
-  expect(wall[0] - p.x, 'ściana: drugi kierunek (left) idzie').toBeGreaterThanOrEqual(2);
+  expect(wall[0] - p.x, 'ściana: ślizg wzdłuż niej (left)').toBeGreaterThanOrEqual(2);
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
