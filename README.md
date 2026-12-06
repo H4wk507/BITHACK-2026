@@ -9,11 +9,11 @@ Wieczorem elfy głosują, kogo wydać, a jeśli przez kradzieże stos nie dobije
 ![Ekran gry w trakcie dnia: HUD z celem dnia (PLAN / ULEPSZENIE) i ciepłem, elf w kopalni z kilofem nad głową](docs/media/ekran-gry.png)
 
 **Teaser: http://localhost:8788/teaser (z dźwiękiem)** · 50 s „zwiastun kinowy”: stary film w sepii, zgrzyt płyty, chiptune i NORMA.
-Start kliknięciem albo spacją, `R` = od nowa, `?lagodnie` = wersja łagodniejsza (PODWĘDZI zamiast PODPIERDOLI).
+Start kliknięciem albo spacją, `R` = od nowa.
 Nagranie [`docs/media/teaser.webm`](docs/media/teaser.webm) jest **bez dźwięku** (Playwright nagrywa sam obraz); muzyka i efekty
 są syntezowane w przeglądarce, więc pełna wersja jest tylko na stronie. Nowe nagranie: `npx tsx tools/teaser-video.ts` przy włączonym serwerze.
 
-[![Teaser NORMY: klatka z planszą i napisem „KTO PODPIERDOLI NAJWIĘCEJ?”](docs/media/teaser.png)](docs/media/teaser.webm)
+[![Teaser NORMY: klatka z planszą i napisem „KTO PODWĘDZI NAJWIĘCEJ?”](docs/media/teaser.png)](docs/media/teaser.webm)
 
 ## Dlaczego „Wszystko ma swoją cenę”
 

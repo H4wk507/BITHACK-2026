@@ -39,9 +39,9 @@
 // chiptune i cięcia w kolorowym pikselu: ujęcia 3,2 s, a trzy o cenie strategii („Wszystko ma swoją cenę”) po 4,8 s –
 // napis wskakuje w ~0,1 s i potem stoi, puenta stoi ≥ 3 s. 49,2–52,2 s logo. Wszystko rysowane z grafik gry (public/assets/),
 // dźwięk syntezowany Web Audio (bez plików), fonty z assets/ui/fonts. Klatka = czysta funkcja czasu, więc da się przewinąć.
-// Parametry URL: ?lagodnie (łagodniejsze słowo), ?t=12.5 (zatrzymana klatka – do zrzutów), ?nagranie (start bez kliknięcia).
+// Parametry URL: ?t=12.5 (zatrzymana klatka – do zrzutów), ?nagranie (start bez kliknięcia).
 const Q = new URLSearchParams(location.search);
-const WORD = Q.has('lagodnie') ? 'PODWĘDZI' : 'PODPIERDOLI';
+const WORD = 'PODWĘDZI';
 const W = 1280, H = 720;
 const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');

@@ -8,7 +8,7 @@ zgodność z tematem 10, potencjał rozwoju 5. Plan pod nie: najwięcej czasu na
 > albo mówimy o nich w części „Co dalej”. Przed pokazem zaktualizuj tabelę „Stan prac” w README.
 
 **Teaser: http://localhost:8788/teaser (z dźwiękiem)** – 50 s na wejście albo w przerwie: kliknąć w stronę (gest = dźwięk), `F11` pełny ekran,
-`R` = od nowa, `?lagodnie` = łagodniejsza wersja napisów. Nagranie bez dźwięku (zapas, gdy laptop nie gra):
+`R` = od nowa. Nagranie bez dźwięku (zapas, gdy laptop nie gra):
 [`docs/media/teaser.webm`](media/teaser.webm), plakat [`docs/media/teaser.png`](media/teaser.png).
 
 ## Harmonogram
