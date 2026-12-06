@@ -17,11 +17,12 @@ Zima, gospodarka planowa, humor, pixel art w izometrii.
 
 | Kto | Ile | Urządzenie | Sterowanie |
 |---|---|---|---|
-| **Elfy** | 3–4 | telefon | krzyżak (ruch po mapie) + przycisk AKCJA; w kopalni minigierka dotykowa; wieczorem ekran z przyciskami |
+| **Elfy** | 3–4 | telefon (najwygodniej poziomo) | wirtualny joystick w 8 kierunkach (ruch po mapie) + przycisk AKCJA; w kopalni minigierka dotykowa; wieczorem ekran z przyciskami |
 | **Lud** | 0–∞ | telefon | tylko przyciski: wybór pogody na następny dzień |
-| **Ekran gry** | 1 | laptop + TV/rzutnik | klawisze prowadzącego (`S` start, `P` pauza), reszta automatyczna |
+| **Ekran gry** | 1 | laptop + TV/rzutnik | klawisze prowadzącego (`S` start, `P` pauza, `M` dźwięk), w lobby klik w gracza na liście = wyrzuć; reszta automatyczna |
 
 Dołączenie: kod QR na ekranie gry, nick, kolor. Działa z dowolnej sieci (tunel). Kto dołączy, gdy miejsca elfów są zajęte, zostaje Ludem.
+Sterowanie telefonem i wygląd: §12.
 
 ## 4. Mapa
 
@@ -42,7 +43,7 @@ DZIEŃ (90 s) ─▶ WIECZÓR (15 s) ─▶ WERDYKT (4 s) ─▶ następny dzie�
 
 | Budynek | Co robisz | Efekt |
 |---|---|---|
-| **Kopalnia** | stajesz obok, AKCJA → na telefonie **minigierka** (3–5 s) | węgiel do rąk. **W tym czasie patrzysz w telefon, nie w TV.** Nad twoim elfem na TV widać ikonę ⛏️, więc wszyscy wiedzą, że nie patrzysz. |
+| **Kopalnia** | stajesz obok, AKCJA → na telefonie **minigierka** (3–5 s) | węgiel do rąk. **W tym czasie patrzysz w telefon, nie w TV.** Nad twoim elfem na TV widać pikselową ikonę kilofa, więc wszyscy wiedzą, że nie patrzysz. |
 | **Kotłownia** | AKCJA z węglem | ciepło +20 (maks. 100). Ciepło cały czas spada. |
 | **Pakowalnia** | nic, działa sama | dopóki ciepło > 0, co 4 s wyrzuca prezent na kupkę obok (maks. 6). AKCJA przy pakowalni = podnieś prezent. Ciepło = 0: pakowalnia stoi. |
 | **Stos Mikołaja** | AKCJA z prezentem | +1 do celu dnia |
@@ -64,15 +65,16 @@ Pasek na TV pokazuje prezenty na stosie i dwie kreski:
 | 1 | 10 | 15 | następne ulepszenie z kolejki |
 | 2 | 12 | 16 | następne ulepszenie z kolejki |
 | 3 | 13 | 18 | następne ulepszenie z kolejki |
-| 4 | 15 | 20 | 🎁 **Premia Mikołaja**: +2 punkty dla każdego elfa |
+| 4 | 15 | 20 | **Premia Mikołaja**: +2 punkty dla każdego elfa |
 
 **Kolejka ulepszeń** (każde zdobyte działa do końca gry; niezdobyte czeka na kolejny dzień):
-1. 🔥 **lepszy piec**: ciepło spada o 25% wolniej,
-2. 🏭 **szybsza taśma**: pakowalnia co 3 s zamiast 4,
-3. ⛏️ **nowy kilof**: minigierki o stopień łatwiejsze.
+1. **lepszy piec**: ciepło spada o 25% wolniej,
+2. **szybsza taśma**: pakowalnia co 3 s zamiast 4,
+3. **nowy kilof**: minigierki o stopień łatwiejsze (minimum poziom 1, §6).
 
 Przy 3 elfach: plan i kreski × 0,95 (zaokrąglone w górę): 10/15, 12/16, 13/18, 15/19; przy 2 elfach × 0,8: 8/12, 10/13, 11/15, 12/16.
-(Strojenie B6 symulacją botów: wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów robi niewiele mniej.)
+(Strojenie B6 symulacją botów, `npm run sim -- 200` z pogodą i utrudnieniami: plan wykonany w ok. 60% partii, górna kreska ok. 2× na partię.
+Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów robi niewiele mniej. Liczby: `balance.ts`, `goals` i `goalScale`.)
 
 ### 5.3 Wieczór: kogo wydajesz?
 
@@ -80,8 +82,9 @@ Przy 3 elfach: plan i kreski × 0,95 (zaokrąglone w górę): 10/15, 12/16, 13/1
 - **Wydanie wymaga większości wszystkich elfów** (3 elfy: 2 głosy, 4 elfy: 3 głosy).
 - Wydany **oddaje cały worek** (przepada). Każdy, kto głosował na kogoś, kto **dziś nic nie schował**, traci 1 punkt z worka.
 - Nikt nie ma większości: nic się nie dzieje.
+- Dzień poniżej planu: wieczór trwa 5 s i pokazuje tylko wynik dnia (bez głosowania), potem Wigilia z Listą niegrzecznych.
 - TV pokazuje tylko, kto już zagłosował (bez treści głosów), a potem werdykt.
-- W tym samym czasie **Lud** wybiera na telefonach pogodę na jutro (2 karty).
+- W tym samym czasie **Lud** wybiera na telefonach pogodę na jutro (2 karty, §7.1).
 
 ### 5.4 Wigilia: wynik
 
@@ -96,39 +99,48 @@ Ekran końca **ujawnia worki** (kto ile schował), a telefony pokazują krótką
 
 ## 6. Minigierki w kopalni
 
-Losowana jedna przy każdej wizycie (nie ta sama dwa razy z rzędu). Ruch krzyżakiem przerywa minigierkę (bez węgla).
+Kopalnia losuje jedną z trzech: **Podłącz lampy**, **Otwórz szyb**, **Wypchnij wagonik** (nie tę samą dwa razy z rzędu).
+**Rozbij skałę** to minigierka zapasowa: jest w telefonie, ale kopalnia jej nie losuje. Ruch joystickiem przerywa minigierkę (bez węgla).
+Wszystkie są czytelne od 320×568 w pionie i w poziomie (pola dotyku ≥ 64 px, tekst ≥ 14 px).
 
-| Minigierka | Gest | Dzień 1 | Dzień 2 | Dzień 3–4 | Porażka |
+| Minigierka | Gest | Poziom 1 | Poziom 2 | Poziom 3 | Pomyłka |
 |---|---|---|---|---|---|
-| 🔌 **Podłącz lampy** | przeciągnij kabel do gniazda w tym samym kolorze | 3 kable | 4 | 5 | brak (źle podłączony kabel wraca) |
-| 🔢 **Otwórz szyb** | tapnij liczby po kolei | 1–6 | 1–8 | 1–10 | pomyłka = od nowa |
-| 🚃 **Wypchnij wagonik** | przeciągnij wagonik do prawej krawędzi, tapnij kamienie na torach | 1 kamień | 2 | 3 | wagonik staje przed kamieniem |
-| 🪨 **Rozbij skałę** (zapasowa) | tapnij skałę N razy | 8 | 10 | 12 | brak |
+| **Podłącz lampy** | przeciągnij kabel od lampy do gniazda z tym samym numerem i kolorem | 2 kable, plansza 3×3 | 2 kable, 3×4 | 3 kable, 3×5 | niedokończony kabel wraca; puszczenie ok. 1 pole od właściwego gniazda dociąga kabel |
+| **Otwórz szyb** | tapnij liczby po kolei (następna liczba zawsze lekko świeci) | 1–5 | 1–6 | 1–7 | postęp zostaje; poziom 1: tylko wstrząs, poziomy 2–3: plansza zablokowana na 1 s |
+| **Wypchnij wagonik** | tapnij tor, żeby przestawić zwrotnicę z kamienia na wolny tor, i przeciągnij wagonik do prawej krawędzi | 1 zwrotnica | 2 zwrotnice | 2 zwrotnice | na każdym poziomie 1 zwrotnica prowadzi na kamień; wagonik staje przed kamieniem |
+| **Rozbij skałę** (zapasowa) | tapnij skałę N razy | 6 | 7 | 8 | brak |
 
-Nowy kilof (ulepszenie) obniża poziom o jeden. Każda minigierka ma minimalny czas (1,5 s), poniżej którego serwer nie da węgla.
+**Poziom wg dnia** (`balance.minigameLevelByDay` = `[1, 1, 2, 2]`): dni 1–2 poziom 1, dni 3–4 poziom 2.
+Nowy kilof (ulepszenie) obniża poziom o jeden, minimum 1 (z kilofem cała gra na poziomie 1). Poziom 3 zostaje w minigierkach, ale w zwykłej partii nie wypada.
+Każda minigierka ma minimalny czas (1,5 s), poniżej którego serwer nie da węgla.
 
 ## 7. Losowość
 
 ### 7.1 Pogoda (na cały dzień)
 
-Dzień 1 zawsze spokojny. Od dnia 2 Lud wybiera jedną z 2 losowych kart (bez Ludu: losowo, bez powtórzeń z rzędu).
+Dzień 1 zawsze spokojny. Od dnia 2 obowiązuje pogoda wybrana poprzedniego wieczoru: Lud głosuje na jedną z 2 losowych kart
+(można zmieniać zdanie do końca wieczoru; wygrywa większość, remis = losowo spośród remisujących). Bez Ludu albo bez głosów: losowo,
+bez powtórzenia dzisiejszej pogody. Kart nie ma w ostatni wieczór i po niewykonanym planie. Pogodę ogłasza radio na TV.
 
-| Pogoda | Efekt |
-|---|---|
-| 🥶 **Mróz** | ciepło spada 1,5× szybciej |
-| 🌨️ **Zamieć** | elfy chodzą o 40% wolniej, na TV śnieżyca zasłania część mapy |
-| 💧 **Odwilż** | ciepło spada o 40% wolniej, ale 3–5 pól jeziora pęka i staje się nieprzechodnie |
+| Pogoda | Efekt | Na TV |
+|---|---|---|
+| **Mróz** | ciepło spada 1,5× szybciej | szron narasta na brzegach ekranu, chłodny odcień |
+| **Zamieć** | elfy chodzą o 40% wolniej | gęsty śnieg z wiatrem i biała mgiełka |
+| **Odwilż** | ciepło spada o 40% wolniej, ale 3–5 pól jeziora pęka i staje się przeręblem (nieprzechodnim) | ciepły odcień, krople, rysy na lodzie |
+
+Pogoda działa jeden dzień: przerębel zamarza na starcie następnego dnia. Odwilż nie łamie pola, które odcięłoby elfa od budynku.
 
 ### 7.2 Mini-utrudnienia (w trakcie dnia)
 
-Dzień 1: brak. Dzień 2: 1. Dni 3–4: 2. Losowy moment między 20. a 70. sekundą, ogłaszane komunikatem na TV.
+Dzień 1: brak. Dzień 2: 1. Dni 3–4: 2 (nigdy dwa tego samego rodzaju naraz). Losowy moment między 20. a 70. sekundą,
+ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końcem dnia.
 
 | Utrudnienie | Co robi | Jak się bronić |
 |---|---|---|
-| ❄️ **Zaspa** | 1–2 pola drogi zablokowane | AKCJA ×3 przy zaspie (może kilku elfów razem) |
-| ⚙️ **Awaria pakowalni** | pakowalnia stoi 15 s | przeczekać |
-| 🪨 **Zawał w kopalni** | kopalnia nieczynna 10 s | nosić prezenty |
-| 🧊 **Ślizgawica** | 3 pola: wejście = poślizg o 2 pola dalej | omijać |
+| **Zaspa** | 1–2 pola drogi zablokowane | AKCJA ×3 przy zaspie (może kilku elfów razem) |
+| **Awaria pakowalni** | pakowalnia stoi 15 s | przeczekać |
+| **Zawał w kopalni** | kopalnia nieczynna 10 s | nosić prezenty |
+| **Ślizgawica** | 3 pola ślizgawicy (przechodnie, widać je na TV): wejście = poślizg o 2 pola dalej | omijać |
 
 ## 8. „Wszystko ma swoją cenę”
 
@@ -145,8 +157,8 @@ Dzień 1: brak. Dzień 2: 1. Dni 3–4: 2. Losowy moment między 20. a 70. sekun
 ### Ekran gry (TV)
 | Faza | Co widać |
 |---|---|
-| Lobby | mapa, kod QR, lista graczy i Ludu, 3 zdania zasad, „S = start” |
-| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami PLAN i ULEPSZENIE**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ⛏️ nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, komunikaty radia |
+| Lobby | mapa, kod QR, lista graczy i Ludu (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
+| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami PLAN i ULEPSZENIE**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
 | Wieczór | wynik dnia (stos / plan / ulepszenie), „Głosy: 3/4”, karty pogody i głosy Ludu |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
 | Wigilia | tabela: worek, Przodownik, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
@@ -155,7 +167,7 @@ Dzień 1: brak. Dzień 2: 1. Dni 3–4: 2. Losowy moment między 20. a 70. sekun
 | Faza | Ekran |
 |---|---|
 | Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO LUD) |
-| Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + krzyżak + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DACZY”) |
+| Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DACZY”) |
 | Kopalnia | minigierka na cały ekran |
 | Wieczór | „Kogo wydajesz?” lista + NIKOGO |
 | Werdykt / Wigilia | karta z wynikiem; ankieta |
@@ -169,6 +181,8 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 |---|---|
 | elf się rozłącza | elf stoi na mapie; po powrocie (to samo urządzenie) przejmuje go; w głosowaniu liczy się do „wszystkich elfów” tylko podłączony |
 | ktoś dołącza w trakcie | zostaje Ludem do końca partii |
+| prowadzący chce usunąć gracza | tylko w lobby: klik w gracza na liście na TV albo „wyrzuć” w `/admin`; telefon dostaje komunikat i wraca do ekranu profilu (może dołączyć znowu). W trakcie partii się nie da (zepsułoby głosowanie i worki) |
+| restart serwera z nowym kodem | TV i telefony po powrocie połączenia same się przeładowują, telefon wraca do swojego elfa |
 | remis w głosowaniu | brak większości = nic |
 | 2 elfy | gra działa (do testów), plan × 0,8, większość = 2 |
 | koniec dnia z rzeczą w rękach | rzecz przepada |
@@ -178,9 +192,27 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 
 | Parametr | Wartość |
 |---|---|
-| dni / długość dnia / wieczór / werdykt | 4 / 90 s / 15 s / 4 s |
+| dni / długość dnia / wieczór / werdykt | 4 / 90 s / 15 s (po niewykonanym planie 5 s) / 4 s |
 | ciepło: start / maks. / spadek / za węgiel | 70 / 100 / 1,0 na s / +20 |
 | pakowalnia: co ile / kupka maks. | 4 s (taśma: 3 s) / 6 |
 | ruch: odstęp między krokami | 70 ms (zamieć: ×1,4) |
-| minigierka: minimalny czas | 1,5 s |
+| minigierka: minimalny czas / poziom wg dnia | 1,5 s / 1, 1, 2, 2 (kilof −1, min. 1) |
+| pogoda: mróz / zamieć / odwilż | ciepło ×1,5 / ruch ×1,4 / ciepło ×0,6 + 3–5 pól przerębla |
+| utrudnienia na dzień / okno | 0, 1, 2, 2 / 20–70 s; zaspa 1–2 pola, AKCJA ×3; awaria 15 s; zawał 10 s; ślizgawica 3 pola, poślizg 2 pola |
 | Przodownik / Premia / kara za zły głos | +5 / +2 / −1 |
+
+## 12. Telefon, wygląd i dźwięk
+
+**Sterowanie telefonem.** Wirtualny joystick (lewy kciuk) + duży przycisk AKCJA (prawy kciuk), podpis AKCJI zmienia się przy budynkach.
+Joystick ma 8 kierunków: skosy gałki = jeden krok po skosie planszy izometrycznej (tak, jak wygląda to na TV), a gałka prosto
+w górę / w dół / w bok = dwa sąsiednie skosy na zmianę, więc elf idzie na TV prosto w tę stronę. Krok od razu, przytrzymanie = kolejne kroki
+(pierwsze powtórzenie po 0,2 s, potem co 0,15 s), puszczenie = stop. Dotyk obok podstawy przenosi joystick pod palec.
+
+**Poziomo i małe ekrany.** Najwygodniej grać poziomo (joystick po lewej, AKCJA po prawej, nagłówek w jednej linii);
+pion też działa, a profil podpowiada „obróć telefon poziomo”. Orientacji nie blokujemy. Wszystko mieści się od 320×568 w obu orientacjach.
+
+**Wygląd.** Cały interfejs (TV, telefon, admin) jest pikselowy: wspólny styl `public/assets/ui/pixel.css`, fonty pikselowe
+(Pixelify Sans, Jersey 10) i pikselowe ikony 16×16 zamiast emoji (`public/assets/icons/`). Emoji nie ma w grze w ogóle (pilnuje tego test).
+
+**Dźwięk (ekran gry).** Muzyka w tle (pętla z pliku, suwak głośności) i krótkie efekty 8-bit: zmiana fazy, alarm (komunikat
+ostrzegawczy radia), węgiel w rękach, dorzucenie do paska (stos, ciepło), zmiana pogody, werdykt. Kradzież nie ma dźwięku: widać ją tylko wzrokiem. Przeglądarka wymaga gestu: dźwięk rusza po pierwszym kliknięciu albo klawiszu na TV. `M` wycisza.

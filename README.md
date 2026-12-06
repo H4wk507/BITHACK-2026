@@ -43,13 +43,15 @@ Przydatne zmienne: `SEED=123 npm start` (powtarzalne losowanie, te same mapy kol
 
 ## Jak grać
 
-**Role.** 3–4 **elfy** sterują postaciami na mapie z telefonu (krzyżak + przycisk AKCJA, podpis zmienia się przy budynkach).
+**Role.** 3–4 **elfy** sterują postaciami na mapie z telefonu (joystick w 8 kierunkach + przycisk AKCJA, podpis zmienia się przy budynkach;
+najwygodniej poziomo).
 Pozostali to **Lud**: patrzą na TV i wybierają pogodę na kolejny dzień.
 
 **Dzień (90 s).** Kopalnia (AKCJA → krótka minigierka na telefonie) → węgiel → kotłownia (ciepło) → pakowalnia sama robi prezenty,
 dopóki jest ciepło → niesiesz prezent na **stos Mikołaja** (wspólny plan) albo do **swojej daczy** (twoje punkty).
 Pasek na TV ma dwie kreski: **PLAN** (poniżej = wszyscy przegrywają) i **ULEPSZENIE** (nadwyżka = lepsza fabryka od jutra).
-Minigierki w kopalni: **Podłącz lampy**, **Otwórz szyb**, **Wypchnij wagonik** i zapasowa **Rozbij skałę**, z każdym dniem trudniejsze.
+Minigierki w kopalni: **Podłącz lampy**, **Otwórz szyb**, **Wypchnij wagonik** (plus zapasowa **Rozbij skałę**), w dniach 3–4 odrobinę trudniejsze.
+Od dnia 2 obowiązuje **pogoda** (mróz, zamieć, odwilż), a w trakcie dnia radio ogłasza **utrudnienia** (zaspa, awaria pakowalni, zawał, ślizgawica).
 
 **Wieczór (15 s).** Elfy głosują na telefonach, kogo wydać (albo NIKOGO). Lud wybiera jedną z dwóch kart pogody na jutro.
 
@@ -60,23 +62,27 @@ Minigierki w kopalni: **Podłącz lampy**, **Otwórz szyb**, **Wypchnij wagonik*
 
 Pełne zasady z liczbami: [`docs/PROJEKT.md`](docs/PROJEKT.md), skrót: [`docs/KONCEPCJA.md`](docs/KONCEPCJA.md).
 
-![Telefon: krzyżak i minigierka](docs/media/telefon.png)
-<!-- TODO (zespół): zrzut telefonu (krzyżak + AKCJA) i jednej minigierki obok siebie -->
+![Telefon: joystick i minigierka](docs/media/telefon.png)
+<!-- TODO (zespół): zrzut telefonu (joystick + AKCJA) i jednej minigierki obok siebie -->
 
 ## Stan prac
 
-<!-- TODO (zespół): zaktualizować przed oddaniem (6.12, 11:15), gdy PR-y wejdą do main. -->
+Stan na `main` z 6.12.2026 rano.
 
 | Element | Stan |
 |---|---|
-| telefony przez QR z dowolnej sieci, lobby z zasadami, ruch po mapie | gotowe |
+| telefony przez QR z dowolnej sieci, lobby z zasadami, wyrzucanie gracza z lobby (klik na TV albo `/admin`) | gotowe |
+| sterowanie: joystick w 8 kierunkach + AKCJA, wygodny układ poziomy, małe telefony od 320×568 | gotowe |
 | losowa mapa w każdej partii (generator z seeda, sprawdzanie osiągalności) | gotowe |
-| kopalnia + 4 minigierki (kilof nad kopiącym elfem na TV), stos, dacze | gotowe |
-| stacja zaspy (wspólne odkopywanie; na mapie pojawi się razem z utrudnieniami) | gotowe |
-| werdykt (większość, utrata worka, kara za zły głos), ekran końca z ankietą | gotowe |
-| faza Dzień z celem dnia, Wieczór z głosowaniem, Wigilia z punktami | w trakcie |
-| kotłownia (ciepło), pakowalnia (automatyczne prezenty), boty grające w NORMĘ | w trakcie |
-| pogoda (mróz, zamieć, odwilż), mini-utrudnienia, dźwięk | w trakcie |
+| kopalnia + 3 minigierki (+ zapasowa), kotłownia (ciepło), pakowalnia (automatyczne prezenty), stos, dacze, kilof nad kopiącym elfem | gotowe |
+| faza Dzień z celem dnia (PLAN / ULEPSZENIE) i kolejką ulepszeń, Wieczór z głosowaniem, Werdykt, Wigilia z punktami i ankietą | gotowe |
+| pogoda (mróz, zamieć, odwilż) z efektami na TV, wybór pogody przez Lud, utrudnienia (zaspa, awaria, zawał, ślizgawica) | gotowe |
+| boty grające w NORMĘ, balans strojony symulacją (plan wykonany w ok. 60% partii) | gotowe |
+| pikselowy interfejs (TV, telefon, admin) z pikselowymi ikonami zamiast emoji | gotowe |
+| muzyka w tle i efekty dźwiękowe na TV (`M` = wycisz) | gotowe |
+| strony same przeładowują się po restarcie serwera z nowym kodem | gotowe |
+| mapa bez siatki, budynki jako prawdziwy pixel art, teren wokół planszy | w trakcie |
+| własne grafiki zamiast placeholderów, test na iPhonie i Androidzie, nagranie i slajdy | w trakcie |
 
 ## Technika w skrócie
 
@@ -102,7 +108,8 @@ Pełne zasady z liczbami: [`docs/PROJEKT.md`](docs/PROJEKT.md), skrót: [`docs/K
 | … | telefon, minigierki |
 | … | ekran gry, grafika, prezentacja |
 
-Grafiki, muzyka i dźwięki: <!-- TODO (zespół): źródła i licencje assetów (wymóg regulaminu) -->.
+Fonty: Pixelify Sans i Jersey 10 (SIL OFL 1.1, licencje w `public/assets/ui/fonts/`). Efekty dźwiękowe i druga warstwa muzyki
+są syntezowane w przeglądarce (Web Audio, bez plików). Grafiki i muzyka z pliku (`public/assets/music/bg.wav`): <!-- TODO (zespół): źródła i licencje (wymóg regulaminu) -->.
 Wideo z partii: <!-- TODO (zespół): link do nagrania mp4 -->. Plan prezentacji: [`docs/PREZENTACJA.md`](docs/PREZENTACJA.md).
 
 ---
@@ -133,18 +140,19 @@ npm run dev      # praca nad kodem: przebudowa klientów i restart serwera przy 
 | `http://localhost:8788/admin` | panel admina (tylko z tego komputera) |
 | kod QR z ekranu gry | telefony graczy (elf albo Lud) |
 
-Ekran gry: `S` start / nowa partia, `P` pauza, `D` nakładka debug, `F` pełny ekran, `K` usuń rozłączonych, `R` reset.
+Ekran gry: `S` start / nowa partia, `P` pauza, `M` wycisz dźwięk, `D` nakładka debug, `F` pełny ekran, `K` usuń rozłączonych, `R` reset.
+W lobby klik w gracza na liście po prawej = „Wyrzucić?”. Dźwięk rusza po pierwszym kliknięciu albo klawiszu (wymóg przeglądarki).
 
 ## Struktura
 
 ```
 src/shared/          typy, stałe i schematy zod wspólne dla serwera i klientów (protokół, ekrany, mapa)
 src/server/          serwer: HTTP, WebSocket, tunel, logi, dziennik meczu
-src/server/game/     rdzeń gry (game.ts) + stacje/ + fazy/ + vars/events/balance/ids + boty + mapa
-src/client/phone/    telefon: profil, ekrany, minigierki/
-src/client/host/     ekran gry: HUD, panele, plansza
+src/server/game/     rdzeń gry (game.ts) + stacje/ + fazy/ + vars/events/balance/ids + boty + mapa/generator + pogoda/utrudnienia
+src/client/phone/    telefon: profil, ekrany (joystick), minigierki/
+src/client/host/     ekran gry: HUD, panele, plansza, efekty pogody, dźwięk
 src/client/admin/    panel admina
-public/              strony HTML, grafiki (assets/), zbudowany JS (build/, generowany)
+public/              strony HTML, grafiki i styl pikselowy (assets/, assets/ui/pixel.css), zbudowany JS (build/, generowany)
 content/             mapa zapasowa
 test/                testy logiki, protokołu, mapy + smoke test przez sieć
 e2e/                 testy w przeglądarce (Playwright)
@@ -182,9 +190,10 @@ npm run sim -- 200        # balans: 200 partii samych botów
 |---|---|
 | konsola serwera + `logs/game-RRRR-MM-DD.log` | wszystkie logi: serwer, ekran TV i telefony (błędy JS, rozłączenia, odrzucone wiadomości) |
 | `logs/match-<id>.jsonl` / `logs/summary-<id>.json` | dziennik partii (każde zdarzenie + pozycje co sekundę) / podsumowanie graczy |
-| `/admin` | podgląd na żywo + pomiń fazę, pauza, boty, przedmioty, teleport, ciepło, prędkość, nowa mapa, zrzut ekranu |
+| `/admin` | podgląd na żywo + pomiń fazę, pauza, boty, teleport, punkty, wyrzucenie z lobby, prędkość, nowa mapa, zrzut ekranu TV |
 | `D` na ekranie gry | pola zablokowane, strefy stacji, współrzędne, stan elfów |
 | `/join?debug` | logi na ekranie telefonu |
+| `npm run dev` | przebudowa i restart przy zmianie; otwarte TV i telefony przeładują się same po powrocie połączenia |
 | `SEED=123 npm start` / `SPEED=10 npm start` | powtarzalne losowanie / szybszy czas gry |
 | `MAP=fallback npm start` | stała mapa `content/map.json` (tak działają smoke, e2e i CI) |
 
