@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DIRS } from '../src/shared/constants.ts';
-import { DEAD, HYST_DEG, SECTOR_DIRS, firstStep, isoScreen, sectorAngle, stickSector } from '../src/client/phone/screens/stick.ts';
+import { DEAD, HYST_DEG, SECTOR_DIRS, firstStep, isoScreen, sectorAngle, sectorVector, stickSector } from '../src/client/phone/screens/stick.ts';
 
 const unit = (deg: number): [number, number] => [Math.cos(deg * Math.PI / 180), Math.sin(deg * Math.PI / 180)];
 
@@ -60,4 +60,16 @@ test('firstStep: wejście ze skosu w oś zaczyna od drugiego kierunku pary', () 
   assert.equal(firstStep(['left', 'up'], 'up'), 0);
   assert.equal(firstStep(['left', 'up'], null), 0);
   assert.equal(firstStep(['up'], 'up'), 0);
+});
+
+test('sectorVector: wektor `stick` sektora ma długość 1 i na ekranie gry idzie w stronę wychylenia gałki', () => {
+  for (let i = 0; i < 8; i++) {
+    const [x, y] = sectorVector(i);
+    assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-9, `sektor ${i}: |v| = 1`);
+    const [sx, sy] = isoScreen(x, y);
+    const want = unit(sectorAngle(i));
+    const cos = (sx * want[0] + sy * want[1]) / Math.hypot(sx, sy);
+    // Osie ekranu dokładnie, skosy w ćwiartce sektora (izometria 2:1: skos mapy to ~27° od poziomu, nie 45°).
+    assert.ok(i % 2 === 0 ? cos > 1 - 1e-9 : cos > Math.cos(Math.PI / 8 + 0.01), `sektor ${i}: cos=${cos}`);
+  }
 });

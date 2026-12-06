@@ -65,3 +65,15 @@ export function stickSector(dx: number, dy: number, prev: number | null): number
 export function firstStep(dirs: readonly Dir[], last: Dir | null): number {
   return dirs.length === 2 && dirs[0] === last ? 1 : 0;
 }
+
+/**
+ * Wektor ruchu sektora w osiach mapy (|v| = 1) dla wiadomości `stick`: skos telefonu = jeden kierunek serwera,
+ * oś telefonu = suma dwóch sąsiednich (na TV ruch dokładnie wzdłuż osi ekranu). Ta sama tabela SECTOR_DIRS,
+ * tylko zamiast kroków na zmianę – jeden wektor (ruch ciągły, docs/decisions/tech/2026-12-06-swobodny-ruch.md).
+ */
+export function sectorVector(s: number): [number, number] {
+  let x = 0, y = 0;
+  for (const d of SECTOR_DIRS[s] ?? []) { x += DIRS[d][0]; y += DIRS[d][1]; }
+  const len = Math.hypot(x, y) || 1;
+  return [x / len, y / len];
+}
