@@ -1011,3 +1011,20 @@ test('płynny ruch elfa: między polami w trakcie kroku, ciągły chód bez przy
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('dacza bez właściciela ma szary dach, nie surową magentę', async ({ page, request }) => {
+  await admin(request, { cmd: 'reset' });
+  await page.goto('/host');
+  await page.waitForTimeout(1500); // mapa i grafiki wczytane, nikt nie dołączył → wszystkie dacze bez właściciela
+  const magenta = await page.evaluate(() => {
+    const c = document.querySelector('canvas') as HTMLCanvasElement;
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const [r, g, b, a] = [d[i]!, d[i + 1]!, d[i + 2]!, d[i + 3]!];
+      if (a > 0 && ((r === 255 && g === 0 && b === 255) || (r === 180 && g === 0 && b === 180))) n++;
+    }
+    return n;
+  });
+  expect(magenta, 'piksele surowej magenty (kolor gracza bez podmiany)').toBe(0);
+});

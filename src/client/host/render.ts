@@ -62,6 +62,9 @@ export interface Renderer {
   draw(now: number, state: HostState | null): void;
 }
 
+/** Kolor dachu daczy, której nikt nie zajął (stonowany szary z palety). */
+const UNOWNED_TINT = '#6B6F78';
+
 export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (level: 'warn' | 'error', msg: string) => void): Renderer {
   const ctx = canvas.getContext('2d')!;
   const ground = document.createElement('canvas');
@@ -258,7 +261,8 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   function drawObject(o: MapObject, ov: ObjectOverlay | undefined, owner: PlayerView | undefined): void {
     if (!L || ov?.hidden) return;
     const name = ov?.sprite ?? o.type;
-    const s = sprite(name, owner ? COLORS[owner.color].hex : undefined);
+    // Dacza bez właściciela (mniej graczy niż dacz): szary dach zamiast surowej magenty.
+    const s = sprite(name, owner ? COLORS[owner.color].hex : o.slot !== undefined ? UNOWNED_TINT : undefined);
     const [cx, cy] = centerOf(o);
     blit(ctx, s, cx, cy);
     const k = L.k;
