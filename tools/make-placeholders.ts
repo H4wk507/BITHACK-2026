@@ -227,7 +227,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
 // Lista: public/assets/README.md, sekcja „Ikony do podmiany”.
 const ICON_INK: Record<string, string> = {
   K: '#140D06', P: '#F3E6C8', A: '#FFB000', R: '#C8372D', r: '#7A1F19', S: '#E8F0F7', s: '#C9D6E3', I: '#A9D3F0', W: '#3E7DB8',
-  B: '#8F8170', G: '#6B6F78', g: '#2E8B57', d: '#1F5E3B', D: '#5A3A22', w: '#8B5A2B', F: '#FF7A1A', Y: '#FFD34D', C: '#2B2B2B', H: '#FFFFFF',
+  B: '#8F8170', G: '#6B6F78', g: '#2E8B57', d: '#1F5E3B', D: '#5A3A22', w: '#8B5A2B', l: '#B07A45', F: '#FF7A1A', Y: '#FFD34D', C: '#2B2B2B', H: '#FFFFFF',
 };
 function asciiIcon(rows: string[]): Img {
   const img = new Img(16, 16);
@@ -316,10 +316,9 @@ const UI_ICONS: Record<string, string[]> = {
     '......SSSS......', '....SSHHSSSS....', '..SSSSHSSSSSSS..', '..ISSSSSSSSSSW..', '..IIISSSSSSWWW..', '..IIIIISSWWWWW..', '..IIIIIIWWWWWW..',
     '..IIHIIIWWWWWW..', '..IHIIIIWWWWWW..', '..IIIIIIWWWWWW..', '..IIIIIIWWWWWW..', '....IIIIWWWW....', '......IIWW......',
   ],
-  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia)
-    '', '',
-    '.......ssss.....', '........GGGs....', '.........wGGs...', '........ww.GGs..', '.......ww...GG..', '......ww.....G..',
-    '.....ww.......G.', '....ww..........', '...ww...........', '..ww............', '.ww.............', '.D..............',
+  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): wygięty żelazny grot z dwoma szpicami (jasny wierzch, ciemny spód), trzonek z usłojeniem
+    '', '', '.....SSSSSS.....', '...SSHHHHHHSS...', '..SsGGGGGGGGsS..', '.SG....wD....GS.', '.s.....wD.....s.',
+    '.G....wD......G.', '......lD........', '.....wD.........', '.....wD.........', '....lD..........', '....wD..........', '...wD...........', '...DD...........',
   ],
   pogoda_mroz: [ // ❄ / 🥶 (karta pogody: mróz)
     '', '',
