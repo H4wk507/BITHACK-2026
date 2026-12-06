@@ -23,6 +23,8 @@ W NORMIE każda decyzja coś kosztuje i gracz to czuje na własnej skórze:
 
 Gra nie pokazuje żadnych dowodów kradzieży: widać ją tylko wzrokiem, na wspólnym ekranie.
 
+![Kradzież: Kasia kopie węgiel (kilof nad głową = patrzy w telefon), a Igor z prezentem skręca do swojej daczy](docs/media/kradziez.gif)
+
 ## Uruchomienie w minutę
 
 Wymagania: [Node.js](https://nodejs.org/) ≥ 20.6. Do gry z dowolnej sieci: [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
@@ -75,6 +77,8 @@ Pełne zasady z liczbami: [`docs/PROJEKT.md`](docs/PROJEKT.md), skrót: [`docs/K
 
 Minigierki w kopalni (losowane, z każdym dniem trudniejsze):
 
+![Minigierki rozwiązywane na telefonie: lampy, szyb, wagonik](docs/media/minigierki.gif)
+
 | Podłącz lampy | Otwórz szyb | Wypchnij wagonik |
 |---|---|---|
 | ![Podłącz lampy](docs/media/minigierka-lampy.png) | ![Otwórz szyb](docs/media/minigierka-szyb.png) | ![Wypchnij wagonik](docs/media/minigierka-wagonik.png) |
@@ -113,6 +117,8 @@ Stan na `main` z 6.12.2026 rano.
 - **Telefony jako kontrolery** przez kod QR i tunel Cloudflare: działa z dowolnej sieci, bez instalowania aplikacji.
 - **Minigierki weryfikowane przez serwer:** wynik liczy się tylko dla bieżącego podejścia, po minimalnym czasie i przy stacji, więc nie da się „wyklikać” węgla z konsoli.
 - **Losowe mapy z seeda:** generator izometrycznej wioski 14×14 z gwarancją, że z każdego startu da się dojść do każdego budynku; ten sam seed = ta sama mapa.
+
+  ![Cztery losowe mapy z różnych seedów](docs/media/mapy.png)
 - **Boty i symulator balansu:** boty uzupełniają brakujących graczy, `npm run sim -- 200` rozgrywa 200 partii samych botów.
 - **Testy:** testy logiki i kontraktów (każda stacja i faza), niezmienniki partii botów, smoke test całej gry przez sieć,
   e2e w prawdziwej przeglądarce (Playwright: ekran gry + telefony, każda minigierka). CI na każdy PR, a strażnik zasad
