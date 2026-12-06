@@ -52,6 +52,11 @@ interface Motion {
   /** Elf dojeżdża do środka pola (p.x, p.y) po prostej (krok `move`, poślizg) – joystick czeka. Pola na ms gry. */
   glide: number | null;
   lastBumpAt: number;
+  /** Prędkość z rozpędem jako ułamek pełnej (|v| ≤ 1, osie mapy); dąży do wychylenia joysticka (stickAccelMs / stickDecelMs). */
+  vx: number;
+  vy: number;
+  /** Od kiedy elf bez przerwy pcha joystickiem w ścianę (null = nie pcha). */
+  pushSince: number | null;
 }
 export type ActionResult = 'station' | 'none' | 'locked' | 'not_joined' | 'busy';
 export type ProfileResult = { player: Player; created: boolean } | { error: { code: string; msg: string } };
@@ -406,12 +411,12 @@ export class Game {
   private place(p: Player, x: number, y: number): void {
     p.x = x; p.y = y; p.px = x + 0.5; p.py = y + 0.5;
     const m = this.motionOf(p);
-    m.tx = x; m.ty = y; m.glide = null; m.stick = null;
+    m.tx = x; m.ty = y; m.glide = null; m.stick = null; m.vx = 0; m.vy = 0; m.pushSince = null;
   }
 
   private motionOf(p: Player): Motion {
     let m = this.motion.get(p);
-    if (!m) { m = { stick: null, tx: p.x, ty: p.y, glide: null, lastBumpAt: 0 }; this.motion.set(p, m); }
+    if (!m) { m = { stick: null, tx: p.x, ty: p.y, glide: null, lastBumpAt: 0, vx: 0, vy: 0, pushSince: null }; this.motion.set(p, m); }
     return m;
   }
 
@@ -433,33 +438,59 @@ export class Game {
       else m.glide = 1 / ((p.isBot ? this.balance.botGlideMs : this.balance.moveStepMs) * this.modifiers.moveCooldownMult);
     }
     if (m.glide !== null) {
+      m.vx = 0; m.vy = 0; m.pushSince = null;
       const ex = p.x + 0.5 - p.px, ey = p.y + 0.5 - p.py, d = Math.hypot(ex, ey), step = m.glide * dt;
       if (d <= step) { p.px = p.x + 0.5; p.py = p.y + 0.5; m.glide = null; }
       else { p.px += (ex / d) * step; p.py += (ey / d) * step; }
       return;
     }
+    if (m.stick && t > m.stick.until) m.stick = null;
+    if (!allowMove) { m.vx = 0; m.vy = 0; m.pushSince = null; return; }
     const s = m.stick;
-    if (!s || !allowMove) return;
-    if (t > s.until) { m.stick = null; return; }
-    const v = dt / (this.balance.moveStepMs * this.modifiers.moveCooldownMult);
-    const wantX = s.x * v, wantY = s.y * v;
+    // Rozpęd: v dąży do wychylenia; szybciej przyspiesza (stickAccelMs), hamuje w stickDecelMs (puszczenie, zwrot).
+    const sx = s ? s.x : 0, sy = s ? s.y : 0;
+    const dvx = sx - m.vx, dvy = sy - m.vy, dv = Math.hypot(dvx, dvy);
+    if (dv > 1e-9) {
+      const speeding = Math.hypot(sx, sy) >= Math.hypot(m.vx, m.vy) && dvx * m.vx + dvy * m.vy >= 0;
+      const rampMs = Math.max(1, speeding ? this.balance.stickAccelMs : this.balance.stickDecelMs);
+      const maxDv = dt / rampMs;
+      if (dv <= maxDv) { m.vx = sx; m.vy = sy; } else { m.vx += (dvx / dv) * maxDv; m.vy += (dvy / dv) * maxDv; }
+    }
+    if (!s && Math.hypot(m.vx, m.vy) < 1e-6) { m.vx = 0; m.vy = 0; m.pushSince = null; return; }
+    const full = dt / (this.balance.moveStepMs * this.modifiers.moveCooldownMult);
+    const wantX = m.vx * full, wantY = m.vy * full;
     const r = this.balance.elfRadius;
     let [nx, ny] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, wantX, wantY, r);
-    let got = (nx - p.px) * s.x + (ny - p.py) * s.y;
-    const want = wantX * s.x + wantY * s.y;
-    if (got < want * 0.25 && s.x !== 0 && s.y !== 0) {
+    const want = wantX * wantX + wantY * wantY;
+    let got = (nx - p.px) * wantX + (ny - p.py) * wantY;
+    if (got < want * 0.25 && wantX !== 0 && wantY !== 0) {
       // Skos prosto w róg budynku: wypchnięcie wprost do tyłu zatrzymałoby elfa na wierzchołku. Próbujemy samej osi x
       // albo samej y (pełna prędkość) i bierzemy tę, która posuwa dalej – elf ześlizguje się z rogu (przy remisie oś x).
-      const len = Math.hypot(s.x, s.y) * v;
-      for (const [ax, ay] of [[Math.sign(s.x) * len, 0], [0, Math.sign(s.y) * len]] as const) {
+      const len = Math.hypot(wantX, wantY);
+      for (const [ax, ay] of [[Math.sign(wantX) * len, 0], [0, Math.sign(wantY) * len]] as const) {
         const [qx, qy] = moveCircle(this.tileBlocked, this.map.w, this.map.h, p.px, p.py, ax, ay, r);
-        const g2 = (qx - p.px) * s.x + (qy - p.py) * s.y;
+        const g2 = (qx - p.px) * wantX + (qy - p.py) * wantY;
         if (g2 > got + 1e-9) { nx = qx; ny = qy; got = g2; }
       }
     }
+    // Składowa w ścianę wygaszona: po puszczeniu rozpęd nie pcha w budynek, po zwrocie nie ma „przyklejenia”.
+    if (Math.abs(wantX) > 1e-9 && Math.abs(nx - p.px) < Math.abs(wantX) * 0.5) m.vx = (nx - p.px) / full;
+    if (Math.abs(wantY) > 1e-9 && Math.abs(ny - p.py) < Math.abs(wantY) * 0.5) m.vy = (ny - p.py) / full;
+    const ox = p.px, oy = p.py;
     p.px = nx; p.py = ny;
-    p.facing = Math.abs(s.x) >= Math.abs(s.y) ? (s.x > 0 ? 'right' : 'left') : (s.y > 0 ? 'down' : 'up');
-    if (want > 0 && got < want * 0.25 && t - m.lastBumpAt >= this.balance.stickBumpEveryMs / this.speed) { m.lastBumpAt = t; p.lastBumpAt = t; }
+    if (s) p.facing = Math.abs(s.x) >= Math.abs(s.y) ? (s.x > 0 ? 'right' : 'left') : (s.y > 0 ? 'down' : 'up');
+    // Uderzenie (TV): joystick pcha, a elf prawie stoi – dopiero po stickBumpAfterMs ciągłego pchania, potem co stickBumpEveryMs.
+    if (s) {
+      const pushed = (ox - nx) * s.x + (oy - ny) * s.y; // < 0 = postęp wzdłuż wychylenia
+      const stuck = -pushed < full * Math.hypot(s.x, s.y) * 0.25;
+      if (!stuck) m.pushSince = null;
+      else {
+        if (m.pushSince === null) m.pushSince = t;
+        if ((t - m.pushSince) * this.speed >= this.balance.stickBumpAfterMs && t - m.lastBumpAt >= this.balance.stickBumpEveryMs / this.speed) {
+          m.lastBumpAt = t; p.lastBumpAt = t;
+        }
+      }
+    } else m.pushSince = null;
     const tx = Math.floor(p.px), ty = Math.floor(p.py);
     if (tx !== p.x || ty !== p.y) {
       p.x = tx; p.y = ty; m.tx = tx; m.ty = ty;

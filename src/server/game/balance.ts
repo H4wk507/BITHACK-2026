@@ -19,6 +19,11 @@ export const BALANCE = {
   elfRadius: 0.3,           // promień koła kolizji elfa (pola)
   stickTimeoutMs: 500,      // brak wiadomości `stick` dłużej = joystick puszczony (zgubione puszczenie, rozłączenie)
   stickBumpEveryMs: 700,    // najczęstsze „uderzenie” (TV) przy pchaniu joysticka w ścianę
+  // Rozpęd joysticka: od zera do pełnej prędkości w stickAccelMs, z pełnej do zera w stickDecelMs (płynny start i stop
+  // zamiast skoku prędkości w jednym takcie). Składowa prędkości w ścianę jest zerowana – rozpęd nigdy nie pcha w budynek.
+  stickAccelMs: 80,
+  stickDecelMs: 60,
+  stickBumpAfterMs: 250,    // „uderzenie” (TV) dopiero po tylu ms ciągłego pchania w ścianę – muśnięcie rogu przy ślizgu nie trzęsie
   botGlideMs: 250,          // bot (krok po polu przez move) dojeżdża do środka pola w tyle ms – krócej niż botStepMs, więc nie zostaje w tyle
 
   // --- boty (rdzeń)
