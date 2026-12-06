@@ -197,6 +197,12 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       if (ws.meta.token) pushScreen(ws.meta.token);
     },
 
+    stick(ws, msg) {
+      // Ruch ciągły: bez odpowiedzi (wiadomość co ~100 ms); ekran telefonu odświeża pętla taktu.
+      const res = game.stick(ws.meta.token ?? '', msg.x, msg.y);
+      if (res === 'not_joined' && !game.get(ws.meta.token)) toPhone(ws, { t: 'error', code: 'not_joined', msg: 'Najpierw dołącz do gry.' });
+    },
+
     action(ws) {
       const r = game.action(ws.meta.token ?? '');
       if (r === 'not_joined') return;

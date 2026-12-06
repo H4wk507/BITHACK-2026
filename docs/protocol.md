@@ -10,7 +10,8 @@ Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wie
 |---|---|---|
 | `hello` | `role: 'player'`, `token`, `ua` | po każdym połączeniu (token z `sessionStorage`) |
 | `profile` | `nick`, `color`, `role: 'elf' \| 'lud'` | dołączenie albo zmiana profilu (elf tylko w lobby) |
-| `move` | `dir: 'up' \| 'down' \| 'left' \| 'right'` | krok |
+| `move` | `dir: 'up' \| 'down' \| 'left' \| 'right'` | krok o pole (boty, starszy telefon); pozycja ciągła dojeżdża do środka pola |
+| `stick` | `x`, `y` (liczby w [-1, 1], osie mapy) | joystick: ruch ciągły z kolizją; ponawiany co ~100 ms, `(0, 0)` = puszczony, brak wiadomości > `stickTimeoutMs` = stop |
 | `action` | | AKCJA |
 | `choose` | `id` | wybór na ekranie `choice` |
 | `minigame_done` / `minigame_cancel` | `attempt` | wynik / przerwanie minigierki |
@@ -35,7 +36,7 @@ Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_c
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
 | `world` | połączenie, start partii, zmiana mapy | `map`, `maxElves`, `seed` |
-| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów), `spectators`, `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
+| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
 | `qr` | zmiana adresu | `url`, `svg`, `lanUrl`, `tunnel` |
 | `problem(s)` | ostrzeżenia i błędy | panel debug |
 | `snap` | `GET /debug/snapshot` | ekran gry odsyła `shot` |

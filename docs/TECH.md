@@ -74,7 +74,7 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 |---|---|
 | czas, losowanie, liczby | `g.now()`, `g.rng.int(n)` / `.chance(p)` / `.pick(arr)` / `.shuffle(arr)`, `g.balance.<klucz>` |
 | stan gry (z typami) | `g.vars.<pole>` (GameVars), `p.vars.<pole>` (PlayerVars), `g.round` (numer dnia) |
-| mnożniki dnia (pogoda) | `g.modifiers.moveCooldownMult` (odstęp między krokami elfów; 1 = normalnie, zamieć 1,4), `.heatDecayMult` (spadek ciepła; mróz 1,5, odwilż 0,6), `.weatherFx` (efekt na TV); ustawia `weather.ts`, zerowane na starcie partii i w lobby |
+| mnożniki dnia (pogoda) | `g.modifiers.moveCooldownMult` (odstęp między krokami elfów i spowolnienie ruchu ciągłego; 1 = normalnie, zamieć 1,4), `.heatDecayMult` (spadek ciepła; mróz 1,5, odwilż 0,6), `.weatherFx` (efekt na TV); ustawia `weather.ts`, zerowane na starcie partii i w lobby |
 | pogoda (`weather.ts`) | `startDayWeather(g)` (faza „dzien”, `enter`), `drawWeatherCards(g)`, `pickRandomWeather(g, karty)`, `weatherCard(g, id)` (faza „wieczor”), `setWeather(g, id)` |
 | utrudnienia (`hazards.ts`) | `installHazards(g)` (faza „dzien”, `enter`; raz na grę, dalej przez szynę: `phase`, `positions`, `moved`, `object_removed`), `startHazard(g, id)`, `clearHazards(g, ogłoś)`; skutki w `g.vars` (`pakBrokenUntil`, `mineClosedUntil`, zaspy, `slizgawica`) |
 | ikony w tekstach | `icon('kilof')` z `src/shared/icons.ts` → token `[[kilof]]` w `toast`, `hud`, `panel`, ekranach telefonu; bez emoji (test `bez-emoji`) |
@@ -82,6 +82,7 @@ Stacje i fazy dostają obiekt `g: Game`. Używaj tylko tego, co poniżej.
 | punkty i statystyki | `g.addScore(p, delta, powód)`, `g.stat(p, 'klucz', ile)` (trafiają do podsumowania partii) |
 | zdarzenia | `g.emit('nazwa', dane)` (typ z `events.ts`), `g.bus.on('nazwa', fn)` |
 | mapa | `g.objectById(id)`, `g.objectsOfType(typ)`, `g.objectAt(x, y)`, `g.isFree(x, y)`, `g.isAdjacent(p, obj)`, `g.blockTile(x, y, sprite)`, `g.unblockTile(x, y)` |
+| ruch ciągły | `g.stick(token, x, y)` (joystick, wektor w osiach mapy); takt liczy pozycję `p.px/p.py` (ułamki, koło `elfRadius` z kolizją i ślizgiem po ścianach, 1 pole na `moveStepMs` × `moveCooldownMult`), a `p.x/p.y` = pole pod środkiem elfa (floor) – na nim działa cała logika. Ustawienie `p.x/p.y` wprost (teleport, poślizg, `move`) = elf dojeżdża do środka pola. Decyzja: `docs/decisions/tech/2026-12-06-swobodny-ruch.md` |
 | ruch i poślizg | po każdym udanym kroku elfa zdarzenie `moved` `{ pid, x, y }` (tylko szyna, nie trafia do dziennika meczu); `g.slide(p, dir, pola)` → liczba przejechanych pól: elf jedzie do `pola` pól w `dir` i staje przed przeszkodą / obiektem / elfem, `moved` po każdym polu, przerywa minigierkę; nic nie robi w pauzie i w fazie bez ruchu. Wywołanie w trakcie poślizgu (np. z nasłuchiwacza `moved`) jest ignorowane (0), więc ślizgawica nie zapętla się |
 | obiekty w trakcie gry | `g.addObject(obj)` → `false` przy zajętym id / polu / wyjściu poza mapę; `g.removeObject(id)` (przerywa minigierki przy obiekcie). TV dostaje nową mapę; obiekty znikają na starcie partii i w lobby |
 | minigierka | `g.startMinigame(p, obj, 'id', poziom)` → po weryfikacji serwera `station.minigameDone(g, p, obj)` |

@@ -24,6 +24,8 @@ export const ProfileMsg = z.object({
   role: z.enum(ROLES).default('elf'),
 });
 export const MoveMsg = z.object({ t: z.literal('move'), dir: z.enum(DIR_NAMES) });
+/** Joystick (ruch ciągły): wychylenie w osiach mapy (x = oś x pól, y = oś y), |v| ≤ 1; (0, 0) = puszczony. Ponawiany co ~100 ms. */
+export const StickMsg = z.object({ t: z.literal('stick'), x: z.number().finite().min(-1).max(1), y: z.number().finite().min(-1).max(1) });
 export const ActionMsg = z.object({ t: z.literal('action') });
 export const ChooseMsg = z.object({ t: z.literal('choose'), id: z.string().max(40) });
 export const MinigameDoneMsg = z.object({ t: z.literal('minigame_done'), attempt: z.string().max(40) });
@@ -36,12 +38,12 @@ export const HostCmdMsg = z.object({ t: z.literal('host_cmd'), cmd: z.enum(HOST_
 export const ShotMsg = z.object({ t: z.literal('shot'), data: z.string().max(6_000_000) });
 
 export const ClientMessageSchema = z.discriminatedUnion('t', [
-  HelloMsg, ProfileMsg, MoveMsg, ActionMsg, ChooseMsg, MinigameDoneMsg, MinigameCancelMsg, PongMsg, LogMsg, HostCmdMsg, ShotMsg,
+  HelloMsg, ProfileMsg, MoveMsg, StickMsg, ActionMsg, ChooseMsg, MinigameDoneMsg, MinigameCancelMsg, PongMsg, LogMsg, HostCmdMsg, ShotMsg,
 ]);
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 export type ClientMessageType = ClientMessage['t'];
 /** Wiadomości, które wolno wysłać telefonowi (reszta tylko ekranowi gry). */
-export const PLAYER_MESSAGE_TYPES: ReadonlySet<ClientMessageType> = new Set(['hello', 'profile', 'move', 'action', 'choose', 'minigame_done', 'minigame_cancel', 'pong', 'log']);
+export const PLAYER_MESSAGE_TYPES: ReadonlySet<ClientMessageType> = new Set(['hello', 'profile', 'move', 'stick', 'action', 'choose', 'minigame_done', 'minigame_cancel', 'pong', 'log']);
 
 // ================================================================== serwer → telefon
 
@@ -70,6 +72,10 @@ export const PlayerViewSchema = z.object({
   slot: z.number().int().nullable(),
   x: z.number().int(),
   y: z.number().int(),
+  /** Pozycja ciągła w polach, w tym samym układzie co x/y (liczba całkowita = środek pola): elf w ruchu ma ułamki.
+   *  Opcjonalne (addytywne): brak = środek pola x/y (podglądy sceny, starsze nagrania). */
+  fx: z.number().optional(),
+  fy: z.number().optional(),
   facing: z.enum(DIR_NAMES),
   connected: z.boolean(),
   isBot: z.boolean(),
