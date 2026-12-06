@@ -14,7 +14,7 @@ import * as sound from './sound.ts';
 // Muzyka w tle: pętla z pliku .wav z regulatorem głośności. Gra ją sound.ts (Web Audio): plik pobierany dopiero
 // po pierwszym geście, przez fetch w całości (bez strumieniowania <audio>, które przerywa żądania), a M ją wycisza.
 function initMusic(): void {
-  sound.setFileMusic('assets/music/bg.wav', 0.5);
+  sound.setFileMusic('assets/music/bg_tba.wav', 0.5);
   const volSlider = document.getElementById('musicVolume') as HTMLInputElement | null;
   const volVal = document.getElementById('musicVolumeVal');
   if (volSlider && volVal) {

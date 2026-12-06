@@ -81,7 +81,9 @@ export const werdykt: PhaseDef = {
     else parts.push(`${nick(g, v.target)} został wydany i oddaje worek.`);
     if (v.penalized.includes(p.id)) {
       const lost = v.target === p.id ? 0 : v.losses[p.id] ?? 0;
-      parts.push(`Zły głos: ten elf dziś nic nie schował. Kara: −${lost} z worka.`);
+      parts.push(lost > 0
+        ? `Zły głos: ten elf dziś nic nie schował. Kara: −${lost} z worka.`
+        : 'Zły głos: ten elf dziś nic nie schował. Twój worek był pusty – nic nie tracisz.');
     }
     return { kind: 'card', title: v.target === p.id ? 'WYDANY!' : 'WERDYKT', text: parts.join(' ') };
   },
