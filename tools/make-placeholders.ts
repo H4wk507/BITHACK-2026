@@ -392,4 +392,82 @@ for (const [rel, img] of Object.entries(sprites)) {
   console.log(`zapisano: ${rel} (${img.w}x${img.h})`);
   written++;
 }
+
+// ================================================================ animacje (paski klatek z ręcznie rysowanych PNG)
+// Pasek = klatki obok siebie (szerokość × liczba klatek), w manifest.json `frames` i `fps`. Rysunek zespołu NIE jest
+// przerysowywany: każda klatka to ten sam PNG, a ruch dokłada skrypt (np. dym nad kominem). Zasady: public/assets/README.md.
+// Plik bazowy się zmienił (nowszy niż pasek) albo paska brak → pasek generowany od nowa.
+
+/** Minimalny dekoder PNG (8 bitów, RGBA albo RGB, bez przeplotu) – na tyle, ile eksportuje LibreSprite. */
+function decodePng(buf: Buffer): Img {
+  let pos = 8, w = 0, h = 0, ct = 0;
+  const idat: Buffer[] = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos), type = buf.toString('latin1', pos + 4, pos + 8), data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      w = data.readUInt32BE(0); h = data.readUInt32BE(4); ct = data[9]!;
+      if (data[8] !== 8 || (ct !== 6 && ct !== 2) || data[12] !== 0) throw new Error(`obsługiwane tylko PNG RGBA/RGB 8 bit bez przeplotu (bit ${data[8]}, typ ${ct})`);
+    }
+    if (type === 'IDAT') idat.push(data);
+    pos += 12 + len;
+  }
+  const bpp = ct === 6 ? 4 : 3, stride = w * bpp, raw = zlib.inflateSync(Buffer.concat(idat)), img = new Img(w, h);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)]!, line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? line[x - bpp]! : 0, b = prev[x]!, c = x >= bpp ? prev[x - bpp]! : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const add = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : f === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0;
+      line[x] = (line[x]! + add) & 255;
+    }
+    for (let x = 0; x < w; x++) img.px.set([line[x * bpp]!, line[x * bpp + 1]!, line[x * bpp + 2]!, bpp === 4 ? line[x * bpp + 3]! : 255], (y * w + x) * 4);
+    prev = line;
+  }
+  return img;
+}
+
+/** Wkleja obrazek (bez przezroczystych pikseli) w (dx, dy). */
+function paste(dst: Img, src: Img, dx: number, dy: number): void {
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const i = (y * src.w + x) * 4;
+    if (src.px[i + 3]! > 0) dst.px.set(src.px.subarray(i, i + 4), ((dy + y) * dst.w + dx + x) * 4);
+  }
+}
+
+/**
+ * Przykład: kotłownia z dymem z komina, 4 klatki. Płótno klatki 64×88 = rysunek 64×72 przesunięty o 16 px w dół
+ * (miejsce na dym nad kominem), więc anchor w manifeście to 32,72 zamiast 32,56. Komin: środek x = 48, góra y = 1 rysunku.
+ */
+function kotlowniaSmoke(base: Img): Img {
+  const FRAMES = 4, FW = base.w, FH = base.h + 16, TOP = 16, CX = 48, CY = TOP + 1;
+  const strip = new Img(FW * FRAMES, FH);
+  for (let f = 0; f < FRAMES; f++) {
+    const smoke = new Img(FW, FH);
+    // Dwa kłęby dymu przesunięte o pół cyklu: rosną i odpływają w górę w prawo, w pętli bez skoku.
+    for (const off of [0, 2]) {
+      const t = (f + off) % FRAMES;
+      const r = 2 + Math.floor(t / 2), x = CX + t, y = CY - 3 - t * 4;
+      const fill = t === FRAMES - 1 ? '#C9D6E3' : '#E8F0F7';
+      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) smoke.set(x + i, y + j, fill);
+    }
+    smoke.outline('#6B6F78');
+    paste(strip, smoke, f * FW, 0);
+    paste(strip, base, f * FW, TOP); // rysunek zespołu 1:1, z przodu (dym nie zasłania komina)
+  }
+  return strip;
+}
+
+const ANIMATIONS: { from: string; to: string; make: (base: Img) => Img }[] = [
+  { from: 'objects/kotlownia.png', to: 'objects/kotlownia_anim.png', make: kotlowniaSmoke },
+];
+for (const a of ANIMATIONS) {
+  const src = path.join(ASSETS, a.from), dst = path.join(ASSETS, a.to);
+  if (!fs.existsSync(src)) continue;
+  if (fs.existsSync(dst) && !FORCE && fs.statSync(dst).mtimeMs >= fs.statSync(src).mtimeMs) { console.log(`pomijam (aktualny): ${a.to}`); continue; }
+  const img = a.make(decodePng(fs.readFileSync(src)));
+  fs.writeFileSync(dst, encodePng(img));
+  console.log(`zapisano animację: ${a.to} (${img.w}x${img.h}) z ${a.from}`);
+  written++;
+}
 console.log(`gotowe, nowych plików: ${written}`);

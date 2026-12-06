@@ -1,5 +1,5 @@
 {
-  "_opis": "Spis grafik. anchor = piksel trafiający w środek pola (obiekty wielopolowe: środek podstawy). tint = magenta → kolor gracza/właściciela. label = podpis pod obiektem na mapie. Zasady: docs/assets.md.",
+  "_opis": "Spis grafik. anchor = piksel trafiający w środek pola (obiekty wielopolowe: środek podstawy). tint = magenta → kolor gracza/właściciela. label = podpis pod obiektem na mapie. frames/fps = animacja: PNG to poziomy pasek klatek (anchor w jednej klatce). Zasady: docs/assets.md.",
   "tile": [
     32,
     16
@@ -63,12 +63,14 @@
       "label": "KOPALNIA"
     },
     "kotlownia": {
-      "file": "objects/kotlownia.png",
+      "file": "objects/kotlownia_anim.png",
       "anchor": [
         32,
-        56
+        72
       ],
-      "label": "KOTŁOWNIA"
+      "label": "KOTŁOWNIA",
+      "frames": 4,
+      "fps": 6
     },
     "pakowalnia": {
       "file": "objects/pakowalnia.png",
