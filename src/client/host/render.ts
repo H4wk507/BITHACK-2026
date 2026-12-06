@@ -36,20 +36,29 @@ const STEP_MS = 150;
 const SLIDE_TILE_MS = 85;   // poślizg (ślizgawica): szybciej niż chód, bez kołysania
 const MAX_SLIDE = 3;        // krok + 2 pola poślizgu (balance.slideTiles) – dłuższy skok = teleport, bez animacji
 const WALK_GRACE_MS = 70;   // kolejny krok w tym czasie po dojściu = chód trwa dalej (bez zerowania kołysania)
-// Ruch ciągły (docs/decisions/tech/2026-12-06-swobodny-ruch.md): serwer przysyła pozycję fx/fy 20×/s, TV jedzie od
-// rysowanej pozycji do nowej ze stałą prędkością w czasie trochę dłuższym niż odstęp stanów – bez przystanków przy drganiu sieci.
-const SNAPSHOT_MS = 60;
+// Ruch ciągły (docs/decisions/tech/2026-12-06-swobodny-ruch.md): serwer przysyła pozycję fx/fy 20×/s. TV trzyma kilka
+// ostatnich stanów z wygładzonym czasem (równe odstępy ≈ odstęp stanów, bez drgań sieci) i rysuje pozycję sprzed
+// PLAYOUT_IVL odstępów, liniowo między stanami: stała prędkość, bez dociągania skokiem i bez wyjeżdżania poza stan z serwera
+// (przy ścianie elf staje dokładnie tam, gdzie serwer). Przeskok czasu (pauza karty) = płynna korekta, a nie skok.
+const PLAYOUT_IVL = 1.5;
+const Q = 6;                 // stany w buforze na elfa
+const TELEPORT_TILES = 2;    // dalszy skok między stanami = od razu na miejscu
+const CORR_TAU_MS = 80;      // stała czasowa wygaszania korekty rysowanej pozycji
 const GROUND_SPRITE: Record<string, string> = { '=': 'ground.road', '_': 'ground.ice', '~': 'ground.przerebel', '#': 'ground.rock' };
 const GROUND_FALLBACK: Record<string, string> = { '.': '#E8F0F7', '=': '#B7A894', '_': '#A9D3F0', '~': '#3E7DB8', '#': '#6B6F78' };
 
 interface Layout { k: number; tw: number; th: number; at(x: number, y: number): [number, number]; key: string }
 /**
  * Rysowana pozycja elfa: odcinek od (fx, fy) do pola z serwera (tx, ty) w czasie dur od t0 (stała prędkość).
- * walkAt = początek chodu (faza kołysania), slide = poślizg (sunie bez kroków).
+ * slide = poślizg (sunie bez kroków).
  */
 interface Anim {
   rx: number; ry: number; fx: number; fy: number; tx: number; ty: number; t0: number; dur: number;
-  walkAt: number; slide: boolean;
+  slide: boolean;
+  /** Bufor stanów z serwera (fx/fy) z wygładzonym czasem; qn = ile; ex, ey = korekta wygaszana do zera. */
+  qx: Float64Array; qy: Float64Array; qt: Float64Array; qn: number; ex: number; ey: number;
+  /** stride = przebyte pola (faza kołysania: pół okresu na pole), movingUntil = do kiedy chód (po ostatnim ruchu + łaska). */
+  stride: number; movingUntil: number;
   actSrc: number; bumpSrc: number; actAt: number; bumpAt: number;
 }
 /** ex, ey = wejście do kopalni obok elfa (piksele urządzenia), NaN = elf nie stoi przy kopalni. */
@@ -161,7 +170,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     __normaFrames: frames,
     __normaChips: chips,
     __normaBars: () => objBars.slice(0, nBars).map((b) => ({ ...b })),
-    __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: a.dur > 0 && !a.slide && performance.now() < a.t0 + a.dur })),
+    __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: !a.slide && performance.now() < a.movingUntil })),
   });
   let map: MapData | null = null;
   let blocked = new Set<string>();
@@ -171,6 +180,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   let dpr = 1;
   let debug = false;
   let last = performance.now();
+  // Wygładzony zegar stanów: snapIvl = średni odstęp, snapTs = czas bieżącego stanu (równe kroki, lekko ściągane do przyjścia).
+  let lastState: HostState | null = null;
+  let snapAt = -1e9, snapTs = -1e9, snapIvl = 50;
   const font = labelFont();
 
   function resize(): void {
@@ -485,8 +497,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     const bumpAge = now - a.bumpAt;
     // Chód: jeden podskok i przechył na krok (przechył na zmianę w lewo/prawo – „kaczy” krok), faza liczona od początku chodu,
     // więc przy przytrzymanym joysticku rytm się nie zeruje. Poślizg i stanie: bez kołysania.
-    const walking = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
-    const wp = walking ? Math.sin(((now - a.walkAt) / STEP_MS) * Math.PI) : 0;
+    // Faza z przebytej drogi: kroki szybsze/wolniejsze razem z ruchem (zamieć, poślizg na końcu), pół okresu na pole.
+    const walking = !a.slide && now < a.movingUntil;
+    const wp = walking ? Math.sin(a.stride * Math.PI) : 0;
     const hop = (hopAge < 260 ? Math.sin((hopAge / 260) * Math.PI) * 3 * k : 0) + Math.abs(wp) * 1.5 * k;
     const shake = bumpAge < 200 ? Math.sin(bumpAge / 18) * 2 * k : 0;
     ctx.globalAlpha = p.connected ? 1 : 0.4;
@@ -639,6 +652,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     if (view.grid) drawGrid(map);
     weather.drawUnder(ctx, state.weatherFx, now);
 
+    const fresh = state !== lastState;
+    if (fresh) { lastState = state; tickClock(performance.now()); }
+    const decay = Math.exp(-(dt * 1000) / CORR_TAU_MS);
     const seen = new Set<string>();
     for (const p of state.players) {
       seen.add(p.id);
@@ -646,16 +662,26 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       // Pozycja do narysowania: ciągła z serwera (fx/fy), a bez niej – pole (podglądy sceny).
       const px = p.fx ?? p.x, py = p.fy ?? p.y;
       if (!a) {
-        a = { rx: px, ry: py, fx: px, fy: py, tx: px, ty: py, t0: now, dur: 0, walkAt: now, slide: false,
+        a = { rx: px, ry: py, fx: px, fy: py, tx: px, ty: py, t0: now, dur: 0, slide: false,
+          qx: new Float64Array(Q), qy: new Float64Array(Q), qt: new Float64Array(Q), qn: 0, ex: 0, ey: 0, stride: 0, movingUntil: -1e9,
           actSrc: p.lastActionAt, bumpSrc: p.lastBumpAt, actAt: -1e9, bumpAt: -1e9 };
         anim.set(p.id, a);
       }
-      if (px !== a.tx || py !== a.ty) {
-        if (p.fx !== undefined && p.fy !== undefined) follow(a, px, py, now);
-        else retarget(a, p, now);
+      const ox = a.rx, oy = a.ry;
+      if (p.fx !== undefined && p.fy !== undefined) {
+        if (fresh || a.qn === 0) push(a, px, py);
+        a.tx = px; a.ty = py; a.slide = false;
+        sample(a, now - snapIvl * PLAYOUT_IVL, decay);
+      } else {
+        if (px !== a.tx || py !== a.ty) retarget(a, p, now);
+        const u = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1;
+        a.rx = a.fx + (a.tx - a.fx) * u; a.ry = a.fy + (a.ty - a.fy) * u;
       }
-      const u = a.dur > 0 ? Math.min(1, (now - a.t0) / a.dur) : 1;
-      a.rx = a.fx + (a.tx - a.fx) * u; a.ry = a.fy + (a.ty - a.fy) * u;
+      const moved = Math.hypot(a.rx - ox, a.ry - oy);
+      if (moved > 1e-4 && moved < TELEPORT_TILES) {
+        if (now >= a.movingUntil) a.stride = 0; // początek chodu: faza od zera
+        a.stride += moved; a.movingUntil = now + WALK_GRACE_MS;
+      }
       if (p.lastActionAt !== a.actSrc) { a.actSrc = p.lastActionAt; a.actAt = now; }
       if (p.lastBumpAt !== a.bumpSrc) { a.bumpSrc = p.lastBumpAt; a.bumpAt = now; }
     }
@@ -694,8 +720,6 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     const slide = n > 1 && n <= MAX_SLIDE && dx === fdx * n && dy === fdy * n;
     if (n === 1 || slide) {
       const dist = Math.hypot(p.x - a.rx, p.y - a.ry);
-      const walkingOn = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
-      if (!slide && !walkingOn) a.walkAt = now;
       a.fx = a.rx; a.fy = a.ry;
       // Chód ze stałą prędkością (1 pole / STEP_MS); gdy rysowanie zostaje w tyle o więcej niż półtora pola – dogania szybciej.
       a.dur = slide ? dist * SLIDE_TILE_MS : STEP_MS * Math.min(dist, 1.5);
@@ -706,20 +730,47 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     a.tx = p.x; a.ty = p.y; a.t0 = now;
   }
 
+  /** Nowy stan z serwera: odstęp (średnia krocząca) i wygładzony czas stanu – równe kroki, ściągane lekko do przyjścia. */
+  function tickClock(at: number): void {
+    const d = at - snapAt;
+    snapAt = at;
+    if (d > 0 && d < 250) snapIvl += (Math.min(200, Math.max(20, d)) - snapIvl) * 0.1;
+    const next = snapTs + snapIvl;
+    // Długa przerwa (pierwszy stan, ukryta karta) = zegar od nowa; inaczej równy krok + 10% ściągania do przyjścia.
+    snapTs = Math.abs(at - next) > 3 * snapIvl ? at : Math.max(snapTs + snapIvl * 0.5, next + (at - next) * 0.1);
+  }
+
   /**
-   * Nowa pozycja ciągła z serwera: odcinek od obecnej rysowanej pozycji w SNAPSHOT_MS (chód z kołysaniem trwa, dopóki
-   * przychodzą zmiany). Skok dalej niż MAX_SLIDE + 1 pól (teleport, nowa partia) = od razu na miejscu.
+   * Stan elfa do bufora z czasem snapTs. Skok dalej niż TELEPORT_TILES (teleport, nowa partia) = bufor od nowa, bez
+   * animacji; przerwa w czasie (zegar od nowa) = bufor od nowa, a różnicę rysowanej pozycji wygasza korekta (ex, ey).
    */
-  function follow(a: Anim, x: number, y: number, now: number): void {
-    const dist = Math.hypot(x - a.rx, y - a.ry);
-    if (dist > MAX_SLIDE + 1) { a.fx = a.rx = x; a.fy = a.ry = y; a.dur = 0; }
-    else {
-      const walkingOn = !a.slide && a.dur > 0 && now < a.t0 + a.dur + WALK_GRACE_MS;
-      if (!walkingOn) a.walkAt = now;
-      a.fx = a.rx; a.fy = a.ry; a.dur = SNAPSHOT_MS;
+  function push(a: Anim, x: number, y: number): void {
+    const n = a.qn;
+    if (n > 0 && Math.hypot(x - a.qx[n - 1]!, y - a.qy[n - 1]!) > TELEPORT_TILES) {
+      a.qn = 0; a.ex = a.ey = 0; a.rx = x; a.ry = y; a.stride = 0; a.movingUntil = -1e9;
+    } else if (n > 0 && snapTs - a.qt[n - 1]! > 3 * snapIvl) {
+      a.qn = 0; a.ex = a.rx - x; a.ey = a.ry - y;
+    } else if (n === 0) { a.ex = a.rx - x; a.ey = a.ry - y; }
+    if (a.qn === Q) { a.qx.copyWithin(0, 1); a.qy.copyWithin(0, 1); a.qt.copyWithin(0, 1); a.qn--; }
+    a.qx[a.qn] = x; a.qy[a.qn] = y; a.qt[a.qn] = snapTs; a.qn++;
+  }
+
+  /**
+   * Rysowana pozycja w czasie t (sprzed PLAYOUT_IVL odstępów): liniowo między stanami z bufora, za ostatnim – stoi na nim
+   * (nigdy dalej niż serwer), plus wygaszana korekta. Starsze stany, już niepotrzebne, wypadają z bufora.
+   */
+  function sample(a: Anim, t: number, decay: number): void {
+    while (a.qn > 2 && a.qt[1]! <= t) { a.qx.copyWithin(0, 1); a.qy.copyWithin(0, 1); a.qt.copyWithin(0, 1); a.qn--; }
+    let x = a.qx[a.qn - 1]!, y = a.qy[a.qn - 1]!;
+    if (a.qn >= 2 && t < a.qt[1]!) {
+      const t0 = a.qt[0]!, t1 = a.qt[1]!;
+      const u = t <= t0 ? 0 : (t - t0) / (t1 - t0);
+      x = a.qx[0]! + (a.qx[1]! - a.qx[0]!) * u; y = a.qy[0]! + (a.qy[1]! - a.qy[0]!) * u;
     }
-    a.slide = false;
-    a.tx = x; a.ty = y; a.t0 = now;
+    a.ex *= decay; a.ey *= decay;
+    if (Math.abs(a.ex) < 1e-4) a.ex = 0;
+    if (Math.abs(a.ey) < 1e-4) a.ey = 0;
+    a.rx = x + a.ex; a.ry = y + a.ey;
   }
 
   window.addEventListener('resize', resize);
