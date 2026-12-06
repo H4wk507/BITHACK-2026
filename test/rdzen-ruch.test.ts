@@ -153,3 +153,16 @@ test('protokół: stick – wektor w [-1, 1], tylko od telefonu', () => {
   }
   assert.ok(PLAYER_MESSAGE_TYPES.has('stick'));
 });
+
+test('ruch: skos prosto w róg budynku – elf ześlizguje się z rogu zamiast stać na wierzchołku', () => {
+  const s = scenario(2);
+  put(s, 0, 3, 7); // od środka (3,5; 7,5) skos (-1, 1) trafia dokładnie w róg kopalni (2, 9)
+  const k = Math.SQRT1_2;
+  hold(s, 0, -k, k, 600);
+  const { px, py } = s.p(0);
+  const r = s.g.balance.elfRadius;
+  assert.ok(px < 2 || py > 9, `minął róg (${px}, ${py})`);
+  // Kopalnia = prostokąt [0, 2] × [9, 11]: środek elfa co najmniej o promień od niego.
+  const qx = Math.min(Math.max(px, 0), 2), qy = Math.min(Math.max(py, 9), 11);
+  assert.ok(Math.hypot(px - qx, py - qy) >= r - 1e-6, `nie wszedł w kopalnię (${px}, ${py})`);
+});
