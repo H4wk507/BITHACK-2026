@@ -52,16 +52,22 @@ Plan C: `npm run lan` z hotspotu telefonu prowadzącego. Nie debugujemy na sceni
 
 Pliki w `docs/media/` (README już ma na nie odnośniki). Nagrywać na mapie z wybranym seedem, z 4 elfami (boty + ludzie).
 
-| Plik | Co pokazuje | Gdzie użyć |
-|---|---|---|
-| `docs/media/ekran-gry.png` | TV w trakcie dnia: mapa, 4 elfy, HUD z paskiem PLAN/ULEPSZENIE | README (góra), slajd tytułowy |
-| `docs/media/telefon.png` | telefon: krzyżak + AKCJA obok jednej minigierki | README „Jak grać”, slajd techniki |
-| `docs/media/lobby.png` | lobby z kodem QR i zasadami w 3 zdaniach | slajd „jak dołączyć” |
-| `docs/media/kradziez.gif` | elf z prezentem skręca do swojej daczy, podczas gdy inny kopie (kilof nad głową) | slajd tematu, README |
-| `docs/media/minigierki.gif` | 4 minigierki kopalni po kolei (lampy, szyb, wagonik, skała) | slajd, README |
-| `docs/media/werdykt.png` | wynik głosowania na TV + telefon wydanego | slajd tematu |
-| `docs/media/wigilia.png` | ekran końca: ranking i ujawnione worki | slajd, README |
-| `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
-| `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |
+| Gotowe | Plik | Co pokazuje | Gdzie użyć |
+|---|---|---|---|
+| [x] | `docs/media/ekran-gry.png` | TV w trakcie dnia: mapa, 4 elfy, HUD z paskiem PLAN/ULEPSZENIE | README (góra), slajd tytułowy |
+| [x] | `docs/media/telefon.png` | telefon: krzyżak + AKCJA obok jednej minigierki | README „Jak grać”, slajd techniki |
+| [x] | `docs/media/lobby.png` | lobby z kodem QR i zasadami w 3 zdaniach | slajd „jak dołączyć” |
+| [ ] | `docs/media/kradziez.gif` | elf z prezentem skręca do swojej daczy, podczas gdy inny kopie (kilof nad głową) | slajd tematu, README |
+| [ ] | `docs/media/minigierki.gif` | 4 minigierki kopalni po kolei (lampy, szyb, wagonik, skała) | slajd, README |
+| [x] | `docs/media/werdykt.png` | wynik głosowania na TV + telefon głosującego | slajd tematu |
+| [x] | `docs/media/wigilia.png` | ekran końca: ranking i ujawnione worki | slajd, README |
+| [ ] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
+| [ ] | `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |
+| [x] | `docs/media/wieczor.png` | TV wieczorem: wynik dnia, karty pogody, licznik głosów | slajd tematu, README |
+| [x] | `docs/media/telefon-glosowanie.png` | telefon elfa: „Kogo wydajesz?” | slajd tematu, README |
+| [x] | `docs/media/telefon-pogoda.png` | telefon Ludu: 2 karty pogody na jutro | slajd „Lud”, README |
+| [x] | `docs/media/minigierka-lampy.png`, `minigierka-szyb.png`, `minigierka-wagonik.png` | każda minigierka kopalni na telefonie | slajd, README |
+| [x] | `docs/media/telefon-krzyzak.png`, `telefon-poziomo.png`, `telefon-wigilia.png` | telefon: krzyżak w pionie i w poziomie, ankieta po Wigilii | slajd techniki, README |
 
-Szybkie zrzuty ekranu gry: `/admin` → zrzut ekranu; zrzuty telefonów i minigierek: `npm run e2e` → `test-results/zrzuty/`.
+Wszystkie zrzuty naraz, automatycznie: `npm run build && npx tsx tools/media.ts` (serwer + ekran gry 1920×1080 + telefony w Playwright,
+mapa `--seed 11`); potem OBEJRZEĆ pliki w `docs/media/`. Szybkie pojedyncze zrzuty ekranu gry: `/admin` → zrzut ekranu; zrzuty telefonów i minigierek: `npm run e2e` → `test-results/zrzuty/`.
