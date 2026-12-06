@@ -100,11 +100,173 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   img.rect(28, 61, 8, 10, '#2A1712'); // drzwi
   return { img, edge, H };
 }
-{ // kopalnia: szara skała, czarne wejście, wózek
-  const { img, edge } = building({ wallL: '#5B5F66', wallR: '#767B84', roof: '#8E939C', edge: '#24262A', H: 20 });
-  img.poly([[22, 70], [42, 70], [38, 54], [26, 54]], '#111'); img.rect(44, 58, 10, 5, '#8B5A2B'); img.rect(46, 63, 2, 2, '#222'); img.rect(51, 63, 2, 2, '#222');
-  for (const [x, y] of [[20, 26], [30, 22], [40, 27]] as const) img.rect(x, y, 4, 3, '#2B2B2B');
-  img.outline(edge); sprites['objects/kopalnia.png'] = img;
+{ // KOPALNIA (2x2 pola, 64x72, środek podstawy 32,56) w duchu rysunku Bartosza: ciemna skała z cyjanowymi kryształami.
+  // Świat izometryczny jak przy stosie: X w prawo-w-dół, Y w lewo-w-dół (pole = 8), Z w górę w pikselach;
+  // ekran: sx = 32 + 2(X − Y), sy = 40 + X + Y − Z. Rysujemy „promieniem”: dla każdego piksela idziemy od widza w głąb
+  // (X i Y maleją, Z maleje 2× szybciej) i bierzemy pierwszą pełną bryłę. Światło z lewej: lewe ściany jasne, prawe w cieniu.
+  const hash = (a: number, b: number, c: number): number => {
+    let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const noise = (x: number, y: number, z: number): number => { // gładki szum wartości 3D
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), fx = x - xi, fy = y - yi, fz = z - zi;
+    const sm = (t: number): number => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy), w = sm(fz);
+    const l = (a: number, b: number, t: number): number => a + (b - a) * t;
+    const c = (dx: number, dy: number, dz: number): number => hash(xi + dx, yi + dy, zi + dz);
+    return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v), w);
+  };
+  // Góra = kilka graniastych szczytów (płaskie ściany jak w pixel arcie), wnęka na wejście od lewej-przodu.
+  const PEAKS: [number, number, number, number, number][] = [ // środek X, Y, wysokość, nachylenie, obrót ścian
+    [5.5, 5, 40, 4.4, 0.08], [11.5, 4, 28, 4.6, 0.2], [3, 10.5, 18, 4, -0.15], [12, 9.5, 19, 4.4, 0.1], [8.5, 6.5, 31, 4.6, 0.785],
+    [3.5, 4, 30, 5, 0.3],
+  ];
+  const IN = (X: number, Y: number): boolean => X >= 0.5 && Y >= 0.5 && X <= 15.5 && Y <= 15.5;
+  const NOTCH = (X: number, Y: number): boolean => X >= 4.4 && X <= 11.6 && Y >= 10;
+  const hill = (X: number, Y: number): number => {
+    if (!IN(X, Y)) return 0;
+    if (NOTCH(X, Y)) return 1;
+    let h = 1.5;
+    for (const [cx, cy, H, k, rot] of PEAKS) {
+      let d = 0;
+      for (let i = 0; i < 4; i++) { const a = rot + (i * Math.PI) / 2; d = Math.max(d, (X - cx) * Math.cos(a) + (Y - cy) * Math.sin(a)); }
+      h = Math.max(h, H - k * d);
+    }
+    return h;
+  };
+  const box = (X: number, Y: number, Z: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): boolean =>
+    X >= x0 && X <= x1 && Y >= y0 && Y <= y1 && Z >= z0 && Z <= z1;
+  type Crystal = [number, number, number, number, number, number, number]; // X, Y, Z podstawy, długość, promień, pochylenie X, Y
+  const crystal = (X: number, Y: number, Z: number, [cx, cy, cz, len, r, tx, ty]: Crystal): boolean => {
+    if (Z < cz || Z > cz + len) return false;
+    const t = (Z - cz) / len, rad = t < 0.65 ? r : (r * (1 - t)) / 0.35;
+    return Math.max(Math.abs(X - cx - tx * t), Math.abs(Y - cy - ty * t)) <= rad;
+  };
+
+  const mine = (up: boolean): Img => {
+    const CRYSTALS: Crystal[] = [
+      [5.6, 4.6, 30, 11, 1.3, -1.5, 0.5], [7.2, 5.4, 28, 8, 1, 1.5, 1], [4.6, 6.4, 25, 6, 0.8, -1.5, 1.5], // korona na szczycie
+      [12.6, 5.4, 16, 6, 0.8, 1, 0.5], [3, 11, 11, 6, 0.8, -1, 1.5], [14, 11.5, 6, 5, 0.7, 1, 0.8], [11.2, 9.6, 14, 4, 0.6, 0.4, 0.8],
+      ...(up ? [[9.8, 7.4, 22, 7, 0.9, 0.5, 1], [2.2, 7.5, 14, 5, 0.7, -1.2, 0.5], [14.8, 7, 9, 5, 0.7, 1.2, 0]] as Crystal[] : []),
+    ];
+    const OX0 = 5.7, OX1 = 10.3, OZ = 12; // otwór sztolni w ścianie Y = 10
+    const solid = (X: number, Y: number, Z: number): string | null => {
+      for (const c of CRYSTALS) if (crystal(X, Y, Z, c)) return 'krysztal';
+      // stemple (słupy), oczep (belka) i zastrzały
+      if (box(X, Y, Z, 4.7, 5.7, 10, 11.2, 1.5, 14)) return up && ((Z > 4 && Z < 5.3) || (Z > 10 && Z < 11.3)) ? 'zelazo' : 'drewno';
+      if (box(X, Y, Z, 10.3, 11.3, 10, 11.2, 1.5, 14)) return up && ((Z > 4 && Z < 5.3) || (Z > 10 && Z < 11.3)) ? 'zelazo' : 'drewno';
+      if (box(X, Y, Z, 4.1, 11.9, 9.9, 11.4, 14, 16.5)) return up && (X < 4.7 || X > 11.3) ? 'zelazo' : 'drewno';
+      // tory i podkłady
+      if (Y >= 10 && Y <= 15.5 && Z >= 1.5 && Z <= 2.2 && ((X >= 7 && X <= 7.4) || (X >= 8.6 && X <= 9))) return 'szyna';
+      if (Y >= 10 && Y <= 15.5 && Z >= 1.5 && Z <= 1.85 && X >= 6.5 && X <= 9.5 && (Y * 2) % 3 < 0.9) return 'podklad';
+      // wózek z urobkiem
+      if (box(X, Y, Z, 6.2, 9.8, 12, 15.2, 2.6, 6)) return Z > 5.5 || X < 6.5 || Y < 12.3 ? 'wozek_rant' : 'wozek';
+      if (box(X, Y, Z, 6.5, 9.5, 12.3, 14.9, 6, 8) && Z - 6 < 2 - 1.2 * Math.abs(X - 8) / 1.5 - 0.6 * Math.abs(Y - 13.6)) return hash(X * 3, Y * 3, 7) < (up ? 0.55 : 0.35) ? 'krysztal' : 'urobek';
+      if (box(X, Y, Z, 6.4, 9.6, 12.4, 13.2, 2, 3.2) || box(X, Y, Z, 6.4, 9.6, 14, 14.8, 2, 3.2)) return 'kolo';
+      if (Z > hill(X, Y)) return null;
+      // sztolnia: ciemny tunel w głąb skały
+      if (Y < 10.1 && Y > 6 && X > OX0 && X < OX1 && Z > 1.5 && Z < OZ + 1.2 * Math.min(1, Math.min(X - OX0, OX1 - X))) return null;
+      if (Y <= 6 && X > OX0 - 0.2 && X < OX1 + 0.2 && Z > 0.8 && Z < OZ + 1.5) return 'tunel';
+      return hill(X, Y) <= 1.55 ? 'zwir' : 'skala';
+    };
+    const ROCK = ['#141313', '#232323', '#383737', '#595652', '#808E96', '#9BADB7']; // od najciemniejszego
+    const L = [-0.35, 0.75, 0.9], LN = Math.hypot(...L);
+    const color = (m: string, face: 'top' | 'left' | 'right', X: number, Y: number, Z: number): string => {
+      const pick = (top: string, left: string, right: string): string => (face === 'top' ? top : face === 'left' ? left : right);
+      switch (m) {
+        case 'krysztal': return pick('#CBDBFC', '#5FCDE4', '#4A8490');
+        case 'drewno': { const grain = noise(X * 0.8, Y * 0.8, Z * 2.5) > 0.62; return pick('#B07A45', grain ? '#663931' : '#8F563B', grain ? '#3E2614' : '#663931'); }
+        case 'zelazo': return pick('#9BADB7', '#808E96', '#595652');
+        case 'szyna': return pick('#9BADB7', '#808E96', '#383737');
+        case 'podklad': return pick('#8F563B', '#663931', '#3E2614');
+        case 'wozek': return pick('#595652', '#595652', '#383737');
+        case 'wozek_rant': return pick('#808E96', '#808E96', '#595652');
+        case 'kolo': return '#141313';
+        case 'urobek': return pick('#383737', '#232323', '#141313');
+        case 'tunel': return '#0A0A0A';
+        case 'zwir': return hash(X * 4, Y * 4, 3) < 0.2 ? '#383737' : '#595652';
+      }
+      // skała: odcień z nachylenia ściany + spękania, warstwy, żyły kryształu i jasne okruchy
+      const e = 0.2, hx = (hill(X + e, Y) - hill(X - e, Y)) / (2 * e), hy = (hill(X, Y + e) - hill(X, Y - e)) / (2 * e);
+      const n = [-hx, -hy, 1], b = (n[0]! * L[0]! + n[1]! * L[1]! + n[2]! * L[2]!) / (Math.hypot(...n) * LN);
+      if (Y < 10.1 && Y > 6 && X > OX0 - 0.3 && X < OX1 + 0.3 && Z < OZ + 1.5) return Y < 9 ? '#0A0A0A' : '#141313'; // ściany sztolni w mroku
+      let t = b > 0.86 ? 4 : b > 0.6 ? 3 : b > 0.15 ? 2 : 1;
+      const crack = Math.abs(noise(X * 0.7, Y * 0.7, Z * 0.3) - 0.5);
+      if (crack < 0.018) return ROCK[Math.max(0, t - 2)]!;
+      const vein = Math.abs(noise(X * 0.45 + 9, Y * 0.45, Z * 0.18) - 0.5);
+      if (vein < (up ? 0.014 : 0.01) && Z > 4) return b > 0.5 ? '#5FCDE4' : '#4A8490';
+      if (Math.abs((Z + noise(X, Y, 0) * 4) % 8) < 0.5 && t > 1) t--;                       // warstwy skały
+      const r = hash(Math.floor(X * 2), Math.floor(Y * 2), Math.floor(Z / 2));
+      if (r < 0.03 && t < 4) t++;
+      return ROCK[t]!;
+    };
+
+    const img = new Img(64, 72);
+    const depth = new Float32Array(64 * 72).fill(-1), mat: string[] = new Array<string>(64 * 72).fill('');
+    const DS = 0.03;
+    for (let sy = 0; sy < 72; sy++) for (let sx = 0; sx < 64; sx++) {
+      const u = (sx + 0.5 - 32) / 2, v = sy + 0.5 - 40;
+      let prev: [number, number, number] | null = null;
+      for (let s = 32; s >= 0; s -= DS) {
+        const X = (s + u) / 2, Y = (s - u) / 2, Z = s - v;
+        if (Z < 0) break;
+        if (X < 0 || Y < 0 || X > 16 || Y > 16) { prev = null; continue; }
+        const m = solid(X, Y, Z);
+        if (!m) { prev = [X, Y, Z]; continue; }
+        let face: 'top' | 'left' | 'right' = 'left';
+        if (!prev) face = Math.abs(X - 15.5) < Math.abs(Y - 15.5) ? 'right' : 'left';
+        else if (solid(prev[0], prev[1], Z)) face = 'top';
+        else if (solid(X, prev[1], prev[2])) face = 'right';
+        img.set(sx, sy, color(m, face, X, Y, Z));
+        depth[sy * 64 + sx] = s; mat[sy * 64 + sx] = m;
+        break;
+      }
+    }
+    // kontury: wokół bryły i tam, gdzie coś wyraźnie stoi przed czymś (inna rzecz albo uskok skały)
+    const K = '#0A0A0A', line: number[] = [], OBJ = new Set(['krysztal', 'drewno', 'zelazo', 'wozek', 'wozek_rant', 'urobek', 'kolo']);
+    for (let y = 0; y < 72; y++) for (let x = 0; x < 64; x++) {
+      const i = y * 64 + x, d = depth[i]!;
+      if (d < 0) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= 64 || yy >= 72) continue;
+        const j = yy * 64 + xx, dj = depth[j]!;
+        if (dj < 0) continue;
+        if (dj > d + 1.6 || (mat[j] !== mat[i] && dj > d + 0.3 && OBJ.has(mat[j]!) && !OBJ.has(mat[i]!))) { line.push(i); break; }
+      }
+    }
+    for (const i of line) img.set(i % 64, Math.floor(i / 64), K);
+    // jasna krawędź grani: piksel skały, nad którym jest niebo albo coś dużo dalej
+    const UP: Record<string, string> = { '#232323': '#383737', '#383737': '#595652', '#595652': '#808E96', '#808E96': '#9BADB7' };
+    for (let y = 1; y < 72; y++) for (let x = 0; x < 64; x++) {
+      const i = y * 64 + x; if (mat[i] !== 'skala' || line.includes(i)) continue;
+      const above = depth[i - 64]!;
+      if (above >= 0 && above > depth[i]! - 2.5) continue;
+      const o = i * 4, hex = '#' + [0, 1, 2].map((k) => img.px[o + k]!.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const lit = UP[hex]; if (lit) img.set(x, y, lit);
+    }
+    img.outline('#000000');
+    // blask kryształów: jasny piksel na czubkach, różowy błysk jak u Bartosza
+    for (const [cx, cy, cz, len, , tx, ty] of CRYSTALS) {
+      const X = cx + tx, Y = cy + ty, Z = cz + len - 1.2;
+      const px = 32 + 2 * (X - Y), py = 40 + X + Y - Z;
+      if (img.get(px, py)) img.set(px, py, '#FFFFFF');
+    }
+    for (const [px, py] of [[17, 18], [47, 33]] as const) if (img.get(px, py)) img.set(px, py, '#D77BBA');
+    if (up) { // znak ulepszenia: tabliczka ze skrzyżowanymi kilofami nad wejściem + latarnia na stemplu
+      // żelazna tabliczka na dwóch kołkach, na niej dwa skrzyżowane kilofy (trzonki na krzyż, groty jak łuk u góry)
+      const [bx, by] = [19, 27];
+      img.rect(bx, by, 15, 12, '#000000'); img.rect(bx + 1, by + 1, 13, 10, '#383737'); img.rect(bx + 1, by + 1, 13, 1, '#595652');
+      img.rect(bx + 4, by + 12, 1, 4, '#000000'); img.rect(bx + 10, by + 12, 1, 4, '#000000');
+      for (let i = 0; i < 7; i++) { img.set(bx + 4 + i, by + 3 + i, '#B07A45'); img.set(bx + 10 - i, by + 3 + i, '#B07A45'); } // trzonki
+      img.set(bx + 7, by + 6, '#8F563B');
+      for (const [x, y, c] of [[2, 4, 'S'], [2, 3, 's'], [3, 2, 's'], [4, 2, 's'], [5, 2, 's'], [6, 2, 's'], [7, 3, 'S'], [5, 3, 'S'],
+        [12, 4, 'S'], [12, 3, 's'], [11, 2, 's'], [10, 2, 's'], [9, 2, 's'], [8, 2, 's'], [9, 3, 'S']] as const) img.set(bx + x, by + y, c === 's' ? '#CBDBFC' : '#808E96');
+      const [lx, ly] = [37, 44]; // latarnia na prawym stemplu
+      img.rect(lx - 1, ly - 2, 4, 5, '#000000'); img.rect(lx, ly - 1, 2, 3, '#FFD34D'); img.set(lx, ly - 1, '#FFFFFF');
+    }
+    return img;
+  };
+  sprites['objects/kopalnia.png'] = mine(false);
+  sprites['objects/kopalnia_kilof.png'] = mine(true);
 }
 { // kotłownia: ceglana, wysoki komin, ogień w oknie
   const { img, edge } = building({ wallL: '#6B2E2A', wallR: '#8C3B33', roof: '#4A4A4A', edge: '#2A0F0C', H: 26 });
@@ -300,12 +462,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   const awa = building({ wallL: '#5E5E5E', wallR: '#767676', roof: '#4F5F55', edge: '#222222', H: 24 }).img; // awaria: szaro, czerwony X
   awa.poly([[22, 20], [26, 20], [42, 40], [38, 40]], '#E5484D'); awa.poly([[38, 20], [42, 20], [26, 40], [22, 40]], '#E5484D');
   awa.outline('#222222'); sprites['objects/pakowalnia_awaria.png'] = awa;
-
-  const kop = building({ wallL: '#5B5F66', wallR: '#767B84', roof: '#8E939C', edge: '#24262A', H: 20 }).img; // nowy kilof: znak z kilofami
-  kop.poly([[22, 70], [42, 70], [38, 54], [26, 54]], '#111');
-  kop.rect(30, 10, 2, 20, '#8B5A2B'); kop.rect(25, 10, 12, 3, '#C9D6E3');
-  kop.rect(44, 58, 10, 5, '#8B5A2B'); kop.rect(46, 50, 6, 8, '#2B2B2B');
-  kop.outline('#24262A'); sprites['objects/kopalnia_kilof.png'] = kop;
+  // kopalnia_kilof (nowy kilof): wyżej, w bloku KOPALNIA
 }
 
 { // ikony 16x16 (HUD, telefon, karty pogody)
