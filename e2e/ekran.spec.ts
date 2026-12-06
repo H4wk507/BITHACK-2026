@@ -987,6 +987,15 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   await admin(request, { cmd: 'reset' });
 });
 
+/** Fonty z tokenów pixel.css (pierwsza rodzina z --px-font / --px-font-head) i czy są wczytane jako webfonty z @font-face. */
+const PIXEL_FONTS = () => {
+  const css = getComputedStyle(document.documentElement);
+  const first = (v: string) => (v.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
+  const body = first(css.getPropertyValue('--px-font')), head = first(css.getPropertyValue('--px-font-head'));
+  const loaded = (f: string) => { let ok = false; document.fonts.forEach((ff) => { if (ff.family.replace(/^['"]|['"]$/g, '') === f && ff.status === 'loaded') ok = true; }); return ok; };
+  return { body, head, loaded: loaded(body) && loaded(head) && document.fonts.check(`16px "${body}"`) && document.fonts.check(`16px "${head}"`) };
+};
+
 test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde cienie bez rozmycia', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
@@ -995,11 +1004,14 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
   inject.panel = { title: 'WIECZÓR', lines: ['Plan wyrobiony'], rows: [{ label: 'Ala', value: '3', color: 'red' }], footer: 'S = dalej' };
   await expect(page.locator('#centerBox h2')).toHaveText('WIECZÓR');
 
-  // Fonty pikselowe (pixel.css) wczytane i użyte: tekst – Pixelify Sans, liczby HUD-u – Jersey 10.
+  // Fonty pikselowe (pixel.css) wczytane i użyte: tekst – font z --px-font, liczby HUD-u – z --px-font-head.
+  // Nazwy z tokenów, nie na sztywno: podmiana fontu w pixel.css (obszar grafika) nie wymaga zmiany testu.
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('16px "Pixelify Sans"') && document.fonts.check('16px "Jersey 10"')), 'fonty pikselowe').toBe(true);
-  expect(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Pixelify Sans');
-  expect(await page.locator('#meters .val').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Jersey 10');
+  const fonts = await page.evaluate(PIXEL_FONTS);
+  for (const f of [fonts.body, fonts.head]) expect(f, 'font pikselowy, nie systemowy').not.toMatch(/^$|monospace|^ui-|Menlo|Consolas/);
+  expect(fonts.loaded, `fonty pikselowe wczytane (${fonts.body}, ${fonts.head})`).toBe(true);
+  expect(await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)).toContain(fonts.body);
+  expect(await page.locator('#meters .val').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain(fonts.head);
 
   // Ramki „okienek”: zero zaokrągleń, ramka ≥ 3 px, cienie twarde (rozmycie 0).
   const frames = ['#hud > .box:visible', '#meters .meter', '#meters .track', '#meters .mlbl', '#centerBox', '#qr', '#soundHint'];

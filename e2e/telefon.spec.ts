@@ -433,6 +433,15 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
 // ------------------------------------------------------------------ styl pikselowy
 // Każdy ekran telefonu w stylu pikselowym (assets/ui/pixel.css): kwadratowe rogi, twarde cienie, font pikselowy.
 // Zrzuty: telefon-ekran-profil.png i telefon-ekran-<faza>-<rodzaj>.png (joystick, wybór, karta).
+/** Fonty z tokenów pixel.css (pierwsza rodzina z --px-font / --px-font-head) i czy są wczytane jako webfonty z @font-face. */
+const PIXEL_FONTS = () => {
+  const css = getComputedStyle(document.documentElement);
+  const first = (v: string) => (v.split(',')[0] ?? '').trim().replace(/^['"]|['"]$/g, '');
+  const body = first(css.getPropertyValue('--px-font')), head = first(css.getPropertyValue('--px-font-head'));
+  const loaded = (f: string) => { let ok = false; document.fonts.forEach((ff) => { if (ff.family.replace(/^['"]|['"]$/g, '') === f && ff.status === 'loaded') ok = true; }); return ok; };
+  return { body, head, loaded: loaded(body) && loaded(head) && document.fonts.check(`16px "${body}"`) && document.fonts.check(`16px "${head}"`) };
+};
+
 test('telefon: styl pikselowy na każdym ekranie (profil, joystick, wybór, karta)', async ({ browser, request }, testInfo) => {
   const since = Date.now();
   const errors: string[] = [];
@@ -451,10 +460,12 @@ test('telefon: styl pikselowy na każdym ekranie (profil, joystick, wybór, kart
     const s = getComputedStyle(el);
     return { radius: s.borderTopLeftRadius, hardShadow: s.boxShadow === 'none' || !/\d+px \d+px [1-9]/.test(s.boxShadow), font: s.fontFamily };
   });
-  expect((await px('body')).font, 'font pikselowy').toContain('Pixelify Sans');
-  expect(await phone.evaluate(() => document.fonts.check('16px "Pixelify Sans"')), 'font wczytany').toBe(true);
+  const fonts = await phone.evaluate(PIXEL_FONTS);
+  for (const f of [fonts.body, fonts.head]) expect(f, 'font pikselowy, nie systemowy').not.toMatch(/^$|monospace|^ui-|Menlo|Consolas/);
+  expect((await px('body')).font, 'font pikselowy').toContain(fonts.body);
+  expect(fonts.loaded, `font wczytany (${fonts.body}, ${fonts.head})`).toBe(true);
   for (const sel of ['#go', '#goLud', '#nick', '#colors button']) expect((await px(sel)).radius, `${sel} bez zaokrągleń`).toBe('0px');
-  expect((await px('#go')).font, 'przyciski fontem nagłówków').toContain('Jersey 10');
+  expect((await px('#go')).font, 'przyciski fontem nagłówków').toContain(fonts.head);
   expect(await phone.locator('#nick').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 'pole nicku ≥ 16 px').toBeGreaterThanOrEqual(16);
   await shot(phone, testInfo, 'telefon-ekran-profil');
 
