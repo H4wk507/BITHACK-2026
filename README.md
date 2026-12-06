@@ -8,7 +8,7 @@ Wieczorem elfy głosują, kogo wydać, a jeśli przez kradzieże stos nie dobije
 
 ![Ekran gry w trakcie dnia: HUD z celem dnia (PLAN / ULEPSZENIE) i ciepłem, elf w kopalni z kilofem nad głową](docs/media/ekran-gry.png)
 
-**Teaser: http://localhost:8788/teaser (z dźwiękiem)** · 40 s „zwiastun kinowy”: stary film w sepii, zgrzyt płyty, chiptune i NORMA.
+**Teaser: http://localhost:8788/teaser (z dźwiękiem)** · 45 s „zwiastun kinowy”: stary film w sepii, zgrzyt płyty, chiptune i NORMA.
 Start kliknięciem albo spacją, `R` = od nowa, `?lagodnie` = wersja łagodniejsza (PODWĘDZI zamiast PODPIERDOLI).
 Nagranie [`docs/media/teaser.webm`](docs/media/teaser.webm) jest **bez dźwięku** (Playwright nagrywa sam obraz); muzyka i efekty
 są syntezowane w przeglądarce, więc pełna wersja jest tylko na stronie. Nowe nagranie: `npx tsx tools/teaser-video.ts` przy włączonym serwerze.
@@ -173,7 +173,7 @@ npm run dev      # praca nad kodem: przebudowa klientów i restart serwera przy 
 |---|---|
 | `http://localhost:8788/host` | ekran gry (TV): plansza, HUD, kod QR |
 | `http://localhost:8788/admin` | panel admina (tylko z tego komputera) |
-| `http://localhost:8788/teaser` | 40-sekundowy zwiastun z dźwiękiem (klik / spacja = start, `R` = od nowa) |
+| `http://localhost:8788/teaser` | 45-sekundowy zwiastun z dźwiękiem (klik / spacja = start, `R` = od nowa) |
 | kod QR z ekranu gry | telefony graczy (elf albo Lud) |
 
 Ekran gry: `S` start / nowa partia, `P` pauza, `M` wycisz dźwięk, `D` nakładka debug, `F` pełny ekran, `K` usuń rozłączonych, `R` reset.

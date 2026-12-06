@@ -28,15 +28,15 @@
 <div id="start" role="button" tabindex="0" aria-label="Odtwórz zwiastun">
   <div>
     <h1 class="px-title">NORMA</h1>
-    <p>zwiastun · 40 s · z dźwiękiem</p>
+    <p>zwiastun · 45 s · z dźwiękiem</p>
     <button class="px-btn" type="button">ODTWÓRZ</button>
     <p>klik albo <kbd>SPACJA</kbd> · <kbd>R</kbd> = od nowa</p>
   </div>
 </div>
 <div id="hint" hidden><kbd>R</kbd> jeszcze raz</div>
 <script type="module">
-// Zwiastun NORMY (~40 s): 0–12 s stary film w sepii (dron, bębny, terkot projektora), zgrzyt płyty, 12,4–36,4 s wesoły
-// chiptune i cięcia w kolorowym pikselu (każde ujęcie 2,4 s – napisy da się przeczytać), 36,4–39,4 s logo. Wszystko rysowane z grafik gry (public/assets/),
+// Zwiastun NORMY (~45 s): 0–12 s stary film w sepii (dron, bębny, terkot projektora), zgrzyt płyty, 12,4–41,2 s wesoły
+// chiptune i cięcia w kolorowym pikselu (każde ujęcie 3,2 s – napis wskakuje i potem stoi, da się go przeczytać), 41,2–44,2 s logo. Wszystko rysowane z grafik gry (public/assets/),
 // dźwięk syntezowany Web Audio (bez plików), fonty z assets/ui/fonts. Klatka = czysta funkcja czasu, więc da się przewinąć.
 // Parametry URL: ?lagodnie (łagodniejsze słowo), ?t=12.5 (zatrzymana klatka – do zrzutów), ?nagranie (start bez kliknięcia).
 const Q = new URLSearchParams(location.search);
@@ -301,9 +301,9 @@ function film(t) {
 
 // ------------------------------------------------------------------ AKT 2: kolor, chiptune, szybkie cięcia
 const T2 = 12.4, BEAT = 0.4, BAR = 1.6;
-const SC = 2.4;                  // długość jednego ujęcia w akcie 2 (6 uderzeń) – napis ma czas, żeby go przeczytać
-const BARS2 = 15;                // akt 2 = 15 taktów po 150 BPM = 24 s
-const T_LOGO = T2 + BARS2 * BAR; // 36,4 s: logo
+const SC = 3.2;                  // długość jednego ujęcia w akcie 2 (2 takty) – napis wskakuje w ~0,1 s i potem stoi ≥ 1,9 s
+const BARS2 = 18;                // akt 2 = 9 ujęć × 2 takty po 150 BPM = 28,8 s
+const T_LOGO = T2 + BARS2 * BAR; // 41,2 s: logo
 const END = T_LOGO + 3;
 const beatPulse = (t) => { const b = ((t - T2) % BEAT) / BEAT; return b < 0 ? 0 : (1 - b) ** 3; };
 function sky(g, a = C.night, b = '#26305a') {
@@ -407,10 +407,10 @@ function sceneMap(g, t, lt) {
 }
 function sceneMini(g, t, lt) {
   rays(g, t, C.amber, C.gold);
-  const k = Math.floor(lt / BEAT) % 4;
+  const k = Math.floor(lt / 0.8) % 4; // 4 minigierki po 0,8 s
   phone(g, 760, 40, 380, 640);
   g.save(); g.beginPath(); g.rect(774, 80, 352, 560); g.clip();
-  MINI[k](g, 774, 80, 352, 560, (lt % BEAT) / BEAT);
+  MINI[k](g, 774, 80, 352, 560, (lt % 0.8) / 0.8);
   g.restore();
   badge(g, 300, 330, 220, t);
   punch(g, 'KOPIESZ WĘGIEL?', 330, 440, 84, lt, { color: C.ink });
@@ -452,7 +452,7 @@ function elfBig(g, x, y, s, c, o = {}) {
 }
 function sceneStos(g, t, lt) {
   sky(g, '#1d2a4a', '#24345c');
-  const lvl = Math.min(3, Math.floor(lt / BEAT));
+  const lvl = Math.min(3, Math.floor(lt / 0.6));
   const img = IMG[`stos_${lvl}`];
   g.imageSmoothingEnabled = false;
   const s = 6 + beatPulse(t) * 0.3;
@@ -460,7 +460,7 @@ function sceneStos(g, t, lt) {
   // pasek celu dnia z kreskami PLAN i ULEPSZENIE (jak HUD na TV)
   panel(g, 240, 40, 800, 120);
   text(g, 'CEL DNIA', 270, 76, 28, C.dim, 'left', HEAD);
-  const fill = ease(lt / 1.9);
+  const fill = ease(lt / 2.4);
   g.fillStyle = C.bg3; g.fillRect(270, 106, 740, 32);
   const segs = 20;
   for (let i = 0; i < segs * fill; i++) { g.fillStyle = C.amber; g.fillRect(272 + i * 37, 108, 33, 28); }
@@ -549,20 +549,13 @@ function sceneElves(g, t, lt) {
   });
   punch(g, '3–4 ELFY. 1 TV. ZERO ZAUFANIA.', 640, 90, 76, lt, { color: C.ink });
 }
-/** Ostatnie cięcia: co uderzenie (0,4 s) inny kadr. */
-const MONTAGE = [sceneMap, sceneMini, sceneVote, sceneNorma, sceneWigilia, sceneElves];
-function sceneMontage(g, t, lt) {
-  const k = Math.floor(lt / BEAT);
-  MONTAGE[k % MONTAGE.length](g, t, 1.6 + (lt % BEAT)); // kadr „po” animacjach wejścia – wszystkie napisy już stoją
-  g.fillStyle = k % 2 ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0)'; g.fillRect(0, 0, W, H);
-}
 function sceneMapCaption(g, t, lt) {
   sceneMap(g, t, lt);
   punch(g, `KTO ${WORD}`, 640, 130, 120, lt, { color: C.ink, rot: -0.03 });
   punch(g, 'NAJWIĘCEJ?', 640, 250, 120, lt - 0.9, { color: C.gold, rot: 0.03 });
 }
-const ACT2 = [sceneMapCaption, sceneMini, sceneVote, sceneStos, sceneNorma, sceneWigilia, sceneLud, sceneElves, sceneCena, sceneMontage]
-  .map((fn, i, all) => [T2 + i * SC, i === all.length - 1 ? T_LOGO : T2 + (i + 1) * SC, fn]);
+const ACT2 = [sceneMapCaption, sceneMini, sceneVote, sceneStos, sceneNorma, sceneWigilia, sceneLud, sceneElves, sceneCena]
+  .map((fn, i) => [T2 + i * SC, T2 + (i + 1) * SC, fn]);
 
 // ------------------------------------------------------------------ AKT 3: logo
 function logo(t) {
@@ -575,7 +568,7 @@ function logo(t) {
   g.restore();
   icon(g, 'i_gwiazda', 640 - 470, 220, 96); icon(g, 'i_gwiazda', 640 + 374, 220, 96);
   if (lt > 0.3) title(g, 'BITHACK 2026', W / 2, 470, 72, { color: C.ink, shadowColor: C.black });
-  if (lt > 0.6 && Math.floor(lt * 3) % 2 === 0) title(g, 'ZESKANUJ QR I GRAJ', W / 2, 590, 72, { color: C.gold, shadowColor: C.black });
+  if (lt > 0.6) title(g, 'ZESKANUJ QR I GRAJ', W / 2, 590, 72, { color: C.gold, shadowColor: C.black });
   elfBig(g, 150, 690, 8, P.wasia, { carry: 'gift' });
   elfBig(g, 1130, 690, 8, P.kasia, { flip: true });
   if (lt > 0.6) badge(g, 1130, 470, 96, t);
@@ -677,12 +670,13 @@ function scoreAct1(T) {
 function scoreAct2(T) {
   const t0 = T + T2;
   const CH = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]]; // C a F G
-  // melodia: 8 ósemek na takt (null = pauza): A, B (wyżej), A, kulminacja, ostatni takt – przejście do logo
+  // melodia: 8 ósemek na takt (null = pauza): A, B (wyżej), A, B, kulminacja, ostatni takt – przejście do logo
   const MEL = [
     [12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null],
     [19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23],
     [12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null],
-    [24, null, 19, 16, 12, 16, 19, 24], [21, null, 16, 12, 16, 21, 24, null],
+    [19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23],
+    [24, null, 19, 16, 12, 16, 19, 24],
     [24, 24, 24, 24, 26, 26, 26, 26],
   ];
   const lead = ac.createGain(); lead.gain.value = 0.22; lead.connect(master);
@@ -706,10 +700,10 @@ function scoreAct2(T) {
       nz(at, 0.04, i % 2 ? 0.12 : 0.07, 'highpass', 7000, 0.7);
       if (fill) { snare(at); snare(at + 0.1); kick(at); }
     }
-    if (b === 6) { nz(bt, 1.6, 0.4, 'highpass', 5000, 0.5); osc('square', hz(0) / 4, bt, 0.6, 0.5, { to: hz(0) / 8 }); } // NORMĘ!: talerz + uderzenie
-    if (b === 5) nz(bt + 0.4, 1.2, 0.25, 'bandpass', 400, 2, { to: 6000, atk: 1.1 }); // narastający szum przed NORMĄ
+    if (b === 8) { nz(bt, 1.6, 0.4, 'highpass', 5000, 0.5); osc('square', hz(0) / 4, bt, 0.6, 0.5, { to: hz(0) / 8 }); } // NORMĘ!: talerz + uderzenie
+    if (b === 7) nz(bt + 0.4, 1.2, 0.25, 'bandpass', 400, 2, { to: 6000, atk: 1.1 }); // narastający szum przed NORMĄ
   }
-  // finał (logo, 36,4 s): akord C-dur, talerz, długi bas
+  // finał (logo, 41,2 s): akord C-dur, talerz, długi bas
   const F = T + T_LOGO;
   for (const s of [0, 4, 7, 12, 16]) osc('square', hz(s), F, 1.8, 0.07, { hold: false });
   osc('triangle', hz(-24), F, 2, 0.6);
