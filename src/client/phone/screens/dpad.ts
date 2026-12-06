@@ -1,5 +1,5 @@
 // Ruch: wirtualny joystick jak w grach mobilnych + duży przycisk AKCJA (oba naraz: kciuk + kciuk).
-// Joystick: gałka idzie za palcem (w granicach podstawy), martwa strefa 20%, wychylenie → jeden z 8 sektorów (stick.ts).
+// Joystick: gałka idzie za palcem (w granicach podstawy; w pionie podstawa stoi w miejscu), martwa strefa 20%, wychylenie → jeden z 8 sektorów (stick.ts).
 // Skosy telefonu = kierunki serwera (plansza izometryczna: 'up' to na TV skos w górę-w prawo itd.), osie telefonu
 // (prosto w górę/prawo/dół/lewo) = dwa sąsiednie kierunki serwera na zmianę – elf idzie na TV prosto w tę stronę.
 // Decyzja: docs/decisions/tech/2026-12-06-joystick-8-kierunkow.md.
@@ -206,8 +206,10 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
     zone.classList.add('drag');
     const br = base.getBoundingClientRect();
     cx = br.left + br.width / 2 - shift.x; cy = br.top + br.height / 2 - shift.y;
-    // Dotyk poza podstawą: podstawa przeskakuje pod palec (jak w grach mobilnych), w granicach pola joysticka.
-    if (Math.hypot(e.clientX - cx, e.clientY - cy) > view.size / 2) {
+    // Dotyk poza podstawą – tylko w poziomie: podstawa przeskakuje pod palec (jak w grach mobilnych), w granicach pola.
+    // W pionie podstawa stoi w miejscu, a dotyk gdziekolwiek w polu to od razu wychylenie gałki w stronę palca
+    // (decyzja: docs/decisions/tech/2026-12-06-joystick-staly-w-pionie.md).
+    if (innerWidth > innerHeight && Math.hypot(e.clientX - cx, e.clientY - cy) > view.size / 2) {
       const zr = zone.getBoundingClientRect(), h = view.size / 2;
       const nx = Math.min(Math.max(e.clientX, zr.left + h), zr.right - h);
       const ny = Math.min(Math.max(e.clientY, zr.top + h), zr.bottom - h);
