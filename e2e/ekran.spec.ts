@@ -256,7 +256,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
   });
 }
 
-test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
+test('kopiący elf: duży pikselowy kilof nad głową, spokojnie przełącza dwie pozy – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
 
@@ -307,7 +307,7 @@ test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z da
       const px = (i / 4) % A.width, py = Math.floor(i / 4 / A.width);
       n++; x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
     }
-    return { n, w: n ? (x1 - x0 + 1) / dpr : 0, h: n ? (y1 - y0 + 1) / dpr : 0 };
+    return { n, w: n ? (x1 - x0 + 1) / dpr : 0, h: n ? (y1 - y0 + 1) / dpr : 0, x0, y0, x1, y1 };
   }, [a, b] as const);
 
   await page.waitForTimeout(500);
@@ -316,16 +316,16 @@ test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z da
   await page.waitForTimeout(500);
   await snap('busy1');
   await shot(page, testInfo, 'ekran-kopiacy-elf');
-  await page.waitForTimeout(110); // ~1/4 zamachu kilofa
-  await snap('busy2');
+  // 16 klatek co ~70 ms (~1,1 s, kilka zmian pozy co 0,4 s).
+  for (let i = 0; i < 16; i++) { await page.waitForTimeout(70); await snap(`tap${i}`); }
 
   const big = await diff('idle', 'busy1');
   expect(big.n, 'plakietka w ogóle się narysowała').toBeGreaterThan(200);
   expect(big.w, 'szerokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
   expect(big.h, 'wysokość plakietki (px CSS)').toBeGreaterThanOrEqual(30);
 
-  // Na plakietce jest pikselowy kilof (sprite icon.kilof), a nie pusty kwadrat / zastępnik: w narysowanych pikselach
-  // (inne niż na planszy bez plakietki) poza ramką i bursztynowym tłem są jeszcze kolory ikony.
+  // Nad głową jest pikselowy kilof (sprite icon.kilof), a nie pusty prostokąt / zastępnik: w narysowanych pikselach
+  // (inne niż na planszy bez plakietki) są co najmniej 4 kolory ikony (kontur, żelazo, drewno).
   const colors = await page.evaluate(() => {
     const w = window as unknown as { snaps: Record<string, ImageData>; __normaLabels: { kind: string; text: string; x: number; y: number; w: number; h: number }[] };
     const r = w.__normaLabels.find((l) => l.kind === 'plakietka');
@@ -344,8 +344,39 @@ test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z da
   expect(colors.text).toBe('[[kilof]]');
   expect(colors.n, 'kolory kilofa na plakietce').toBeGreaterThanOrEqual(4);
 
-  const moving = await diff('busy1', 'busy2');
-  expect(moving.n, 'plakietka się rusza (kilof macha, poświata pulsuje)').toBeGreaterThan(50);
+  // Kilof nie lata: w każdej klatce plakietka wygląda jak jedna z DOKŁADNIE dwóch póz (uniesiony / uderzenie),
+  // obie się pojawiają, a wszystko, co się zmienia, mieści się w zarezerwowanym prostokącie (__normaLabels, 2 px zapasu).
+  const poses = await page.evaluate(() => {
+    const w = window as unknown as { snaps: Record<string, ImageData>; __normaLabels: { kind: string; x: number; y: number; w: number; h: number }[] };
+    const r = w.__normaLabels.find((l) => l.kind === 'plakietka');
+    if (!r) return null;
+    const x0 = Math.max(0, Math.floor(r.x) - 4), y0 = Math.max(0, Math.floor(r.y) - 4), x1 = Math.ceil(r.x + r.w) + 4, y1 = Math.ceil(r.y + r.h) + 4;
+    const key = (img: ImageData) => {
+      let h = 0;
+      for (let y = y0; y < Math.min(img.height, y1); y++) for (let x = x0; x < Math.min(img.width, x1); x++) {
+        const i = (y * img.width + x) * 4;
+        h = (Math.imul(h, 31) + img.data[i]! * 65536 + img.data[i + 1]! * 256 + img.data[i + 2]!) | 0;
+      }
+      return h;
+    };
+    const keys = new Set<number>();
+    for (let i = 0; i < 16; i++) keys.add(key(w.snaps[`tap${i}`]!));
+    return { n: keys.size, box: r };
+  });
+  expect(poses, 'plakietka w rozkładzie napisów').not.toBeNull();
+  expect(poses!.n, 'kilof przełącza dokładnie dwie pozy').toBe(2);
+  let most = 0;
+  for (let i = 0; i < 16; i++) {
+    const d = await diff('busy1', `tap${i}`);
+    most = Math.max(most, d.n);
+    if (!d.n) continue;
+    const box = poses!.box;
+    expect(d.x0, 'zmiana w plakietce (lewo)').toBeGreaterThanOrEqual(box.x - 2);
+    expect(d.y0, 'zmiana w plakietce (góra)').toBeGreaterThanOrEqual(box.y - 2);
+    expect(d.x1, 'zmiana w plakietce (prawo)').toBeLessThanOrEqual(box.x + box.w + 2);
+    expect(d.y1, 'zmiana w plakietce (dół)').toBeLessThanOrEqual(box.y + box.h + 2);
+  }
+  expect(most, 'plakietka się rusza (kilof zmienia pozę)').toBeGreaterThan(50);
 
   // Koniec minigierki: plakietka znika, plansza wraca do stanu sprzed.
   busy = false;

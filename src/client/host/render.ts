@@ -12,7 +12,11 @@ import { frameAt, phaseOf } from './frames.ts';
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
 const HUD_CSS_PX = 96;   // wysokość paska HUD (piksele CSS)
-const BADGE_SWING_MS = 450; // jeden zamach kilofa nad kopiącym elfem
+// Kilof nad kopiącym elfem: dwie stałe pozy (uniesiony / uderzenie) przełączane co BADGE_STEP_MS, obrót wokół chwytu.
+// Bez podskoków, poświaty i przesuwania – sprite stoi w miejscu nad głową, zmienia się tylko poza.
+const BADGE_STEP_MS = 400;
+const BADGE_UP_RAD = -0.3;   // ≈ -17°: kilof uniesiony
+const BADGE_HIT_RAD = 0.12;  // ≈ +7°: grot w dół, uderzenie
 // Płynny ruch elfa (#184): serwer przesuwa o całe pola, TV rysuje przejście między nimi ze stałą prędkością.
 // Krok = powtórzenie joysticka na telefonie (150 ms, dpad.ts): przytrzymany joystick daje ciągły chód bez przystanków.
 const STEP_MS = 150;
@@ -210,13 +214,25 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   const hits = (a: { x: number; y: number; w: number; h: number }): boolean =>
     placed.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
 
-  /** Plakietka nad głową: prostokąt wokół kółka (z zapasem na pulsowanie i podskok). */
+  /** Skala ikony na plakietce: 16×16 w całkowitej skali, min. ×2 (≥ 32 px – widać z 3 m). */
+  function badgeUnit(k: number): number { return Math.max(2, Math.floor(k)); }
+
+  /** Id ikony z plakietki ([[kilof]] → 'kilof'), zapamiętane – bez dzielenia napisu w każdej klatce. */
+  const badgeIcons = new Map<string, string | null>();
+  function badgeIcon(badge: string): string | null {
+    let id = badgeIcons.get(badge);
+    if (id === undefined) {
+      const ico = parts(badge).find((p) => typeof p !== 'string');
+      id = ico && typeof ico !== 'string' ? ico.icon : null;
+      badgeIcons.set(badge, id);
+    }
+    return id;
+  }
+
+  /** Plakietka nad głową: prostokąt, w którym mieści się kilof w obu pozach (20×17 pikseli ikony). */
   function badgeBox(cx: number, bottom: number): { fs: number; x: number; y: number; w: number; h: number } {
-    const k = L?.k ?? 1;
-    const fs = Math.max(34, Math.round(17 * k));
-    const r = fs * 0.62 * 1.08;
-    const cy = bottom - fs * 0.62;
-    return { fs, x: cx - r, y: cy - r - 2 * k, w: 2 * r, h: 2 * r + 2 * k };
+    const u = badgeUnit(L?.k ?? 1);
+    return { fs: 16 * u, x: cx - 10 * u, y: bottom - 17 * u, w: 20 * u, h: 17 * u };
   }
 
   /**
@@ -343,42 +359,40 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     ctx.globalAlpha = 1;
   }
 
-  // Plakietka nad głową ([[kilof]] = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): duża, na pulsującym
-  // bursztynowym kwadracie, z pikselowym kilofem (sprite icon.kilof) machającym jak przy kopaniu – widać z drugiego końca pokoju.
-  // Każdy token [[id]] w plakietce = sprite icon.<id>; plakietka bez tokenu = zwykły napis.
+  // Plakietka nad głową ([[kilof]] = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): sam pikselowy kilof
+  // (sprite icon.kilof, bez tła), który na zmianę jest uniesiony i uderza – dwie stałe pozy co BADGE_STEP_MS, spokojny
+  // rytm, bez podskoków i przesuwania. Animuje się też przy prefers-reduced-motion: to sygnał w grze, nie ozdoba
+  // (docs/decisions/tech/2026-12-05-efekty-pogody-na-tv.md).
+  // Każdy token [[id]] w plakietce = sprite icon.<id>; plakietka bez tokenu = zwykły napis na ciemnym tle.
   // Nad nickiem (nie zasłania rzeczy w rękach), rysowana po wszystkich obiektach (budynek z przodu jej nie zakryje).
-  // Tylko arytmetyka, jeden kwadrat i jeden drawImage na elfa – tanie na klatkę.
+  // Tylko arytmetyka i jeden drawImage na elfa, bez alokacji na klatkę.
   function drawBusyBadge(b: Badge, now: number): void {
     if (!L) return;
-    const k = L.k;
-    const fs = Math.max(34, Math.round(17 * k));          // plakietka wyższa od elfa w skali planszy
-    const ph = (now % BADGE_SWING_MS) / BADGE_SWING_MS;    // faza zamachu 0..1
-    const hit = Math.sin(ph * Math.PI * 2);
-    const cy = b.bottom - fs * 0.62 - Math.max(0, hit) * 2 * k; // przy zamachu plakietka lekko podskakuje
-    const r = fs * 0.62 * (1 + 0.08 * Math.sin(ph * Math.PI * 4));
+    const u = badgeUnit(L.k), ip = 16 * u;
     ctx.globalAlpha = b.alpha;
-    // Kwadratowa plakietka z grubą ramką (pikselowo jak reszta UI); mieści się w prostokącie z badgeBox.
-    const s = Math.round(r * 2), bx = Math.round(b.cx - r), by = Math.round(cy - r), lw = Math.max(3, Math.round(k * 1.5));
-    ctx.fillStyle = '#140D06'; ctx.fillRect(bx, by, s, s);
-    ctx.fillStyle = '#FFB000'; ctx.fillRect(bx + lw, by + lw, s - 2 * lw, s - 2 * lw);
-    const ps = parts(b.badge);
-    const ico = ps.find((p) => typeof p !== 'string');
-    if (ico && typeof ico !== 'string') {
-      // Ikona 16×16 w całkowitej skali (×2 przy małej planszy), obrót wokół dołu – „uderzenie” kilofem w dół.
-      const ip = Math.max(32, Math.floor(fs / 16) * 16);
+    const ico = badgeIcon(b.badge);
+    if (ico) {
+      // Ikona w prostokącie z badgeBox: lewy brzeg 3 piksele ikony od lewej krawędzi prostokąta, dół = dół prostokąta.
+      // Obrót wokół chwytu trzonka (piksel (5; 13) ikony).
+      const ix = Math.round(b.cx - 7 * u), iy = Math.round(b.bottom - ip);
+      const hit = Math.floor(now / BADGE_STEP_MS) % 2 === 1;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.translate(b.cx, cy + ip / 2);
-      ctx.rotate(hit * 0.35);
+      ctx.translate(ix + 5 * u, iy + 13 * u);
+      ctx.rotate(hit ? BADGE_HIT_RAD : BADGE_UP_RAD);
       ctx.fillStyle = '#140D06';
-      drawIcon(ico.icon, -ip / 2, -ip, ip);
+      drawIcon(ico, -5 * u, -13 * u, ip);
       ctx.restore();
     } else {
-      ctx.font = `bold ${Math.round(fs * 0.6)}px ${font}`;
+      const fs = Math.round(ip * 0.6);
+      ctx.font = `bold ${fs}px ${font}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
+      const w = ctx.measureText(b.badge).width + fs;
       ctx.fillStyle = '#140D06';
-      ctx.fillText(b.badge, b.cx, cy);
+      ctx.fillRect(Math.round(b.cx - w / 2), Math.round(b.bottom - ip), Math.round(w), ip);
+      ctx.fillStyle = '#F3E6C8';
+      ctx.fillText(b.badge, b.cx, b.bottom - ip / 2);
       ctx.textBaseline = 'alphabetic';
     }
     ctx.globalAlpha = 1;
