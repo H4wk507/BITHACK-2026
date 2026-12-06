@@ -80,7 +80,8 @@ for (const [w, h] of SCREENS) {
         expect(m.outside, `poziom ${level}: nic nie wystaje z pola minigierki`).toEqual([]);
         expect(m.scroll, `poziom ${level}: strona się nie przewija`).toBe(false);
         // Podpowiedź na każdym poziomie: świeci dokładnie „1”.
-        await expect(page.locator('#mgRoot button.hint')).toHaveText('1');
+        await expect(page.locator('#mgRoot button.hint')).toHaveAttribute('aria-label', '1');
+        await expect(page.locator('#mgRoot .szb-next b')).toHaveAttribute('aria-label', '1');
         await shot(page, testInfo, `minigierka-szyb-${vw}x${vh}-poziom${level}`);
 
         // Pomyłka (tapnięcie ostatniej liczby): poziom 1 bez blokady, 2–3 blokada ok. 1 s.
