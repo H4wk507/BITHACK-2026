@@ -81,6 +81,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   const view: RenderView = { scale: null, bg: '#121C30', grid: false, topCssPx: HUD_CSS_PX };
   let frameNow = 0; // czas bieżącej klatki rysowania (animacje sprite'ów)
   const frames: Record<string, number> = {}; // ostatnio narysowana klatka każdego animowanego sprite'a (testy e2e, /podglad)
+  // prefers-reduced-motion: animacje sprite'ów (ozdoba) stoją na pierwszej klatce – jak cząstki pogody w weatherfx.ts.
+  // Plakietka kopiącego elfa animuje się dalej: to sygnał w grze, nie ozdoba.
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const ground = document.createElement('canvas');
   const gctx = ground.getContext('2d')!;
   const anim = new Map<string, Anim>();
@@ -138,7 +141,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
 
   /** Klatka animacji sprite'a teraz; phase 0..1 (np. phaseOf(id obiektu)) przesuwa ją, żeby takie same budynki nie mrugały razem. */
   function frameOf(s: Sprite, phase: number): number {
-    if (s.frames <= 1) return 0;
+    if (s.frames <= 1 || reduced.matches) return 0;
     const f = frameAt(frameNow, s.frames, s.fps, phase * s.frames);
     frames[s.file] = f;
     return f;

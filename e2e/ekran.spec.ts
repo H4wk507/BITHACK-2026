@@ -1054,9 +1054,14 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
     await route.fulfill({ response: res, json: m });
   });
   collectErrors(page, 'ekran', errors);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
   await page.addStyleTag({ content: '#center { display: none !important; }' }); // panel poczekalni zasłania budynki na zrzucie
+  // Z prefers-reduced-motion animacje (ozdoba) stoją: nic nie trafia do __normaFrames. Potem normalnie – grają.
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => Object.keys((window as unknown as { __normaFrames: Record<string, number> }).__normaFrames)), 'reduced motion: bez animacji').toEqual([]);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Kolejne klatki kotłowni: w ciągu ~1 s renderer rysuje wszystkie 4 (8 fps), po kolei w pętli.
   const seen = new Set<number>();
