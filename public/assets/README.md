@@ -26,6 +26,32 @@ Wszystko tutaj to **proste grafiki zastępcze**. Przemalowujecie je w LibreSprit
 
 `stos_0` … `stos_3` = etapy stosu (pusty → pełny). Wersje `_piec`/`_tasma`/`_kilof` = budynek po ulepszeniu, `_awaria` = zepsuty.
 
+## Animacje (pasek klatek)
+
+Sprite może mieć kilka klatek: PNG to **poziomy pasek** klatek tej samej szerokości, ułożonych od lewej. Gra puszcza je w pętli
+(każdy budynek z innym przesunięciem, więc dwa takie same nie mrugają razem). Kolor gracza (magenta) działa w każdej klatce.
+
+```json
+"kotlownia": { "file": "objects/kotlownia_anim.png", "anchor": [32, 72], "label": "KOTŁOWNIA", "frames": 4, "fps": 6 }
+```
+
+- `frames` = liczba klatek (domyślnie 1 = bez animacji), `fps` = klatki na sekundę (domyślnie 6; 4–8 wygląda „pikselowo”).
+- Szerokość PNG **musi dzielić się** przez `frames` (budynek 64 px × 4 klatki = 256 px). Inaczej gra rysuje cały pasek jako jedną klatkę i zgłasza błąd w logu.
+- `anchor` liczysz w **jednej klatce** (tak jak dla zwykłego sprite'a), nie w całym pasku.
+
+**4 klatki w LibreSprite:**
+
+1. Otwórz gotowy rysunek (np. `objects/kotlownia.png`). Zapisz kopię jako `.ase` (np. `_zrodla/kotlownia.ase`) – w nim pracujesz.
+2. *Frame → New Frame* (`Alt+N`) trzy razy → masz 4 klatki (kopie). Zmieniaj każdą trochę (dym, ogień, taśma). Podgląd: `Enter` (play), czas klatki: *Frame Properties* (≈ 166 ms = 6 fps).
+3. Potrzebujesz miejsca na dym/iskry nad budynkiem? *Sprite → Canvas Size* – dołóż piksele **u góry** i przesuń `anchor` w manifeście o tyle samo w dół (kotłownia: +16 px → `[32, 72]`).
+4. *File → Export Sprite Sheet*: **Sheet Type: Horizontal Strip**, bez marginesów/odstępów (Border, Shape/Inner Padding = 0), bez *Trim* → zapisz PNG (np. `objects/kotlownia_anim.png`).
+   Wynik: płótno **szerokość × 4** (np. 64×72 → 256×72).
+5. W `manifest.json` ustaw `file`, `frames`, `fps` (i `anchor`, jeśli zmieniło się płótno). Odśwież ekran gry.
+
+Przykład w repo: `objects/kotlownia_anim.png` (dym z komina) – generuje go `npm run placeholders` z **waszego** `objects/kotlownia.png`
+(rysunek bez zmian w każdej klatce + dym nad kominem, płótno 64×88). Zmienisz `kotlownia.png` → `npm run placeholders` odświeży pasek.
+Gdy narysujecie własną animację, zapiszcie ją jako `kotlownia_anim.png` i usuńcie wpis z `ANIMATIONS` w `tools/make-placeholders.ts`.
+
 ## Szablony (`_szablony/`)
 
 Każdy rozmiar ma szablon z prowadnicami: **turkusowy romb** = podstawa na planszy (u budynku 2×2 także podział na 4 pola), **czerwony piksel** = anchor, szara linia = oś środka.
@@ -36,7 +62,7 @@ Budynek wystaje ponad romb w górę (ściany, dach) – podstawa musi pokrywać 
 
 ## Nowa grafika
 
-1. PNG w odpowiednim folderze. 2. Wpis w `manifest.json`: `"nazwa": { "file": "folder/plik.png", "anchor": [x, y] }` (opcjonalnie `"tint": true`, `"label": "PODPIS"`).
+1. PNG w odpowiednim folderze. 2. Wpis w `manifest.json`: `"nazwa": { "file": "folder/plik.png", "anchor": [x, y] }` (opcjonalnie `"tint": true`, `"label": "PODPIS"`, animacja: `"frames": 4, "fps": 6`).
 Odtworzenie placeholderów (nie nadpisuje waszych plików): `npm run placeholders`.
 
 ## Ikony do podmiany (interfejs zamiast emoji)
