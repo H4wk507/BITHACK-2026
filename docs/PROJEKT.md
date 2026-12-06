@@ -1,6 +1,6 @@
 # NORMA: projekt gry (GDD)
 
-**BITHACK 2026** · temat **„Wszystko ma swoją cenę”** · gra webowa: wspólny ekran (TV) + telefony jako kontrolery.
+**BIT Festiwal 2026** · temat **„Wszystko ma swoją cenę”** · gra webowa: wspólny ekran (TV) + telefony jako kontrolery.
 Specyfikacja techniczna: [`TECH.md`](TECH.md) · plan pracy: [`PLAN-PRACY.md`](PLAN-PRACY.md) · pomysły na później: [`DODATKI.md`](DODATKI.md).
 
 ## 1. Jednym zdaniem

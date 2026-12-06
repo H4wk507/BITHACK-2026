@@ -1,6 +1,6 @@
 # NORMA
 
-**BITHACK 2026** · temat **„Wszystko ma swoją cenę”** · gra imprezowa w przeglądarce: wspólny ekran (TV/rzutnik) + telefony jako piloty.
+**BIT Festiwal 2026** · temat **„Wszystko ma swoją cenę”** · gra imprezowa w przeglądarce: wspólny ekran (TV/rzutnik) + telefony jako piloty.
 
 Elfy Mikołaja z kołchozu „Czerwona Gwiazdka” muszą codziennie wykonać plan: kopią węgiel, palą w kotłowni i noszą prezenty na wspólny stos.
 Każdy może jednak po cichu schować prezent do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo kopią węgiel w minigierce.
