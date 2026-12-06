@@ -323,6 +323,45 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
     expect(moves().every((m) => m.dir === 'down')).toBe(true);
     await expect(phone.locator('#act')).not.toHaveClass(/down-pressed/);
 
+    // 4b) Pion: podstawa stoi w miejscu, gdziekolwiek dotknie palec (#183). Dotyk poza podstawą = gałka od razu
+    // wychylona w stronę palca od stałego środka (nie przenosi podstawy), więc kierunek ruchu zgadza się z tym, co widać.
+    // Pozycja podstawy względem ekranu gry (#s-game): `bump` (elf w ścianę) trzęsie całym ekranem – to nie ruch podstawy.
+    const baseAt = (): Promise<Pt> => phone.evaluate(() => {
+      const b = document.getElementById('dpad')?.getBoundingClientRect(), g = document.getElementById('s-game')?.getBoundingClientRect();
+      return b && g ? { x: b.left - g.left, y: b.top - g.top } : { x: NaN, y: NaN };
+    });
+    const at0 = await baseAt();
+    const base0 = await phone.locator('#dpad').boundingBox();
+    const zoneB = await phone.locator('#stickZone').boundingBox();
+    if (!base0 || !zoneB) throw new Error('brak joysticka');
+    const bc = { x: base0.x + base0.width / 2, y: base0.y + base0.height / 2 };
+    const spots: { name: string; p: Pt; dir?: string }[] = [
+      { name: 'w podstawie, z boku', p: { x: bc.x + base0.width * 0.25, y: bc.y - base0.height * 0.25 }, dir: 'up' },
+      { name: 'nad podstawą', p: { x: bc.x, y: Math.max(zoneB.y + 6, base0.y - 40) } },
+      { name: 'nad podstawą w lewo', p: { x: zoneB.x + 6, y: Math.max(zoneB.y + 6, base0.y - 20) } },
+      { name: 'róg pola', p: { x: zoneB.x + zoneB.width - 6, y: zoneB.y + 6 } },
+    ];
+    for (const s of spots) {
+      sent.length = 0;
+      await touch('touchStart', [{ ...s.p, id: 1 }]);
+      await touch('touchMove', [{ x: s.p.x + 1, y: s.p.y + 1, id: 1 }]);
+      await phone.waitForTimeout(250);
+      const held = await baseAt();
+      const kb = await phone.locator('#knob').boundingBox();
+      if (!kb) throw new Error('brak gałki');
+      // Gałka wychylona w stronę palca (od stałego środka podstawy), na brzegu zasięgu albo przy palcu.
+      const kx = kb.x + kb.width / 2 - bc.x, ky = kb.y + kb.height / 2 - bc.y, fx = s.p.x - bc.x, fy = s.p.y - bc.y;
+      const cos = (kx * fx + ky * fy) / (Math.hypot(kx, ky) * Math.hypot(fx, fy));
+      expect(cos, `gałka wychylona w stronę palca (${s.name})`).toBeGreaterThan(0.97);
+      if (s.name === 'róg pola') await shot(phone, testInfo, `telefon-joystick-${slug}-pion-staly`);
+      await touch('touchEnd', []);
+      expect(held, `podstawa w tym samym miejscu przy dotyku: ${s.name}`).toEqual(at0);
+      expect(moves().length, `dotyk ${s.name} rusza elfem`).toBeGreaterThanOrEqual(1);
+      if (s.dir) expect(moves().every((m) => m.dir === s.dir), `kierunek od stałego środka (${s.name}): ${JSON.stringify(moves())}`).toBe(true);
+      await phone.waitForTimeout(300);
+      expect(await baseAt(), `podstawa w miejscu po puszczeniu: ${s.name}`).toEqual(at0);
+    }
+
     // 5) Bez powiększania i przewijania: touch-action none na ekranie gry, dblclick zablokowany, skala 1, (0, 0).
     const z = await phone.evaluate(() => {
       const ta = (sel: string): string => { const el = document.querySelector(sel); return el ? getComputedStyle(el).touchAction : '?'; };
@@ -358,6 +397,21 @@ for (const device of ['Pixel 7', 'iPhone 13'] as const) {
         await phone.waitForTimeout(60);
         await shot(phone, testInfo, `telefon-joystick-${slug}-poziom`);
         await touch('touchEnd', []);
+        // W poziomie zostaje joystick „pływający”: dotyk poza podstawą przenosi ją pod palec, po puszczeniu wraca.
+        await phone.waitForTimeout(300);
+        const zb = await phone.locator('#stickZone').boundingBox();
+        if (!zb) throw new Error('brak pola joysticka');
+        // Palec tam, gdzie w polu jest najwięcej miejsca poza podstawą (nad nią albo na prawo od niej).
+        const roomUp = b.y - zb.y, roomRight = zb.x + zb.width - b.x - b.width;
+        const far = roomUp >= roomRight ? { x: b.x + b.width / 2 + 10, y: b.y - roomUp / 2 } : { x: b.x + b.width + roomRight / 2, y: b.y + b.height / 2 - 10 };
+        await touch('touchStart', [{ ...far, id: 1 }]);
+        await phone.waitForTimeout(100);
+        const moved = await phone.locator('#dpad').boundingBox();
+        await touch('touchEnd', []);
+        expect(Math.max(roomUp, roomRight), 'poziom: jest miejsce poza podstawą').toBeGreaterThan(20);
+        expect(moved ? Math.hypot(moved.x - b.x, moved.y - b.y) : 0, 'poziom: podstawa przeskakuje pod palec').toBeGreaterThan(10);
+        await phone.waitForTimeout(400);
+        expect(await phone.locator('#dpad').boundingBox(), 'poziom: po puszczeniu podstawa wraca').toEqual(b);
       }
     }
     await phone.setViewportSize(vp);
