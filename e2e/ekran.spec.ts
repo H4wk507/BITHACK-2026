@@ -1733,3 +1733,84 @@ for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) 
     await admin(request, { cmd: 'reset' });
   });
 }
+
+test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i elf staje przy budynku', async ({ page, browser, request }, testInfo) => {
+  const errors: string[] = [];
+  const since = Date.now();
+  await admin(request, { cmd: 'reset' });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+
+  // „Telefon” bez interfejsu: surowy WebSocket z tej samej strony serwera, wiadomości jak z joysticka (`stick` co 100 ms).
+  const phone = await browser.newPage();
+  await phone.goto('/health');
+  await phone.evaluate(() => new Promise<void>((resolve, reject) => {
+    const ws = new WebSocket(`ws://${location.host}/ws`);
+    (window as unknown as { ws: WebSocket }).ws = ws;
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ t: 'hello', role: 'player', token: 'ruchciagly01', ua: 'e2e' }));
+      ws.send(JSON.stringify({ t: 'profile', nick: 'Ciagly', color: 'red', role: 'elf' }));
+      resolve();
+    };
+    ws.onerror = () => reject(new Error('ws'));
+  }));
+  await admin(request, { cmd: 'add_bot' });
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await admin(request, { cmd: 'remove_bots' });
+  const me = async () => {
+    const p = (await adminState(request)).game.players.find((x) => x.nick === 'Ciagly');
+    if (!p) throw new Error('brak elfa');
+    return p;
+  };
+  // Mapa e2e = content/map.json: kopalnia na polach x 0–1, y 9–10; wiersz 9 od x = 2 do 11 wolny.
+  await admin(request, { cmd: 'teleport', pid: (await me()).id, x: 5, y: 9 });
+  await expect.poll(async () => { const p = await me(); return `${p.x},${p.y}`; }).toBe('5,9');
+  await page.waitForTimeout(300);
+
+  type Sample = { t: number; x: number; y: number };
+  await page.evaluate((id) => {
+    const w = window as unknown as { rec: Sample[]; recOn: boolean; __normaElves: () => { id: string; x: number; y: number }[] };
+    w.rec = []; w.recOn = true;
+    const tick = (t: number): void => {
+      const e = w.__normaElves().find((p) => p.id === id);
+      if (e) w.rec.push({ t, x: e.x, y: e.y });
+      if (w.recOn) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, (await me()).id);
+
+  // Joystick w stronę kopalni (oś x mapy) przez 1,2 s: ~8 pól przy 150 ms/pole, a do ściany są 3 – elf musi się zatrzymać.
+  await phone.evaluate(() => new Promise<void>((resolve) => {
+    const ws = (window as unknown as { ws: WebSocket }).ws;
+    const send = (x: number): void => ws.send(JSON.stringify({ t: 'stick', x, y: 0 }));
+    send(-1);
+    const iv = setInterval(() => send(-1), 100);
+    setTimeout(() => { clearInterval(iv); send(0); resolve(); }, 1200);
+  }));
+  await shot(page, testInfo, 'ekran-ruch-ciagly-przy-budynku');
+  await page.waitForTimeout(300);
+  const rec = await page.evaluate(() => { const w = window as unknown as { rec: Sample[]; recOn: boolean }; w.recOn = false; return w.rec; });
+
+  const p = await me();
+  expect(`${p.x},${p.y}`, 'serwer: elf na polu obok kopalni').toBe('2,9');
+  const moving = rec.filter((s) => s.x < 5 - 0.01 && s.x > 1.8 + 0.01);
+  expect(moving.filter((s) => Math.abs(s.x - Math.round(s.x)) > 0.1).length, 'w ruchu elf jest między środkami pól (nie skacze po polach)').toBeGreaterThan(10);
+  expect(rec.every((s, i) => i === 0 || s.x <= rec[i - 1]!.x + 1e-9), 'elf nie cofa się').toBe(true);
+  expect(rec.every((s) => Math.abs(s.y - 9) < 1e-9), 'tylko w osi x').toBe(true);
+  // Ściana kopalni: krawędź pola x = 1 to 1,5 w układzie TV (środek pola = liczba całkowita), promień elfa 0,3.
+  expect(Math.min(...rec.map((s) => s.x)), 'elf nie wchodzi w budynek').toBeGreaterThanOrEqual(1.8 - 1e-6);
+  expect(rec.at(-1)?.x, 'elf stoi przy ścianie').toBeCloseTo(1.8, 5);
+  let stall = 0, still = 0;
+  for (let i = 1; i < moving.length; i++) {
+    still = moving[i]!.x === moving[i - 1]!.x ? still + moving[i]!.t - moving[i - 1]!.t : 0;
+    stall = Math.max(stall, still);
+  }
+  expect(stall, 'najdłuższy przystanek w trakcie ruchu (ms)').toBeLessThan(80);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
+  await phone.close();
+  await admin(request, { cmd: 'reset' });
+});
