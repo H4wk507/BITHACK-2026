@@ -344,6 +344,22 @@
         8
       ]
     },
+    "icon.gwiazdka": {
+      "file": "icons/gwiazdka.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.gwiazdka_migot": {
+      "file": "icons/gwiazdka_migot.png",
+      "anchor": [
+        8,
+        8
+      ],
+      "frames": 4,
+      "fps": 4
+    },
     "icon.zaspa": {
       "file": "icons/zaspa.png",
       "anchor": [
