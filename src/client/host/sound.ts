@@ -184,7 +184,7 @@ function syncMusic(): void {
     musicBus = null;
   }
 }
-// ------------------------------------------------------------------ muzyka z pliku (main.ts: bg.wav)
+// ------------------------------------------------------------------ muzyka z pliku (main.ts: bg_tba.wav)
 // Pobierana dopiero po geście i bez wyciszenia, w całości (fetch → decodeAudioData), pętla przez `master`, więc M ją wycisza.
 // Błąd pobrania / dekodowania = brak muzyki z pliku (ostrzeżenie w konsoli), gra toczy się dalej.
 let fileMusicUrl: string | null = null;
