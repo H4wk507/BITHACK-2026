@@ -148,6 +148,13 @@ test('werdykt: TV pokazuje faktyczną stratę za zły głos (pusty worek = 0, ni
   assert.match(row('G0'), new RegExp(`^−${s.g.balance.wrongVotePenalty} \\(zły głos\\)`));
   assert.match(row('G1'), /^0 \(zły głos/, 'pusty worek: nic nie stracił');
   assert.doesNotMatch(row('G1'), /−/);
+  // Telefon elfa z pustym workiem nie pisze „Kara: −0”.
+  const card = s.g.phoneScreen(s.p(1)).body;
+  assert.equal(card.kind, 'card');
+  if (card.kind === 'card') {
+    assert.doesNotMatch(card.text, /−0/);
+    assert.match(card.text, /worek był pusty/);
+  }
 });
 
 test('werdykt: nagłówek telefonu mówi o werdykcie i worku, a nie „puste ręce · punkty”', () => {
