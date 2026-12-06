@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NORMA – zwiastun</title>
+<link rel="stylesheet" href="assets/ui/pixel.css">
+<style>
+  html, body { height: 100%; overflow: hidden; background: var(--black); }
+  body { display: grid; place-items: center; }
+  #c {
+    display: block; background: var(--black);
+    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
+  }
+  #start {
+    position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+    background: var(--black); cursor: pointer; gap: 0;
+  }
+  #start .px-title { font-size: clamp(48px, 10vw, 128px); }
+  #start p { margin: 16px 0 0; color: var(--dim); font-size: 20px; }
+  #start .px-btn { margin-top: 32px; font-size: 28px; padding: 12px 28px; }
+  #start[hidden] { display: none; }
+  #hint { position: fixed; right: 16px; bottom: 12px; color: var(--dim); font-size: 16px; pointer-events: none; }
+</style>
+</head>
+<body class="px-ui">
+<canvas id="c" width="1280" height="720" aria-label="Zwiastun gry NORMA"></canvas>
+<div id="start" role="button" tabindex="0" aria-label="Odtwórz zwiastun">
+  <div>
+    <h1 class="px-title">NORMA</h1>
+    <p>zwiastun · 30 s · z dźwiękiem</p>
+    <button class="px-btn" type="button">ODTWÓRZ</button>
+    <p>klik albo <kbd>SPACJA</kbd> · <kbd>R</kbd> = od nowa</p>
+  </div>
+</div>
+<div id="hint" hidden><kbd>R</kbd> jeszcze raz</div>
+<script type="module">
+// Zwiastun NORMY (~30 s): 0–12 s stary film w sepii (dron, bębny, terkot projektora), zgrzyt płyty, 12–28 s wesoły
+// chiptune i szybkie cięcia w kolorowym pikselu, 28–30 s logo. Wszystko rysowane z grafik gry (public/assets/),
+// dźwięk syntezowany Web Audio (bez plików), fonty z assets/ui/fonts. Klatka = czysta funkcja czasu, więc da się przewinąć.
+// Parametry URL: ?lagodnie (łagodniejsze słowo), ?t=12.5 (zatrzymana klatka – do zrzutów), ?nagranie (start bez kliknięcia).
+const Q = new URLSearchParams(location.search);
+const WORD = Q.has('lagodnie') ? 'PODWĘDZI' : 'PODPIERDOLI';
+const W = 1280, H = 720, END = 30;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const startEl = document.getElementById('start');
+const hintEl = document.getElementById('hint');
+const state = { started: false, t: 0, done: false, word: WORD };
+window.__teaser = state;
+
+// ------------------------------------------------------------------ kolory (tokeny z pixel.css / paleta gry)
+const C = {
+  bg: '#140D06', bg2: '#1F150B', bg3: '#2A1C0E', line: '#3A2A18', ink: '#F3E6C8', dim: '#A67C4E',
+  amber: '#FFB000', gold: '#FFD34D', fire: '#FF7A1A', red: '#C8372D', redDark: '#7A1F19',
+  green: '#2E8B57', ice: '#A9D3F0', water: '#3E7DB8', snow: '#DCE7F1', night: '#1B2138', black: '#000',
+};
+const P = { kasia: '#46a758', igor: '#f76b15', wasia: '#e5484d', ola: '#3e8ed0', yellow: '#f5c518', pink: '#e93d82' };
+
+// ------------------------------------------------------------------ grafiki
+const FILES = {
+  snow_a: 'tiles/snow_a.png', snow_b: 'tiles/snow_b.png', road: 'tiles/road.png', ice: 'tiles/ice.png',
+  kopalnia: 'objects/kopalnia.png', magazyn: 'objects/magazyn.png', kotlownia: 'objects/kotlownia_piec.png',
+  pakowalnia: 'objects/pakowalnia_tasma.png', stos_0: 'objects/stos_0.png', stos_1: 'objects/stos_1.png',
+  stos_2: 'objects/stos_2.png', stos_3: 'objects/stos_3.png', dacza: 'objects/dacza.png', tree: 'objects/tree.png',
+  zaspa: 'objects/zaspa.png', elf: 'chars/elf.png', coal: 'items/coal.png', gift: 'items/gift.png',
+  i_kilof: 'icons/kilof.png', i_prezent: 'icons/prezent.png', i_wegiel: 'icons/wegiel.png', i_gwiazda: 'icons/gwiazda.png',
+  i_mroz: 'icons/pogoda_mroz.png', i_zamiec: 'icons/pogoda_zamiec.png', i_odwilz: 'icons/pogoda_odwilz.png',
+  i_worek: 'icons/worek.png', i_cieplo: 'icons/cieplo.png', i_uwaga: 'icons/uwaga.png', i_radio: 'icons/radio.png',
+};
+const ANCHOR = { kopalnia: [32, 56], magazyn: [32, 56], kotlownia: [32, 56], pakowalnia: [31, 56], stos_0: [32, 56], stos_1: [32, 56],
+  stos_2: [32, 56], stos_3: [32, 56], dacza: [16, 32], tree: [24, 47], zaspa: [16, 16], elf: [12, 22] };
+const IMG = {};
+const loadImg = (k, f) => new Promise((res) => { const i = new Image(); i.onload = () => { IMG[k] = i; res(); }; i.onerror = () => res(); i.src = `assets/${f}`; });
+
+/** Magenta #FF00FF / #B400B4 → kolor gracza (jak recolor() w src/client/host/assets.ts). */
+const tintCache = new Map();
+function tinted(key, hex) {
+  const id = `${key}|${hex}`;
+  if (tintCache.has(id)) return tintCache.get(id);
+  const img = IMG[key];
+  if (!img) return null;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+  const n = parseInt(hex.slice(1), 16), base = [(n >> 16) & 255, (n >> 8) & 255, n & 255], shade = base.map((v) => Math.round(v * 0.7));
+  for (let i = 0; i < px.length; i += 4) {
+    const t = px[i] === 255 && px[i + 1] === 0 && px[i + 2] === 255 ? base : px[i] === 180 && px[i + 1] === 0 && px[i + 2] === 180 ? shade : null;
+    if (t) { px[i] = t[0]; px[i + 1] = t[1]; px[i + 2] = t[2]; }
+  }
+  x.putImageData(d, 0, 0);
+  tintCache.set(id, c);
+  return c;
+}
+
+// ------------------------------------------------------------------ narzędzia
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const ease = (x) => 1 - (1 - clamp(x)) ** 3;
+const steps = (x, n) => Math.floor(clamp(x) * n) / n; // animacja „klatkami” jak steps(n) w CSS
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const HEAD = '"Jersey 10", "Pixelify Sans", monospace';
+const BODY = '"Pixelify Sans", monospace';
+
+/** Napis w stylu .px-title: bursztyn + twardy cień czerwony i czarny. */
+function title(g, str, x, y, size, o = {}) {
+  g.save();
+  g.font = `${size}px ${o.font ?? HEAD}`;
+  g.letterSpacing = `${Math.round(size * 0.04)}px`;
+  g.textAlign = o.align ?? 'center';
+  g.textBaseline = 'middle';
+  const s = Math.max(2, Math.round(size / 24));
+  if (o.shadow !== false) {
+    g.fillStyle = C.black; g.fillText(str, x + 2 * s, y + 2 * s);
+    g.fillStyle = o.shadowColor ?? C.red; g.fillText(str, x + s, y + s);
+  }
+  g.fillStyle = o.color ?? C.amber;
+  g.fillText(str, x, y);
+  g.restore();
+}
+function text(g, str, x, y, size, color, align = 'left', font = BODY) {
+  g.font = `${size}px ${font}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(str, x, y);
+}
+/** Panel jak .px-panel: ramka, wypełnienie, twardy cień. */
+function panel(g, x, y, w, h, o = {}) {
+  const b = o.border ?? 6;
+  g.fillStyle = C.black; g.fillRect(x + b, y + b, w, h);
+  g.fillStyle = o.edge ?? C.amber; g.fillRect(x, y, w, h);
+  g.fillStyle = o.fill ?? C.bg2; g.fillRect(x + b, y + b, w - 2 * b, h - 2 * b);
+}
+function icon(g, key, x, y, size) { const i = IMG[key]; if (i) g.drawImage(i, Math.round(x), Math.round(y), size, size); }
+/** Plakietka [[kilof]] nad głową kopiącego elfa (jak drawBusyBadge w render.ts): bursztynowy kwadrat, machający kilof. */
+function badge(g, cx, bottom, s, t) {
+  const ph = (t % 0.45) / 0.45, hit = Math.sin(ph * Math.PI * 2);
+  const cy = bottom - s / 2 - Math.max(0, hit) * s * 0.06, lw = Math.max(1, Math.round(s / 12));
+  g.fillStyle = C.bg; g.fillRect(cx - s / 2, cy - s / 2, s, s);
+  g.fillStyle = C.amber; g.fillRect(cx - s / 2 + lw, cy - s / 2 + lw, s - 2 * lw, s - 2 * lw);
+  const ip = s * 0.8;
+  g.save(); g.translate(cx, cy + ip / 2); g.rotate(hit * 0.35); icon(g, 'i_kilof', -ip / 2, -ip, ip); g.restore();
+}
+
+// ------------------------------------------------------------------ plansza izometryczna (świat w pikselach sprite'ów)
+const N = 10;
+const ROAD = new Set(['4,1', '4,2', '4,3', '4,4', '4,5', '4,6', '4,7', '4,8', '1,4', '2,4', '3,4', '5,4', '6,4', '7,4', '8,4', '5,6', '6,6']);
+const ICE = new Set(['7,7', '8,7', '7,8', '8,8', '8,6']);
+const iso = (i, j) => [(i - j) * 16, (i + j) * 8];
+const OBJ = [
+  { k: 'kopalnia', i: 1.5, j: 1.5 }, { k: 'kotlownia', i: 6.5, j: 1.5 }, { k: 'pakowalnia', i: 1.5, j: 6.5 },
+  { k: 'tree', i: 0, j: 4 }, { k: 'tree', i: 9, j: 2 }, { k: 'tree', i: 3, j: 9 }, { k: 'tree', i: 9, j: 9 }, { k: 'tree', i: 0, j: 9 },
+  { k: 'zaspa', i: 8, j: 3 }, { k: 'zaspa', i: 2, j: 9 },
+  { k: 'dacza', i: 7, j: 5, tint: P.wasia }, { k: 'dacza', i: 3, j: 0, tint: P.kasia }, { k: 'dacza', i: 0, j: 7, tint: P.ola }, { k: 'dacza', i: 6, j: 8, tint: P.igor },
+];
+function sprite(g, key, wx, wy, o = {}) {
+  const img = o.tint ? tinted(key, o.tint) : IMG[key];
+  if (!img) return;
+  const [ax, ay] = ANCHOR[key] ?? [img.width / 2, img.height];
+  if (o.flip) { g.save(); g.translate(wx, 0); g.scale(-1, 1); g.drawImage(img, -ax, wy - ay); g.restore(); }
+  else g.drawImage(img, Math.round(wx - ax), Math.round(wy - ay));
+}
+/** elfy: {i, j, c: kolor, carry: 'gift'|'coal', flip, bob, badge: true} */
+function world(g, cam, elves, t, o = {}) {
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.setTransform(cam.z, 0, 0, cam.z, g.canvas.width / 2 - cam.x * cam.z, g.canvas.height / 2 - cam.y * cam.z);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const k = ROAD.has(`${i},${j}`) ? 'road' : ICE.has(`${i},${j}`) ? 'ice' : (i * 7 + j * 3) % 5 === 0 ? 'snow_b' : 'snow_a';
+    const [x, y] = iso(i, j);
+    if (IMG[k]) g.drawImage(IMG[k], x - 16, y - 8);
+  }
+  const stosKey = `stos_${o.stos ?? 2}`;
+  const items = [...OBJ, { k: stosKey, i: 4.5, j: 5.5 }].map((ob) => ({ ...ob, d: ob.i + ob.j }));
+  for (const e of elves) items.push({ elf: e, d: e.i + e.j + 0.1 });
+  items.sort((a, b) => a.d - b.d);
+  const badges = [];
+  for (const ob of items) {
+    if (ob.elf) {
+      const e = ob.elf, [x, y0] = iso(e.i, e.j), y = y0 - (e.bob ?? 0);
+      sprite(g, 'elf', x, y, { tint: e.c, flip: e.flip });
+      if (e.carry && IMG[e.carry]) g.drawImage(IMG[e.carry], Math.round(x - 4), Math.round(y - 31));
+      if (e.badge) badges.push([x, y - (e.carry ? 34 : 25)]);
+    } else {
+      const [x, y] = iso(ob.i, ob.j);
+      sprite(g, ob.k, x, y, ob.tint ? { tint: ob.tint } : {});
+    }
+  }
+  for (const [x, y] of badges) badge(g, x, y, 18, t);
+  g.restore();
+}
+
+// ------------------------------------------------------------------ AKT 1: stary film w sepii (niska rozdzielczość)
+const LW = 320, LH = 180, FPS1 = 16;
+const lo = document.createElement('canvas'); lo.width = LW; lo.height = LH;
+const lg = lo.getContext('2d', { willReadFrequently: true });
+const VIG = new Float32Array(LW * LH), GRAIN = new Float32Array((LW >> 1) * (LH >> 1));
+for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
+  const dx = (x - LW / 2) / (LW / 2), dy = (y - LH / 2) / (LH / 2);
+  const v = clamp(1.25 - (dx * dx * 0.55 + dy * dy * 0.85) ** 1.2);
+  VIG[y * LW + x] = Math.round(v * 6) / 6; // schodkowa winieta – pikselowo, bez płynnego gradientu
+}
+/** Plansza intertitle (jak w kinie niemym): podwójna ramka, napis na środku. */
+function intertitle(g, lines, a) {
+  g.fillStyle = '#0c0b0a'; g.fillRect(0, 0, LW, LH);
+  g.strokeStyle = `rgba(230,220,200,${0.55 * a})`; g.lineWidth = 2; g.strokeRect(22, 18, LW - 44, LH - 36);
+  g.lineWidth = 1; g.strokeRect(28, 24, LW - 56, LH - 48);
+  g.globalAlpha = a;
+  const y0 = LH / 2 - (lines.length - 1) * 15;
+  lines.forEach((l, i) => text(g, l, LW / 2, y0 + i * 30, 30, '#f4ecdc', 'center', HEAD));
+  g.globalAlpha = 1;
+}
+function subtitle(g, str, a) {
+  if (a <= 0) return;
+  g.globalAlpha = a;
+  g.fillStyle = '#000'; g.fillRect(0, LH - 34, LW, 34);
+  text(g, str, LW / 2, LH - 17, 22, '#f4ecdc', 'center', HEAD);
+  g.globalAlpha = 1;
+}
+function act1Scene(t) {
+  const g = lg;
+  g.fillStyle = '#000'; g.fillRect(0, 0, LW, LH);
+  if (t < 0.6) return 0;
+  if (t < 3.2) { intertitle(g, ['TEJ ZIMY…'], ease((t - 0.6) / 1.6)); return 1; }
+  if (t < 5.6) {
+    // kopalnia: elf kopie (plakietka z kilofem) – powolny najazd kamery
+    const lt = t - 3.2, z = 1.3 + lt * 0.08;
+    const [cx, cy] = iso(2.4, 2.4);
+    world(g, { x: cx + lt * 2, y: cy - 14, z }, [
+      { i: 3.3, j: 2.6, c: P.kasia, badge: true, flip: true },
+      { i: 4.2 + lt * 0.3, j: 4.0, c: P.ola, carry: 'coal', bob: Math.abs(Math.sin(lt * 5)) * 1.5 },
+    ], t, { stos: 1 });
+    subtitle(g, 'W FABRYCE MIKOŁAJA…', ease((t - 3.7) / 1.2));
+    return 2;
+  }
+  if (t < 8.2) { intertitle(g, ['ELFY NIE BYŁY', 'TAK GRZECZNE…'], ease((t - 5.6) / 1.6)); return 3; }
+  // dacza: czerwony elf skrada się z prezentem do swojej daczy, zielony w tym czasie kopie (patrzy w telefon)
+  const lt = Math.min(t, 11.8) - 8.2, walk = clamp(lt / 3.3);
+  const ei = 4.6 + walk * 2.9, ej = 5.0 + walk * 1.0;
+  const z = 1.45 + lt * 0.08;
+  const [cx, cy] = iso(6.0, 5.2);
+  const cam = { x: cx, y: cy - 8, z };
+  const bob = Math.abs(Math.sin(lt * 6)) * 2;
+  world(g, cam, [
+    { i: 4.6, j: 6.9, c: P.kasia, badge: true, flip: true },
+    { i: ei, j: ej, c: P.wasia, carry: 'gift', bob, flip: t >= 11.8 },
+  ], Math.min(t, 11.8), { stos: 1 });
+  const [wx, wy] = iso(ei, ej);
+  thief = [((wx - cam.x) * z + LW / 2) * 4, ((wy - bob - 40 - cam.y) * z + LH / 2) * 4];
+  subtitle(g, 'KIEDY INNI PATRZĄ W TELEFONY…', t >= 11.8 ? 0 : ease((t - 9.0) / 1.0));
+  return 4;
+}
+let thief = [W / 2, H / 3];
+function film(t) {
+  const fi = Math.floor(t * FPS1);
+  const frozen = t >= 11.8;
+  const ft = frozen ? 11.8 : fi / FPS1;      // 16 kl./s: szarpany ruch jak z korbki
+  const scene = act1Scene(ft);
+  const r = rng(frozen ? 777 : fi * 9973 + 1);
+  const flick = frozen ? 0.95 : 0.86 + r() * 0.16 + (r() < 0.06 ? -0.2 : 0);
+  // ziarno w grudkach 2×2 (gruboziarnista taśma; też mniejszy plik nagrania niż szum co piksel)
+  for (let k = 0; k < GRAIN.length; k++) GRAIN[k] = (r() - 0.5) * 38;
+  const d = lg.getImageData(0, 0, LW, LH), px = d.data;
+  for (let p = 0, q = 0; p < px.length; p += 4, q++) {
+    let l = 0.3 * px[p] + 0.59 * px[p + 1] + 0.11 * px[p + 2];
+    const x = q % LW, y = (q / LW) | 0;
+    l = ((l - 118) * 1.15 + 118 + GRAIN[(y >> 1) * (LW >> 1) + (x >> 1)]) * flick * VIG[q];
+    px[p] = clamp(l * 1.07 + 22, 0, 255); px[p + 1] = clamp(l * 0.86 + 10, 0, 255); px[p + 2] = clamp(l * 0.6, 0, 255);
+  }
+  lg.putImageData(d, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const jy = frozen ? 0 : (r() < 0.18 ? (r() < 0.5 ? -4 : 4) : 0) + (r() < 0.02 ? 24 : 0); // drganie klatki w okienku
+  const jx = frozen ? 0 : Math.round(Math.sin(t * 3.1) * 2);
+  ctx.drawImage(lo, jx, jy, W, H);
+  if (scene === 0) return;
+  // rysy, kurz, włos – co klatkę inne
+  const n = 1 + Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const x = Math.floor(r() * W / 4) * 4, light = r() < 0.6;
+    ctx.fillStyle = light ? 'rgba(255,240,210,0.35)' : 'rgba(20,10,0,0.45)';
+    const y0 = r() < 0.5 ? 0 : Math.floor(r() * H / 2);
+    ctx.fillRect(x, y0, r() < 0.3 ? 8 : 4, H - y0 - Math.floor(r() * 200));
+  }
+  const dust = 4 + Math.floor(r() * 10);
+  for (let i = 0; i < dust; i++) {
+    const s = 4 * (1 + Math.floor(r() * 3));
+    ctx.fillStyle = r() < 0.75 ? 'rgba(15,8,0,0.7)' : 'rgba(255,245,220,0.55)';
+    ctx.fillRect(Math.floor(r() * W / 4) * 4, Math.floor(r() * H / 4) * 4, s, s * (r() < 0.3 ? 2 : 1));
+  }
+  if (r() < 0.12) { // włos na obiektywie
+    ctx.fillStyle = 'rgba(15,8,0,0.6)';
+    let x = r() * W, y = r() * H;
+    for (let i = 0; i < 30; i++) { ctx.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, 4, 4); x += 4 + r() * 2; y += Math.sin(i / 4) * 4; }
+  }
+  if (frozen) { // zgrzyt płyty: stopklatka z czerwonym „!” nad złodziejem
+    const a = steps((t - 11.8) / 0.12, 3);
+    ctx.globalAlpha = a;
+    title(ctx, '!', thief[0] + 150, thief[1] - 40, 220, { color: '#f4ecdc', shadowColor: '#5a3a1a' });
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ------------------------------------------------------------------ AKT 2: kolor, chiptune, szybkie cięcia
+const T2 = 12.4, BEAT = 0.4, BAR = 1.6;
+const beatPulse = (t) => { const b = ((t - T2) % BEAT) / BEAT; return b < 0 ? 0 : (1 - b) ** 3; };
+function sky(g, a = C.night, b = '#26305a') {
+  g.fillStyle = a; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(0, H - 100 * (6 - i) - 40, W, 100); }
+  const r = rng(5);
+  g.fillStyle = C.snow;
+  for (let i = 0; i < 90; i++) g.fillRect(Math.floor(r() * W / 4) * 4, Math.floor(r() * H / 4) * 4, 4, 4);
+}
+function snowfall(g, t, n = 70) {
+  const r = rng(11);
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 0; i < n; i++) {
+    const sp = 60 + r() * 120, x0 = r() * W, y0 = r() * H;
+    const y = (y0 + t * sp) % H, x = (x0 + Math.sin(t * 1.5 + i) * 16 + W) % W;
+    const s = r() < 0.3 ? 8 : 4;
+    g.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, s, s);
+  }
+}
+function rays(g, t, c1, c2, cx = W / 2, cy = H / 2) {
+  g.fillStyle = c1; g.fillRect(0, 0, W, H);
+  g.fillStyle = c2;
+  const n = 14, rot = t * 0.25;
+  for (let i = 0; i < n; i++) {
+    const a0 = rot + (i / n) * Math.PI * 2, a1 = a0 + Math.PI / n;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a0) * 2000, cy + Math.sin(a0) * 2000); g.lineTo(cx + Math.cos(a1) * 2000, cy + Math.sin(a1) * 2000); g.fill();
+  }
+}
+/** Napis „wbity”: wskakuje z dużej skali w 3 klatkach. */
+function punch(g, str, x, y, size, lt, o = {}) {
+  if (lt < 0) return;
+  const k = 1 + 0.6 * (1 - steps(lt / 0.12, 3));
+  g.save(); g.translate(x, y); g.rotate(o.rot ?? 0); g.scale(k, k);
+  title(g, str, 0, 0, size, o);
+  g.restore();
+}
+function caption(g, str, lt, o = {}) { // pasek z napisem na dole/górze
+  if (lt < 0) return;
+  const y = o.y ?? 640, w = Math.min(W - 80, str.length * (o.size ?? 56) * 0.5 + 80) * steps(lt / 0.1, 2);
+  g.fillStyle = C.black; g.fillRect(W / 2 - w / 2 + 8, y - 40 + 8, w, 80);
+  g.fillStyle = o.bg ?? C.red; g.fillRect(W / 2 - w / 2, y - 40, w, 80);
+  if (lt > 0.08) title(g, str, W / 2, y, o.size ?? 56, { color: o.color ?? C.ink, shadowColor: C.redDark });
+}
+function phone(g, x, y, w, h) {
+  g.fillStyle = C.black; g.fillRect(x + 10, y + 10, w, h);
+  g.fillStyle = '#2b2b33'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#0e1020'; g.fillRect(x + 14, y + 40, w - 28, h - 80);
+  g.fillStyle = '#44465a'; g.fillRect(x + w / 2 - 30, y + 16, 60, 8);
+}
+// minigierki kopalni – uproszczone kadry w telefonie (lampy, szyb, wagonik, skała)
+const MINI = [
+  (g, x, y, w, h, lt) => { // Podłącz lampy
+    title(g, 'PODŁĄCZ LAMPY', x + w / 2, y + 30, 30, { shadow: false, color: C.gold });
+    const cols = [C.red, P.ola, P.kasia, C.amber];
+    cols.forEach((c, i) => {
+      const lx = x + 40 + i * ((w - 80) / 3), sx = x + 40 + ((i * 2 + 1) % 4) * ((w - 80) / 3);
+      g.fillStyle = c; g.fillRect(lx - 14, y + 70, 28, 28); g.fillRect(sx - 14, y + h - 70, 28, 28);
+      if (lt > 0.08 * i) { g.strokeStyle = c; g.lineWidth = 8; g.beginPath(); g.moveTo(lx, y + 98); g.lineTo(lx, y + h / 2); g.lineTo(sx, y + h / 2 + 20); g.lineTo(sx, y + h - 70); g.stroke(); }
+      g.fillStyle = C.gold; if (lt > 0.08 * i + 0.1) g.fillRect(lx - 8, y + 76, 16, 16);
+    });
+  },
+  (g, x, y, w, h, lt) => { // Otwórz szyb
+    title(g, 'OTWÓRZ SZYB', x + w / 2, y + 30, 30, { shadow: false, color: C.gold });
+    g.fillStyle = '#3a2a18'; g.fillRect(x + w / 2 - 60, y + 70, 120, h - 110);
+    for (let i = 0; i < 5; i++) { const open = clamp(lt * 4 - i * 0.4); g.fillStyle = C.dim; g.fillRect(x + w / 2 - 60 - open * 50, y + 90 + i * 60, 120, 20); }
+    g.fillStyle = C.black; g.fillRect(x + w / 2 - 20, y + h - 70, 40, 30);
+  },
+  (g, x, y, w, h, lt) => { // Wypchnij wagonik
+    title(g, 'WYPCHNIJ WAGONIK', x + w / 2, y + 30, 30, { shadow: false, color: C.gold });
+    const ry = y + h / 2 + 80;
+    g.fillStyle = C.dim; for (let i = 0; i < 8; i++) g.fillRect(x + 20 + i * 34, ry + 6, 16, 10);
+    g.fillStyle = '#777'; g.fillRect(x + 10, ry, w - 20, 6);
+    const wx = x + 20 + lt * 200;
+    g.fillStyle = '#5a4a3a'; g.fillRect(wx, ry - 100, 150, 90);
+    g.fillStyle = C.black; g.fillRect(wx + 14, ry - 14, 28, 28); g.fillRect(wx + 108, ry - 14, 28, 28);
+    for (let i = 0; i < 4; i++) icon(g, 'i_wegiel', wx + 8 + i * 34, ry - 136, 44);
+    title(g, 'PCHAJ!', x + w / 2, ry + 110, 64, { color: C.amber, shadowColor: C.black });
+  },
+  (g, x, y, w, h, lt) => { // Rozbij skałę
+    title(g, 'ROZBIJ SKAŁĘ', x + w / 2, y + 30, 30, { shadow: false, color: C.gold });
+    const s = 1 - 0.1 * beatPulse(lt + T2);
+    g.save(); g.translate(x + w / 2, y + h / 2 + 20); g.scale(s, s);
+    g.fillStyle = '#6b6f7a'; g.fillRect(-90, -70, 180, 140); g.fillStyle = '#8a8f9c'; g.fillRect(-70, -90, 120, 40);
+    g.fillStyle = C.black; g.fillRect(-10, -60, 8, 60); g.fillRect(-10, 0, 40, 8); g.fillRect(24, 0, 8, 50);
+    g.restore();
+    icon(g, 'i_kilof', x + w - 120, y + 90, 64);
+  },
+];
+function sceneMap(g, t, lt) {
+  sky(g);
+  const pulse = beatPulse(t);
+  const run = (i0, j0, i1, j1, sp, ph) => { const u = (Math.sin(lt * sp + ph) + 1) / 2; return [i0 + (i1 - i0) * u, j0 + (j1 - j0) * u, Math.cos(lt * sp + ph) < 0]; };
+  const a = run(4.6, 5.5, 7.0, 5.2, 3.2, 0), b = run(2.8, 4, 6.3, 7.7, 2.6, 1.5), c = run(1.2, 6.4, 1.5, 4.4, 3.6, 3), d = run(3.2, 2.2, 3.2, 2.2, 0, 0);
+  const [mx, my] = iso(5.6, 5.6);
+  world(g, { x: mx, y: my - 30, z: 4.6 + pulse * 0.08 }, [
+    { i: a[0], j: a[1], c: P.wasia, carry: 'gift', flip: a[2], bob: Math.abs(Math.sin(lt * 14)) * 2 },
+    { i: b[0], j: b[1], c: P.igor, carry: 'gift', flip: b[2], bob: Math.abs(Math.sin(lt * 14 + 1)) * 2 },
+    { i: c[0], j: c[1], c: P.ola, carry: 'coal', flip: c[2], bob: Math.abs(Math.sin(lt * 14 + 2)) * 2 },
+    { i: d[0], j: d[1], c: P.kasia, badge: true, flip: true },
+  ], t, { stos: 2 });
+}
+function sceneMini(g, t, lt) {
+  rays(g, t, C.amber, C.gold);
+  const k = Math.floor(lt / BEAT) % 4;
+  phone(g, 760, 40, 380, 640);
+  g.save(); g.beginPath(); g.rect(774, 80, 352, 560); g.clip();
+  MINI[k](g, 774, 80, 352, 560, (lt % BEAT) / BEAT);
+  g.restore();
+  badge(g, 300, 330, 220, t);
+  punch(g, 'KOPIESZ WĘGIEL?', 330, 440, 84, lt, { color: C.ink });
+  punch(g, 'NIE PATRZYSZ NA TV.', 330, 540, 64, lt - 0.8, { color: C.red, shadowColor: C.black });
+}
+function sceneVote(g, t, lt) {
+  rays(g, t * 0.5, '#2a1450', '#3a1c6a');
+  phone(g, 120, 40, 380, 640);
+  title(g, 'KOGO WYDAJESZ?', 310, 130, 40, { color: C.gold });
+  const names = [['Kasia', P.kasia], ['Igor', P.igor], ['Wasia', P.wasia], ['Ola', P.ola], ['NIKOGO', '#888']];
+  const sel = lt >= 1.0 ? 1 : [0, 2, 3][Math.floor(lt / 0.34)] ?? 1; // kursor skacze, a w końcu staje na Igorze
+  names.forEach(([n, c], i) => {
+    const y = 180 + i * 84, on = i === sel;
+    g.fillStyle = C.black; g.fillRect(160 + 6, y + 6, 300, 66);
+    g.fillStyle = on ? C.amber : C.bg3; g.fillRect(160, y, 300, 66);
+    g.fillStyle = c; g.fillRect(176, y + 19, 28, 28);
+    text(g, n, 222, y + 34, 34, on ? C.bg : C.ink, 'left', HEAD);
+  });
+  punch(g, 'WIECZOREM', 880, 200, 72, lt, { color: C.ink });
+  punch(g, 'KTOŚ BEKNIE.', 880, 300, 96, lt - 0.4, { color: C.gold });
+  if (lt > 1.05) { // pieczątka „WYDANY” na Igorze
+    const s = 1 + 1.2 * (1 - steps((lt - 1.05) / 0.12, 3));
+    g.save(); g.translate(310, 304); g.rotate(-0.18); g.scale(s, s);
+    g.strokeStyle = C.red; g.lineWidth = 10; g.strokeRect(-170, -48, 340, 96);
+    title(g, 'WYDANY!', 0, 2, 84, { color: C.red, shadowColor: C.black });
+    g.restore();
+    elfBig(g, 880, 600, 8, P.igor, { carry: false, sad: true });
+    title(g, '-12 PREZENTÓW', 1080, 470, 48, { color: C.red, shadowColor: C.black });
+  }
+}
+function elfBig(g, x, y, s, c, o = {}) {
+  const img = tinted('elf', c);
+  if (!img) return;
+  g.imageSmoothingEnabled = false;
+  g.save(); g.translate(x, y); if (o.flip) g.scale(-1, 1);
+  g.drawImage(img, -12 * s, -22 * s, 24 * s, 24 * s);
+  g.restore();
+  if (o.carry && IMG[o.carry]) g.drawImage(IMG[o.carry], x - 4 * s, y - 31 * s, 8 * s, 8 * s);
+}
+function sceneStos(g, t, lt) {
+  sky(g, '#1d2a4a', '#24345c');
+  const lvl = Math.min(3, Math.floor(lt / BEAT));
+  const img = IMG[`stos_${lvl}`];
+  g.imageSmoothingEnabled = false;
+  const s = 6 + beatPulse(t) * 0.3;
+  if (img) g.drawImage(img, 640 - 32 * s, 700 - 72 * s, 64 * s, 72 * s);
+  // pasek celu dnia z kreskami PLAN i ULEPSZENIE (jak HUD na TV)
+  panel(g, 240, 40, 800, 120);
+  text(g, 'CEL DNIA', 270, 76, 28, C.dim, 'left', HEAD);
+  const fill = ease(lt / 1.4);
+  g.fillStyle = C.bg3; g.fillRect(270, 106, 740, 32);
+  const segs = 20;
+  for (let i = 0; i < segs * fill; i++) { g.fillStyle = C.amber; g.fillRect(272 + i * 37, 108, 33, 28); }
+  g.fillStyle = C.ink; g.fillRect(270 + 740 * 0.6, 96, 6, 52); g.fillRect(270 + 740 * 0.95, 96, 6, 52);
+  text(g, `${Math.round(fill * 10)}/10`, 1010, 70, 40, C.ink, 'right', HEAD);
+  punch(g, 'KTO WYROBI…', 640, 260, 120, lt, { color: C.ink });
+}
+function sceneNorma(g, t, lt) {
+  const sh = lt < 0.9 ? (1 - lt / 0.9) * 26 : 0, r = rng(Math.floor(t * 30));
+  g.save(); g.translate(Math.round((r() - 0.5) * sh), Math.round((r() - 0.5) * sh));
+  rays(g, t, C.red, '#e0503f', W / 2, H / 2);
+  const s = 1 + 0.5 * (1 - steps(lt / 0.15, 3)) + beatPulse(t) * 0.05;
+  g.translate(W / 2, H / 2 - 10); g.scale(s, s); g.rotate(-0.04);
+  title(g, 'NORMĘ!', 0, 0, 340, { color: C.gold, shadowColor: C.redDark });
+  g.restore();
+  confetti(g, lt);
+  const gx = (k, x, y) => icon(g, 'i_gwiazda', x, y, 64 + 16 * k);
+  if (lt > 0.4) { gx(1, 80, 80); gx(0, 1120, 560); gx(2, 1080, 70); gx(0, 120, 560); }
+}
+function confetti(g, lt) {
+  const r = rng(42), cols = [C.gold, C.amber, P.kasia, P.ola, C.snow, P.pink, P.yellow];
+  for (let i = 0; i < 160; i++) {
+    const a = r() * Math.PI * 2, v = 300 + r() * 900, x0 = W / 2 + (r() - 0.5) * 300, y0 = H / 2;
+    const x = x0 + Math.cos(a) * v * lt * 0.9, y = y0 + Math.sin(a) * v * lt * 0.9 + 700 * lt * lt;
+    const s = r() < 0.5 ? 8 : 12, c = cols[Math.floor(r() * cols.length)];
+    if (lt * 1000 % 120 < 60 && i % 3 === 0) continue; // migotanie „klatkami”
+    g.fillStyle = c; g.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, s, Math.round(lt * 20 + i) % 2 ? s : s / 2);
+  }
+}
+function sceneWigilia(g, t, lt) {
+  sky(g, '#1b2138', '#222a48');
+  snowfall(g, t);
+  panel(g, 200, 70, 880, 560, { edge: C.amber });
+  title(g, 'WIGILIA – WYNIKI', 240, 120, 56, { align: 'left' });
+  g.fillStyle = C.amber; for (let x = 240; x < 1040; x += 24) g.fillRect(x, 156, 14, 4);
+  text(g, 'Worki ujawnione!', 240, 190, 26, C.ink);
+  const cols = [['WOREK', 650], ['PRZODOWNIK', 800], ['RAZEM', 980]];
+  for (const [n, x] of cols) text(g, n, x, 236, 26, C.dim, 'right', HEAD);
+  const rows = [['Igor', P.igor, 12, '+5', 17], ['Wasia', P.wasia, 9, '–', 9], ['Ola', P.ola, 2, '–', 2], ['Kasia', P.kasia, 0, '–', 0]];
+  rows.forEach(([n, c, wk, pr, sum], i) => {
+    const lt2 = lt - i * 0.2;
+    if (lt2 < 0) return;
+    const y = 280 + i * 84, x = 240 + (1 - steps(lt2 / 0.15, 3)) * 600;
+    if (i === 0) { g.fillStyle = C.amber; g.fillRect(x - 10, y - 6, 820, 76); g.fillStyle = C.bg2; g.fillRect(x - 4, y, 808, 64); }
+    g.fillStyle = c; g.fillRect(x + 6, y + 18, 28, 28);
+    text(g, `${i + 1}. ${n}`, x + 50, y + 33, 52, C.ink, 'left', HEAD);
+    if (i === 0) icon(g, 'i_gwiazda', x + 260, y + 6, 52);
+    text(g, String(wk), x + 410, y + 33, 52, C.ink, 'right', HEAD);
+    text(g, pr, x + 560, y + 33, 52, C.ink, 'right', HEAD);
+    text(g, `${sum} pkt`, x + 740, y + 33, 52, C.gold, 'right', HEAD);
+  });
+  if (lt > 0.9) { // Kasia pracowała uczciwie… i ma 0
+    g.save(); g.translate(1060, 668); g.rotate(-0.06);
+    title(g, 'UCZCIWA. I CO Z TEGO MA?', 0, 0, 44, { color: C.ink, shadowColor: C.red, align: 'right' });
+    g.restore();
+  }
+}
+function sceneLud(g, t, lt) {
+  const k = Math.min(2, Math.floor(lt / (BAR / 3)));
+  const sets = [['MRÓZ', 'i_mroz', '#3e7db8', '#5591c8'], ['ZAMIEĆ', 'i_zamiec', '#4a4f6a', '#5d637f'], ['ODWILŻ', 'i_odwilz', '#2e8b57', '#3aa36a']];
+  const [n, ic, a, b] = sets[k];
+  rays(g, t, a, b);
+  if (k === 1) snowfall(g, t * 3, 160);
+  const s = 1 + 0.4 * (1 - steps(((lt % (BAR / 3)) / 0.12), 3));
+  g.save(); g.translate(400, 330); g.scale(s, s); g.imageSmoothingEnabled = false; icon(g, ic, -128, -128, 256); g.restore();
+  title(g, n, 900, 300, 150, { color: C.ink, shadowColor: C.black });
+  caption(g, 'LUD ZSYŁA POGODĘ', lt, { bg: C.bg2, y: 600 });
+}
+function sceneCena(g, t, lt) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? C.bg2 : C.bg; g.fillRect(0, i * 60, W, 60); }
+  const items = [['i_wegiel', 'węgiel'], ['i_prezent', 'prezent'], ['i_worek', 'worek'], ['i_cieplo', 'ciepło']];
+  items.forEach(([ic], i) => { if (lt > i * BEAT * 0.5) icon(g, ic, 220 + i * 230, 140, 128); });
+  punch(g, 'WSZYSTKO MA', 640, 420, 120, lt - 0.2, { color: C.ink });
+  punch(g, 'SWOJĄ CENĘ.', 640, 540, 140, lt - 0.6, { color: C.amber });
+}
+function sceneElves(g, t, lt) {
+  rays(g, t, C.green, '#3a9e66');
+  const el = [[P.kasia, 'Kasia', 'coal'], [P.igor, 'Igor', 'gift'], [P.wasia, 'Wasia', 'gift'], [P.ola, 'Ola', 'coal']];
+  el.forEach(([c, n, carry], i) => {
+    const lt2 = lt - i * 0.2;
+    if (lt2 < 0) return;
+    const x = 220 + i * 280, y = 520 - Math.abs(Math.sin((t - T2) * Math.PI / BEAT + i)) * 20;
+    elfBig(g, x, y, 10, c, { carry, flip: i % 2 === 1 });
+    text(g, n, x, 600, 44, C.ink, 'center', HEAD);
+  });
+  punch(g, '3–4 ELFY. 1 TV. ZERO ZAUFANIA.', 640, 90, 76, lt, { color: C.ink });
+}
+/** Ostatnie cięcia: co 0,2 s inny kadr. */
+const MONTAGE = [sceneMap, sceneMini, sceneVote, sceneNorma, sceneWigilia, sceneElves];
+function sceneMontage(g, t, lt) {
+  const k = Math.floor(lt / 0.2);
+  MONTAGE[k % MONTAGE.length](g, t, 0.5 + (lt % 0.2));
+  g.fillStyle = k % 2 ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0)'; g.fillRect(0, 0, W, H);
+}
+function sceneMapCaption(g, t, lt) {
+  sceneMap(g, t, lt);
+  punch(g, `KTO ${WORD}`, 640, 130, 120, lt, { color: C.ink, rot: -0.03 });
+  punch(g, 'NAJWIĘCEJ?', 640, 250, 120, lt - BAR / 2, { color: C.gold, rot: 0.03 });
+}
+const ACT2 = [
+  [T2, T2 + BAR, sceneMapCaption],
+  [T2 + BAR, T2 + 2 * BAR, sceneMini],
+  [T2 + 2 * BAR, T2 + 3 * BAR, sceneVote],
+  [T2 + 3 * BAR, T2 + 4 * BAR, sceneStos],
+  [T2 + 4 * BAR, T2 + 5 * BAR, sceneNorma],
+  [T2 + 5 * BAR, T2 + 6 * BAR, sceneWigilia],
+  [T2 + 6 * BAR, T2 + 7 * BAR, sceneLud],
+  [T2 + 7 * BAR, T2 + 8 * BAR, sceneElves],
+  [T2 + 8 * BAR, T2 + 9 * BAR, sceneCena],
+  [T2 + 9 * BAR, 28, sceneMontage],
+];
+
+// ------------------------------------------------------------------ AKT 3: logo
+function logo(t) {
+  const lt = t - 28, g = ctx;
+  sky(g, '#140D06', '#1F150B');
+  snowfall(g, t, 90);
+  const s = 1 + 0.5 * (1 - steps(lt / 0.15, 3));
+  g.save(); g.translate(W / 2, 270); g.scale(s, s);
+  title(g, 'NORMA', 0, 0, 300);
+  g.restore();
+  icon(g, 'i_gwiazda', 640 - 470, 220, 96); icon(g, 'i_gwiazda', 640 + 374, 220, 96);
+  if (lt > 0.3) title(g, 'BITHACK 2026', W / 2, 470, 72, { color: C.ink, shadowColor: C.black });
+  if (lt > 0.6 && Math.floor(lt * 3) % 2 === 0) title(g, 'ZESKANUJ QR I GRAJ', W / 2, 590, 72, { color: C.gold, shadowColor: C.black });
+  elfBig(g, 150, 690, 8, P.wasia, { carry: 'gift' });
+  elfBig(g, 1130, 690, 8, P.kasia, { flip: true });
+  if (lt > 0.6) badge(g, 1130, 470, 96, t);
+}
+
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  if (t < T2) {
+    if (t >= 11.9) { film(11.9); return; } // pół sekundy ciszy na stopklatce
+    film(t); return;
+  }
+  if (t >= 28) { logo(t); return; }
+  for (const [a, b, fn] of ACT2) if (t >= a && t < b) { fn(ctx, t, t - a); break; }
+  // twarde „cięcie” na początku aktu 2: biały błysk przez 2 klatki
+  if (t - T2 < 0.07) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); }
+}
+
+// ------------------------------------------------------------------ dźwięk (Web Audio, wszystko zaplanowane z góry)
+let ac = null, master = null, noiseBuf = null;
+function audioInit() {
+  if (!ac) {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (typeof Ctor !== 'function') return false;
+    try {
+      ac = new Ctor();
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch { ac = null; return false; }
+  }
+  void ac.resume().catch(() => undefined);
+  master?.disconnect();
+  master = ac.createGain();
+  master.gain.value = 0.5;
+  const comp = ac.createDynamicsCompressor();
+  master.connect(comp).connect(ac.destination);
+  return true;
+}
+function osc(type, f, at, dur, vol, o = {}) {
+  const s = ac.createOscillator(), g = ac.createGain();
+  s.type = type; s.frequency.setValueAtTime(f, at);
+  if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, at + (o.slide ?? dur));
+  if (o.detune) s.detune.value = o.detune;
+  const atk = o.atk ?? 0.005;
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + atk);
+  if (o.hold) g.gain.setValueAtTime(vol, at + dur - (o.rel ?? 0.05));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  let node = s;
+  if (o.lp) { const f2 = ac.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = o.lp; node.connect(f2); node = f2; }
+  node.connect(g).connect(o.out ?? master);
+  s.start(at); s.stop(at + dur + 0.05);
+  return s;
+}
+function nz(at, dur, vol, type, f, q = 1, o = {}) {
+  const s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  fl.type = type; fl.frequency.setValueAtTime(f, at); fl.Q.value = q;
+  if (o.to) fl.frequency.exponentialRampToValueAtTime(o.to, at + dur);
+  g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + (o.atk ?? 0.003));
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  s.connect(fl).connect(g).connect(o.out ?? master);
+  s.start(at, Math.random()); s.stop(at + dur + 0.05);
+}
+const hz = (semi) => 523.25 * 2 ** (semi / 12); // 0 = C5
+
+function scoreAct1(T) {
+  // dron: dwie piły i sinus w basie, przez dolnoprzepustowy filtr; urywa się na zgrzycie płyty
+  const bus = ac.createGain(), lp = ac.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(180, T); lp.frequency.linearRampToValueAtTime(700, T + 11.5);
+  bus.gain.setValueAtTime(0.0001, T); bus.gain.exponentialRampToValueAtTime(0.5, T + 3);
+  bus.gain.setValueAtTime(0.6, T + 11.75); bus.gain.linearRampToValueAtTime(0.0001, T + 11.82);
+  lp.connect(bus).connect(master);
+  for (const [f, dt] of [[55, 0], [55, 9], [82.4, -6], [65.4, 4]]) {
+    const s = ac.createOscillator(); s.type = 'sawtooth'; s.frequency.value = f; s.detune.value = dt;
+    const g = ac.createGain(); g.gain.value = 0.18; s.connect(g).connect(lp); s.start(T); s.stop(T + 11.85);
+  }
+  const sub = ac.createOscillator(); sub.frequency.value = 41.2; const sg = ac.createGain(); sg.gain.value = 0.35;
+  sub.connect(sg).connect(bus); sub.start(T); sub.stop(T + 11.85);
+  // bębny: głębokie „bum” (sinus z opadającą wysokością) + tąpnięcie szumu
+  for (const at of [0.6, 3.2, 5.6, 8.2, 9.6, 10.5, 11.0, 11.3, 11.5]) {
+    const big = at < 9;
+    osc('sine', big ? 72 : 90, T + at, big ? 1.6 : 0.7, big ? 0.9 : 0.7, { to: 32, slide: 0.6 });
+    nz(T + at, big ? 0.5 : 0.25, 0.35, 'lowpass', 400, 0.7);
+  }
+  // terkot projektora: 18 trzasków na sekundę, nieregularne, plus trzaski taśmy
+  const r = rng(3);
+  for (let at = 0.05; at < 11.8; at += 1 / 18 + (r() - 0.5) * 0.008) nz(T + at, 0.018, 0.06 + r() * 0.03, 'bandpass', 2200 + r() * 1200, 3);
+  for (let i = 0; i < 40; i++) nz(T + r() * 11.7, 0.008, 0.15 + r() * 0.2, 'highpass', 3000, 0.7);
+  // zgrzyt płyty (11,8 s): szum w pasmie i piła przeciągnięte w górę-dół, potem cisza do 12,4 s
+  const sc = T + 11.8;
+  for (const [a, b, d] of [[400, 2400, 0.09], [2400, 300, 0.12], [300, 3200, 0.1]]) {
+    const at = sc + (a === 400 ? 0 : a === 2400 ? 0.09 : 0.21);
+    nz(at, d, 0.8, 'bandpass', a, 6, { to: b, atk: 0.002 });
+    osc('sawtooth', a / 4, at, d, 0.18, { to: b / 4 });
+  }
+}
+
+function scoreAct2(T) {
+  const t0 = T + T2;
+  const CH = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]]; // C a F G
+  // melodia: 8 ósemek na takt (null = pauza); drugie 4 takty z wariacją, ostatni takt – przejście
+  const MEL = [
+    [12, null, 7, 9, 7, 4, null, 0], [9, null, 7, 4, 7, 9, 12, null], [12, 14, 12, 9, 5, null, 9, 12], [14, null, 11, 7, 11, 14, 19, null],
+    [19, null, 16, 19, 16, 12, null, 12], [16, null, 12, 9, 12, 16, 21, null], [21, 19, 17, 14, 17, null, 12, 17], [19, 19, 19, null, 14, 17, 19, 23],
+    [24, null, 19, 16, 12, 16, 19, 24], [24, 24, 24, 24, 26, 26, 26, 26],
+  ];
+  const lead = ac.createGain(); lead.gain.value = 0.22; lead.connect(master);
+  const echo = ac.createDelay(); echo.delayTime.value = BEAT * 0.75; const eg = ac.createGain(); eg.gain.value = 0.25;
+  lead.connect(echo).connect(eg).connect(master);
+  const bars = 10;
+  for (let b = 0; b < bars; b++) {
+    const bt = t0 + b * BAR, ch = CH[b % 4], last = b === bars - 1, fill = b === 9;
+    const mel = MEL[b];
+    mel.forEach((s, i) => { if (s !== null && bt + i * 0.2 < T + 28) osc('square', hz(s), bt + i * 0.2, 0.18, 0.9, { out: lead, hold: true, rel: 0.03 }); });
+    for (let i = 0; i < 8; i++) {
+      const at = bt + i * 0.2;
+      if (at >= T + 28) break;
+      // bas: oktawy na ósemkach
+      osc('triangle', hz(ch[0] - 24 + (i % 2 ? 12 : 0)), at, 0.18, 0.55, { hold: true });
+      // akordy na słabe części
+      if (i % 2 === 1 && !fill) for (const s of ch) osc('square', hz(s - 12), at, 0.09, 0.05);
+      // perkusja: stopa na ćwierćnutach, werbel na 2 i 4, hi-hat na ósemkach
+      if (i % 2 === 0 && !fill) kick(at);
+      if ((i === 2 || i === 6) && !fill) snare(at);
+      nz(at, 0.04, i % 2 ? 0.12 : 0.07, 'highpass', 7000, 0.7);
+      if (fill) { snare(at); snare(at + 0.1); kick(at); }
+    }
+    if (b === 4) { nz(bt, 1.6, 0.4, 'highpass', 5000, 0.5); osc('square', hz(0) / 4, bt, 0.6, 0.5, { to: hz(0) / 8 }); } // NORMĘ!: talerz + uderzenie
+    if (b === 3) nz(bt + 0.4, 1.2, 0.25, 'bandpass', 400, 2, { to: 6000, atk: 1.1 }); // narastający szum przed NORMĄ
+    void last;
+  }
+  // finał (28 s): akord C-dur, talerz, długi bas
+  const F = T + 28;
+  for (const s of [0, 4, 7, 12, 16]) osc('square', hz(s), F, 1.8, 0.07, { hold: false });
+  osc('triangle', hz(-24), F, 2, 0.6);
+  kick(F); nz(F, 2.2, 0.35, 'highpass', 5000, 0.5);
+  // pikselowy „pling” przy logo
+  [24, 28, 31, 36].forEach((s, i) => osc('square', hz(s), F + 0.3 + i * 0.07, 0.12, 0.08));
+}
+function kick(at) { osc('sine', 150, at, 0.22, 0.9, { to: 40, slide: 0.12 }); }
+function snare(at) { nz(at, 0.14, 0.45, 'bandpass', 1800, 0.8); osc('triangle', 220, at, 0.08, 0.3, { to: 140 }); }
+
+// ------------------------------------------------------------------ sterowanie: start, R, pętla
+let t0Audio = 0, t0Perf = 0, raf = 0, useAudioClock = false;
+function now() { return useAudioClock && ac ? ac.currentTime - t0Audio : (performance.now() - t0Perf) / 1000; }
+function play(withSound) {
+  state.started = true; state.done = false;
+  startEl.hidden = true; hintEl.hidden = true;
+  useAudioClock = false;
+  if (withSound && audioInit()) {
+    t0Audio = ac.currentTime + 0.12;
+    try { scoreAct1(t0Audio); scoreAct2(t0Audio); useAudioClock = true; } catch (e) { console.warn('dźwięk niedostępny', e); }
+  }
+  t0Perf = performance.now() + 120;
+  cancelAnimationFrame(raf);
+  const loop = () => {
+    const t = Math.max(0, now());
+    state.t = t;
+    render(Math.min(t, END + 2));
+    if (t > END && !state.done) { state.done = true; hintEl.hidden = false; }
+    raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+const ready = Promise.all([
+  ...Object.entries(FILES).map(([k, f]) => loadImg(k, f)),
+  document.fonts.load('40px "Jersey 10"'), document.fonts.load('40px "Pixelify Sans"'),
+]).catch(() => undefined);
+
+startEl.addEventListener('click', () => { void ready.then(() => play(true)); });
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !state.started) { e.preventDefault(); void ready.then(() => play(true)); }
+  else if (e.key.toLowerCase() === 'r') { void ready.then(() => play(true)); }
+});
+void ready.then(() => {
+  if (Q.has('t')) { startEl.hidden = true; render(Number(Q.get('t')) || 0); state.frozen = true; }
+  else if (Q.has('nagranie')) play(false);
+  else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
+  state.ready = true;
+});
+</script>
+</body>
+</html>
