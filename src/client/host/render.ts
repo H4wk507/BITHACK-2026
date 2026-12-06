@@ -97,6 +97,35 @@ export interface Renderer {
   draw(now: number, state: HostState | null): void;
 }
 
+/** Pasek nad budynkiem (piksele urządzenia). u = piksel planszy, fillW = szerokość wypełnienia, pulse = krycie poświaty. */
+interface ObjBar { x: number; y: number; w: number; h: number; u: number; frac: number; fillW: number; fill: string; flame: boolean; pulse: number }
+interface BarTone { hi: string; lo: string }
+const BAR_LINE = '#140D06'; // obrys – jak --ink w pixel.css
+const BAR_TRACK = '#2a1c0e';
+// Płomyk 5×7 pikseli planszy: O = płomień (kolor paska), C = rdzeń (jaśniejszy); obrys = pola wokół (8-sąsiedztwo).
+const FLAME = ['..O..', '.OO..', '.OOO.', 'OOCOO', 'OCCCO', 'OCCCO', '.OOO.'];
+const flameCells = (want: (ch: string) => boolean): [number, number][] => {
+  const out: [number, number][] = [];
+  for (let y = -1; y <= FLAME.length; y++) for (let x = -1; x <= 5; x++) if (want(FLAME[y]?.[x] ?? '.')) out.push([x, y]);
+  return out;
+};
+const isFlame = (x: number, y: number): boolean => (FLAME[y]?.[x] ?? '.') !== '.';
+const FLAME_OUTER = flameCells((c) => c === 'O');
+const FLAME_CORE = flameCells((c) => c === 'C');
+const FLAME_LINE: [number, number][] = [];
+for (let y = -1; y <= FLAME.length; y++) for (let x = -1; x <= 5; x++) {
+  if (!isFlame(x, y) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => isFlame(x + dx, y + dy)))) FLAME_LINE.push([x, y]);
+}
+
+/** Mieszanka dwóch kolorów #rrggbb (a → b o t). Kolor spoza formatu = bez zmian. */
+function mixHex(a: string, b: string, t: number): string {
+  const pa = /^#([0-9a-f]{6})$/i.exec(a), pb = /^#([0-9a-f]{6})$/i.exec(b);
+  if (!pa?.[1] || !pb?.[1]) return a;
+  const na = parseInt(pa[1], 16), nb = parseInt(pb[1], 16);
+  const ch = (sh: number): number => Math.round(((na >> sh) & 255) * (1 - t) + ((nb >> sh) & 255) * t);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
 /** Kolor dachu daczy, której nikt nie zajął (stonowany szary z palety). */
 const UNOWNED_TINT = '#6B6F78';
 
@@ -117,13 +146,17 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   const badges: Badge[] = []; // plakietki nad głowami z bieżącej klatki – rysowane na końcu, nad obiektami
   const labels: Label[] = []; // napisy z bieżącej klatki – rozkładane bez nakładania i rysowane po sprite'ach
   const placed: LabelRect[] = [];
-  const objBars: { x: number; y: number; w: number; h: number; frac: number; fill: string }[] = [];
+  // Paski nad budynkami z bieżącej klatki: pula obiektów (bez alokacji na klatkę), nBars = ile użytych.
+  const objBars: ObjBar[] = [];
+  let nBars = 0;
+  const barTones = new Map<string, BarTone>(); // kolor z serwera → odcienie paska (jasny wierzch, ciemny spód), liczone raz
   const weather = createWeatherFx();
   // Testy e2e: rysowana pozycja elfów (pola mapy, ułamkowe w trakcie kroku) – liczona tylko na żądanie testu.
   Object.assign(window, {
     __normaLabels: placed,
     __normaFrames: frames,
     __normaChips: chips,
+    __normaBars: () => objBars.slice(0, nBars).map((b) => ({ ...b })),
     __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: a.dur > 0 && !a.slide && performance.now() < a.t0 + a.dur })),
   });
   let map: MapData | null = null;
@@ -265,9 +298,11 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
    */
   function drawLabels(): void {
     placed.length = 0;
-    for (const b of objBars) {
-      bar(b.x, b.y, b.w, b.h, b.frac, b.fill);
-      placed.push({ kind: 'pasek', text: '', x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 });
+    for (let i = 0; i < nBars; i++) {
+      const b = objBars[i]!;
+      drawObjBar(b);
+      const o = b.u; // obrys + cień (u w prawo i w dół)
+      placed.push({ kind: 'pasek', text: '', x: b.x - o - (b.flame ? 8 * b.u : 0), y: b.y - o - (b.flame ? 3 * b.u : 0), w: b.w + 2 * o + b.u + (b.flame ? 8 * b.u : 0), h: b.h + 2 * o + b.u + (b.flame ? 3 * b.u : 0) });
     }
     const order: LabelRect['kind'][] = ['budynek', 'wlasciciel', 'nick'];
     for (const kind of order) for (const l of labels) {
@@ -298,9 +333,57 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   }
 
   function bar(x: number, y: number, w: number, h: number, frac: number, fill: string): void {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y, w + 4, h + 4); // twardy cień jak na paskach nad budynkami
     ctx.fillStyle = '#140D06'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = '#2a1c0e'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = fill; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
+  }
+
+  function tone(fill: string): BarTone {
+    let t = barTones.get(fill);
+    if (!t) { t = { hi: mixHex(fill, '#ffffff', 0.45), lo: mixHex(fill, '#000000', 0.35) }; barTones.set(fill, t); }
+    return t;
+  }
+
+  /**
+   * Pasek nad budynkiem w stylu pikselowym (jak ramki HUD-u): twardy cień w prawo-dół, ciemny obrys, wklęsły tor,
+   * wypełnienie z pasami (jasny wierzch, ciemny spód), kreski co 25% i – dla ciepła – płomyk z lewej.
+   * Wszystko w pikselach planszy (u), wyrównane do całych pikseli urządzenia. Niskie ciepło (≤ 25%) pulsuje
+   * poświatą wokół obrysu; przy prefers-reduced-motion poświata stoi (stała, bez pulsu).
+   */
+  function drawObjBar(b: ObjBar): void {
+    const { x, y, w, h, u } = b;
+    const t = tone(b.fill);
+    if (b.pulse > 0) {
+      ctx.globalAlpha = b.pulse;
+      ctx.fillStyle = b.fill; ctx.fillRect(x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y, w + 2 * u, h + 2 * u); // cień: obrys przesunięty o u w prawo i w dół
+    ctx.fillStyle = BAR_LINE; ctx.fillRect(x - u, y - u, w + 2 * u, h + 2 * u);
+    ctx.fillStyle = BAR_TRACK; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = BAR_LINE; ctx.fillRect(x, y, w, u); // wklęsły tor: ciemny wierzch
+    if (b.fillW > 0) {
+      ctx.fillStyle = b.fill; ctx.fillRect(x, y, b.fillW, h);
+      ctx.fillStyle = t.hi; ctx.fillRect(x, y, b.fillW, u);
+      ctx.fillStyle = t.lo; ctx.fillRect(x, y + h - u, b.fillW, u);
+      if (b.fillW > u) { ctx.fillStyle = t.hi; ctx.fillRect(x + b.fillW - u, y + u, u, h - 2 * u); } // jasna krawędź czoła
+    }
+    ctx.fillStyle = 'rgba(20,13,6,0.6)';
+    for (let q = 1; q < 4; q++) ctx.fillRect(x + Math.round((w * q) / 4 / u) * u, y + u, u, h - 2 * u);
+    if (b.flame) drawFlame(x - 8 * u, y + h - 7 * u, u, b.fill, t.hi);
+  }
+
+  /** Płomyk 5×7 pikseli planszy z obrysem: zewnętrzny w kolorze paska, rdzeń jaśniejszy. */
+  function drawFlame(x: number, y: number, u: number, outer: string, core: string): void {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    for (const [rx, ry] of FLAME_LINE) ctx.fillRect(x + (rx + 1) * u, y + (ry + 1) * u, u, u);
+    ctx.fillStyle = BAR_LINE;
+    for (const [rx, ry] of FLAME_LINE) ctx.fillRect(x + rx * u, y + ry * u, u, u);
+    ctx.fillStyle = outer;
+    for (const [rx, ry] of FLAME_OUTER) ctx.fillRect(x + rx * u, y + ry * u, u, u);
+    ctx.fillStyle = core;
+    for (const [rx, ry] of FLAME_CORE) ctx.fillRect(x + rx * u, y + ry * u, u, u);
   }
 
   function drawGround(m: MapData): void {
@@ -338,7 +421,18 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     let below = by + L.th * 0.9;
     if (label) { labels.push({ kind: 'budynek', str: label, x: (cx + bx) / 2, y: below, size: 5.5, color: '#FFD89B', dirs: BUILDING_DIRS, alpha: 1 }); below += 9 * k; }
     if (owner) labels.push({ kind: 'wlasciciel', str: owner.nick, x: (cx + bx) / 2, y: below, size: 5, color: COLORS[owner.color].hex, dirs: BUILDING_DIRS, alpha: 1 });
-    if (ov?.bar) objBars.push({ x: cx - 20 * k, y: top - 8 * k, w: 40 * k, h: 5 * k, frac: ov.bar.value / ov.bar.max, fill: ov.bar.color });
+    if (ov?.bar) {
+      const u = badgeUnit(k), w = 40 * u, h = 5 * u;
+      const frac = Math.max(0, Math.min(1, ov.bar.value / ov.bar.max));
+      const heat = o.type === 'kotlownia';
+      // Puls niskiego ciepła: poświata 0,15–0,45 (okres 1,2 s); reduced motion = stała 0,3.
+      const pulse = heat && frac <= 0.25 ? (reduced.matches ? 0.3 : 0.3 + 0.15 * Math.sin((frameNow / 1200) * Math.PI * 2)) : 0;
+      let b = objBars[nBars];
+      if (!b) { b = { x: 0, y: 0, w: 0, h: 0, u: 1, frac: 0, fillW: 0, fill: '', flame: false, pulse: 0 }; objBars.push(b); }
+      nBars++;
+      b.x = Math.round(cx - w / 2 + (heat ? 4 * u : 0)); b.y = Math.round(top - 9 * u); b.w = w; b.h = h; b.u = u;
+      b.frac = frac; b.fillW = Math.round((w * frac) / u) * u; b.fill = ov.bar.color; b.flame = heat; b.pulse = pulse;
+    }
     if (ov?.badge) labels.push({ kind: 'budynek', str: ov.badge, x: cx, y: top - 12 * k, size: 5, color: '#9fd3ff', dirs: NICK_DIRS, alpha: 1 });
     if (ov?.pile && ov.pile.count > 0) {
       const ps = sprite(ov.pile.sprite);
@@ -547,7 +641,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     badges.length = 0;
     chips.n = 0; chips.t = now;
     labels.length = 0;
-    objBars.length = 0;
+    nBars = 0;
     for (const it of items) it.f();
     drawLabels();
     for (const b of badges) drawBusyBadge(b, now);
