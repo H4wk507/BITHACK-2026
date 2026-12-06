@@ -32,7 +32,7 @@ Strona dla grafików (tylko z komputera, na którym działa serwer – jak `/adm
 | dacza (dach magenta) | `objects/dacza.png` | 32×40 | 16,32 |
 | zaspa | `objects/zaspa.png` | 32×24 | 16,16 |
 | elf (magenta = kolor gracza) | `chars/elf.png` | 16×24 | 8,23 (stopy) |
-| przedmiot nad głową | `items/coal.png`, `items/gift.png` | 8×8 | 4,8 |
+| przedmiot nad głową (izometryczna bryłka) | `items/gift.png`, `items/coal.png` | 14×14 | 7,13 / 7,12 (dolny róg) |
 | ikona (HUD, telefon, pogoda) | `icons/*.png` | 16×16 | 8,8 |
 
 `stos_0` … `stos_3` = etapy stosu (pusty → pełny). Wersje `_piec`/`_tasma`/`_kilof` = budynek po ulepszeniu, `_awaria` = zepsuty.
