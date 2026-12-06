@@ -1,5 +1,6 @@
 // Testy e2e w prawdziwej przeglądarce (Playwright): ekran gry + telefony, minigierki z rejestru.
-// Uruchom: npm run e2e   (pierwszy raz: npx playwright install chromium)
+// Uruchom: npm run e2e   (pierwszy raz: npx playwright install chromium firefox webkit)
+// Chromium uruchamia wszystkie testy; Firefox i WebKit (silnik Safari) – testy na kilku silnikach (e2e/przegladarki.spec.ts).
 // Wyniki dla człowieka i agenta: test-results/zrzuty/*.png (zrzuty ekranów), playwright-report/ (raport HTML).
 import net from 'node:net';
 import { defineConfig, devices } from '@playwright/test';
@@ -15,6 +16,8 @@ if (!process.env.E2E_PORT) {
   }));
 }
 export const E2E_PORT = Number(process.env.E2E_PORT);
+/** Testy uruchamiane na każdym silniku (Firefox, WebKit); porównanie obok siebie (przegladarki-porownanie) sam otwiera silniki. */
+const CROSS_ENGINE = /przegladarki\.spec\.ts$/;
 
 export default defineConfig({
   testDir: 'e2e',
@@ -30,7 +33,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 } } },
+    // Te same testy ścieżki gracza na innych silnikach (decyzja: docs/decisions/tech/2026-12-06-e2e-na-trzech-silnikach.md).
+    { name: 'firefox', testMatch: CROSS_ENGINE, use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 720 } } },
+    { name: 'webkit', testMatch: CROSS_ENGINE, use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 720 } } },
+  ],
   webServer: {
     command: 'npm run build --silent && node --import tsx src/server/main.ts --lan',
     url: `http://127.0.0.1:${E2E_PORT}/health`,

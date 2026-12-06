@@ -126,7 +126,7 @@ i hooki Claude Code (`.claude/settings.json`: typy po każdej edycji, `verify.sh
 
 Kroki idą wszystkie, a na końcu jest podsumowanie; pełne wyjście każdego kroku: `logs/verify-<krok>.log`.
 Gdy smoke padnie – kontekst (stan gry, ekrany telefonów, ostatnie zdarzenia) jest w `logs/smoke-report.json`;
-gdy e2e – zrzuty w `test-results/zrzuty/`, ślad w `npx playwright show-report`. Pierwszy raz: `npx playwright install chromium`.
+gdy e2e – zrzuty w `test-results/zrzuty/`, ślad w `npx playwright show-report`. Pierwszy raz: `npx playwright install chromium firefox webkit`.
 Jeśli coś nie przechodzi – napraw, nie obchodź. Zielona weryfikacja ≠ dobra gra: na koniec
 powiedz człowiekowi, co konkretnie ma sprawdzić, grając (np. „ekran gry + 2 telefony, wejdź do kopalni”).
 
