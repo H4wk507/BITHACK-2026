@@ -1,10 +1,10 @@
-// Mapa: wczytanie z walidacją (schemat zod + osiągalność) i miejsce na generator losowych map.
+// Mapa: wczytanie z walidacją (schemat zod + osiągalność) i generator losowych map (szablony układu w mapgen.ts).
 import fs from 'node:fs';
 import { MapDataSchema, BLOCKING_GROUND, type MapData } from '../../shared/map.ts';
 import { DIRS } from '../../shared/constants.ts';
 import { isStationType } from './ids.ts';
 import { createRng, tileKey, type Rng } from './util.ts';
-import { tryGenerateMap } from './mapgen.ts';
+import { mapTemplate, tryGenerateMap, type MapTemplate } from './mapgen.ts';
 
 /** Ile prób generatora, zanim oddamy mapę zapasową. */
 export const MAX_GEN_ATTEMPTS = 50;
@@ -52,12 +52,14 @@ export function checkReachability(map: MapData): string[] {
 /**
  * Losowa mapa partii (generator w mapgen.ts). Ten sam seed = ta sama mapa. Każdy kandydat musi przejść schemat zod
  * i checkReachability – także po odwilży (cały lód jeziora jako przerębel). Po MAX_GEN_ATTEMPTS nieudanych próbach
- * zwraca mapę zapasową. `attempt` podmieniają tylko testy.
+ * zwraca mapę zapasową. Szablon układu (mapTemplate) zależy tylko od seeda – ponowienia go nie zmieniają.
+ * `attempt` podmieniają tylko testy.
  */
-export function generateMap(seed: number, fallback: MapData, attempt: (rng: Rng) => unknown = tryGenerateMap): MapData {
+export function generateMap(seed: number, fallback: MapData, attempt: (rng: Rng, template: MapTemplate) => unknown = tryGenerateMap): MapData {
   const rng = createRng(seed);
+  const template = mapTemplate(seed);
   for (let i = 0; i < MAX_GEN_ATTEMPTS; i++) {
-    const r = MapDataSchema.safeParse(attempt(rng));
+    const r = MapDataSchema.safeParse(attempt(rng, template));
     if (!r.success) continue;
     const thawed = { ...r.data, ground: r.data.ground.map((row) => row.replaceAll('_', '~')) };
     if (checkReachability(r.data).length === 0 && checkReachability(thawed).length === 0) return r.data;
