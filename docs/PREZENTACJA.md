@@ -7,7 +7,7 @@ zgodność z tematem 10, potencjał rozwoju 5. Plan pod nie: najwięcej czasu na
 > Pokazujemy tylko to, co jest w `main` w dniu oddania. Rzeczy oznaczone w README jako „w trakcie” albo pomijamy,
 > albo mówimy o nich w części „Co dalej”. Przed pokazem zaktualizuj tabelę „Stan prac” w README.
 
-**Teaser: http://localhost:8788/teaser (z dźwiękiem)** – 30 s na wejście albo w przerwie: kliknąć w stronę (gest = dźwięk), `F11` pełny ekran,
+**Teaser: http://localhost:8788/teaser (z dźwiękiem)** – 40 s na wejście albo w przerwie: kliknąć w stronę (gest = dźwięk), `F11` pełny ekran,
 `R` = od nowa, `?lagodnie` = łagodniejsza wersja napisów. Nagranie bez dźwięku (zapas, gdy laptop nie gra):
 [`docs/media/teaser.webm`](media/teaser.webm), plakat [`docs/media/teaser.png`](media/teaser.png).
 
@@ -66,7 +66,7 @@ Pliki w `docs/media/` (README już ma na nie odnośniki). Nagrywać na mapie z w
 | [x] | `docs/media/minigierki.gif` | 3 minigierki kopalni po kolei (lampy, szyb, wagonik) | slajd, README |
 | [x] | `docs/media/werdykt.png` | wynik głosowania na TV + telefon głosującego | slajd tematu |
 | [x] | `docs/media/wigilia.png` | ekran końca: ranking i ujawnione worki | slajd, README |
-| [x] | `docs/media/teaser.webm`, `teaser.png` | 30 s zwiastun (nagranie bez dźwięku, `npx tsx tools/teaser-video.ts`) + plakat; z dźwiękiem: `/teaser` | przed pokazem, README |
+| [x] | `docs/media/teaser.webm`, `teaser.png` | 40 s zwiastun (nagranie bez dźwięku, `npx tsx tools/teaser-video.ts`) + plakat; z dźwiękiem: `/teaser` | przed pokazem, README |
 | [x] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
 | [ ] | `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |
 | [x] | `docs/media/wieczor.png` | TV wieczorem: wynik dnia, karty pogody, licznik głosów | slajd tematu, README |
