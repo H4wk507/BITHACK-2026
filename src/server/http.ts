@@ -1,5 +1,5 @@
 // HTTP: strony (public/), zbudowany JS klientów (public/build/), /health, zapasowe logi z przeglądarek (/log),
-// panel /admin (tylko lokalnie) i /debug/* (tylko lokalnie).
+// panel /admin (tylko lokalnie), podgląd grafik /podglad (tylko lokalnie) i /debug/* (tylko lokalnie).
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -45,6 +45,21 @@ export function createHttpServer(deps: { game: () => Game; hub: () => Hub; match
     req.on('error', (e) => cb(e, ''));
   }
 
+  /** Czas ostatniej zmiany każdego PNG i JSON-a w public/assets (/podglad odświeża się po zapisie w LibreSprite). Kilkadziesiąt plików – stat na żądanie. */
+  function assetTimes(): Record<string, number> {
+    const root = path.join(config.publicDir, 'assets');
+    const out: Record<string, number> = {};
+    const walk = (dir: string): void => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const abs = path.join(dir, e.name);
+        if (e.isDirectory()) walk(abs);
+        else if (/\.(png|json)$/.test(e.name)) out[path.relative(root, abs).split(path.sep).join('/')] = Math.round(fs.statSync(abs).mtimeMs);
+      }
+    };
+    walk(root);
+    return out;
+  }
+
   /** Komendy admina tylko z panelu: JSON + Origin z localhost (chroni przed obcą stroną otwartą w przeglądarce). */
   function adminRequestOk(req: IncomingMessage): string | null {
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return 'wymagany Content-Type: application/json';
@@ -76,6 +91,13 @@ export function createHttpServer(deps: { game: () => Game; hub: () => Hub; match
       if (pathname === '/health') return json(res, 200, { ok: true, ...deps.hub().counts() });
       if (pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
 
+      // Podgląd grafik dla grafików (strona public/podglad.html): bez gry, tylko lokalnie – jak panel admina.
+      if (pathname === '/podglad' || pathname.startsWith('/podglad/')) {
+        if (!isLocalRequest(req)) return send(res, 403, 'tylko lokalnie');
+        if (pathname === '/podglad') return serveFile(res, 'podglad.html');
+        if (pathname === '/podglad/zmiany') return json(res, 200, { files: assetTimes() });
+        return send(res, 404, '404');
+      }
       if (pathname.startsWith('/admin') || pathname.startsWith('/debug/')) {
         if (!isLocalRequest(req)) return send(res, 403, 'tylko lokalnie');
         if (pathname === '/admin') return serveFile(res, 'admin.html');
