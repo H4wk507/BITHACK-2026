@@ -3,7 +3,7 @@
 # i na końcu podsumowuje, co padło – żeby człowiek i agent od razu widzieli cały obraz.
 #   tools/verify.sh           reguły, typy, testy logiki, smoke test przez sieć, e2e w przeglądarce
 #   tools/verify.sh --quick   reguły, typy, testy logiki (kilka sekund: do częstego sprawdzania w trakcie pracy)
-# Działa też w Git Bash na Windowsie. Wymaga: Node.js >= 20.6, `npm install`, do e2e: `npx playwright install chromium`.
+# Działa też w Git Bash na Windowsie. Wymaga: Node.js >= 20.6, `npm install`, do e2e: `npx playwright install chromium firefox webkit`.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
