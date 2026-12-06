@@ -12,7 +12,7 @@ const i = process.argv.indexOf('--url');
 const BASE = (i >= 0 ? process.argv[i + 1] : undefined) ?? 'http://localhost:8788';
 const POSTER_T = 13.9; // „KTO … NAJWIĘCEJ?” nad planszą
 const SIZE = { width: 1280, height: 720 };
-// Playwright liczy bitrate z rozmiaru i kl./s (1280×720 przy 25 kl./s ≈ 2,6 Mb/s); 16 kl./s mieści ~52 s w 10 MB.
+// Playwright liczy bitrate z rozmiaru i kl./s (1280×720 przy 25 kl./s ≈ 2,6 Mb/s); 16 kl./s mieści ~56 s w 10 MB.
 const FPS = 16;
 
 const browser = await chromium.launch();
@@ -23,7 +23,7 @@ try {
   await page.goto(`${BASE}/teaser?nagranie`);
   await page.waitForFunction(() => {
     const s = (globalThis as unknown as { __teaser?: { t: number } }).__teaser;
-    return !!s && s.t > 52.6;
+    return !!s && s.t > 55.8;
   }, undefined, { timeout: 60_000, polling: 200 });
   const video = page.video();
   await ctx.close();
