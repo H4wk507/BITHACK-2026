@@ -25,16 +25,17 @@ Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wie
 | `joined` | `nick`, `color`, `role` | profil przyjęty |
 | `screen` | `screen: { header, body }` | co pokazać; `body.kind`: `dpad` · `choice` · `card` · `minigame` (wysyłane tylko przy zmianie) |
 | `bump` / `buzz` | `reason` / `ms` | wibracja |
-| `error` · `full` · `reset` · `ping` | | jak nazwa |
+| `error` · `full` · `reset` · `ping` | | jak nazwa; `error` z `code: 'kicked'` = prowadzący wyrzucił gracza z lobby (zaraz po nim `lobby`, telefon wraca do profilu) |
 
 ## Ekran gry ↔ serwer
 
 Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`), `shot`.
+`kick` wysyła TV po kliknięciu gracza na liście w lobby i potwierdzeniu „Wyrzucić NICK?”; działa tylko w lobby (tak samo jak `kick` z `/admin`).
 
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
 | `world` | połączenie, start partii, zmiana mapy | `map`, `maxElves`, `seed` |
-| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów), `spectators`, `overlays`, `dynamicTiles`, `toasts`, `weatherFx`, `stats` |
+| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów), `spectators`, `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
 | `qr` | zmiana adresu | `url`, `svg`, `lanUrl`, `tunnel` |
 | `problem(s)` | ostrzeżenia i błędy | panel debug |
 | `snap` | `GET /debug/snapshot` | ekran gry odsyła `shot` |
@@ -45,3 +46,18 @@ Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_c
 `POST /admin/cmd` (wymagany `Content-Type: application/json`, Origin tylko localhost), schemat `AdminCmdSchema`:
 `start`, `skip`, `pause`, `resume`, `lobby`, `reset`, `kick_disconnected`, `kick {pid}` (tylko lobby; telefon dostaje `error` `kicked` + `lobby`), `add_bot`, `remove_bots`, `new_map {seed?}`,
 `teleport {pid, x, y}`, `score {pid, delta}`, `speed {value}`.
+
+## Ikony w tekstach: tokeny `[[id]]`
+
+Gra nie używa emoji. Każdy tekst od serwera (nagłówek i ekrany telefonu, HUD, panele, komunikaty radia, plakietki, `badge` nad elfem)
+może zawierać token ikony `[[id]]`, np. `[[pogoda_mroz]] MRÓZ`. Lista id, `icon(id)` do składania tekstów i `splitIcons` / `stripIcons`:
+`src/shared/icons.ts`. Klient zamienia token na pikselową ikonę: w HTML `appendIconText` / `setIconText` z `src/client/common/icons.ts`
+(`<i class="px-ico px-ico--<id>">`, styl w `public/assets/ui/pixel.css`, nigdy `innerHTML`), na canvasie sprite `icon.<id>` z `manifest.json`.
+Nieznany token zostaje zwykłym tekstem. Nowa ikona: id w `ICON_IDS` (obszar `rdzen`) + `public/assets/icons/<id>.png` (16×16).
+
+## Nowa wersja klientów: `version.json`
+
+`tools/build-client.ts` po każdej budowie zapisuje `public/build/version.json` (`{ "id": "<czas budowy>" }`). `src/client/common/net.ts`
+pobiera id przy starcie strony i przy każdym powrocie połączenia; inne id = `location.reload()` (TV i telefony dostają nowy JS
+po restarcie serwera, telefon wraca do partii dzięki tokenowi w `sessionStorage`). Brak pliku albo sieci = brak przeładowania.
+Decyzja: `docs/decisions/tech/2026-12-06-przeladowanie-po-nowej-budowie.md`.

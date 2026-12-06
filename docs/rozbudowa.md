@@ -43,7 +43,9 @@ W `action` wołasz `g.startMinigame(p, obj, '<id minigierki>', poziom)`. Telefon
    Automatycznie: `npm run e2e` – `e2e/minigierki.spec.ts` sprawdza każdą minigierkę z rejestru (błędy, chaos tapnięć, rozmiar
    przycisków, sprzątanie timerów); zrzut: `test-results/zrzuty/minigierka-<id>-poziom1.png`.
 
-Zasady: 3–5 s, jeden gest, duże elementy, Pointer Events, losowość tylko z `ctx.rng()`, sprzątanie timerów w funkcji zwrotnej.
+Zasady: 3–5 s, jeden gest, duże elementy (≥ 64 px, tekst ≥ 14 px, mieści się od 320×568 w pionie i w poziomie), Pointer Events,
+losowość tylko z `ctx.rng()`, sprzątanie timerów w funkcji zwrotnej. Wygląd pikselowy: tokeny z `public/assets/ui/pixel.css`
+(z wartościami zapasowymi), bez emoji – ikona to `<i class="px-ico px-ico--<id>">` (wzór: `minigames/szyb.ts`).
 
 ## Nowa faza (np. `wieczor`)
 
@@ -55,3 +57,9 @@ Zasady: 3–5 s, jeden gest, duże elementy, Pointer Events, losowość tylko z 
 
 Moduł w `src/server/game/` (np. `weather.ts`) z funkcjami wołanymi z fazy (`enter`/`tick`). Losuj przez `g.rng` (seed partii = powtarzalność),
 efekty zapisuj w `g.vars`, komunikat przez `g.toast(…)`, zdarzenie przez `g.emit(…)`.
+Wzory: `weather.ts` (pogoda, wołana z `dzien.enter`) i `hazards.ts` (utrudnienia na szynie zdarzeń, `installHazards(g)`).
+
+## Teksty z ikonami
+
+Emoji są zakazane (`test/bez-emoji.test.ts`). W tekstach z serwera ikona to token: `` `${icon('kilof')} KOP` `` (`src/shared/icons.ts`),
+klient rysuje ją jako pikselowy obrazek. Nowa ikona: id w `ICON_IDS` (obszar `rdzen`) + `public/assets/icons/<id>.png` 16×16.

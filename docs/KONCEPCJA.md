@@ -10,7 +10,7 @@ do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo 
 
 ## Jak się gra
 
-- **Wspólny ekran (TV)** pokazuje losowo generowaną wioskę. **Telefony** to piloty: krzyżak, przycisk AKCJA, w kopalni minigierka.
+- **Wspólny ekran (TV)** pokazuje losowo generowaną wioskę. **Telefony** to piloty: joystick, przycisk AKCJA, w kopalni minigierka.
 - **Kopalnia** (minigierka na telefonie) → węgiel → **kotłownia** (ciepło) → **pakowalnia** sama wyrzuca prezenty → **stos** (plan) albo **twoja dacza** (twoje punkty).
 - **Cel dnia:** jeden pasek z dwiema kreskami: **plan** (poniżej = wszyscy przegrywają) i **ulepszenie** (nadwyżka = lepsza fabryka jutro).
 - **Wieczór:** głosowanie, kogo wydać. Wydany oddaje worek, głos na niewinnego kosztuje punkt.
