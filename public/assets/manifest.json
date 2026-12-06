@@ -43,8 +43,8 @@
     "tree": {
       "file": "objects/tree.png",
       "anchor": [
-        16,
-        44
+        24,
+        47
       ]
     },
     "zaspa": {
@@ -73,7 +73,7 @@
     "pakowalnia": {
       "file": "objects/pakowalnia.png",
       "anchor": [
-        32,
+        31,
         56
       ],
       "label": "PAKOWALNIA"
@@ -97,8 +97,8 @@
     "elf": {
       "file": "chars/elf.png",
       "anchor": [
-        8,
-        23
+        12,
+        22
       ],
       "tint": true
     },
