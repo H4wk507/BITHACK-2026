@@ -40,7 +40,7 @@ export const BALANCE = {
 
   // --- kotłownia (§4)
   heatMax: 100,
-  heatDecayPerSec: 1.0,
+  heatDecayPerSec: 1.5, // było 1.0 – playtest: za łatwo
   heatPerCoal: 20,
 
   // --- pakowalnia (§4)
