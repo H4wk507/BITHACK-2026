@@ -1,6 +1,6 @@
 // Zrzuty ekranu i GIF-y do README i prezentacji (docs/media/), automatycznie: prawdziwy serwer, ekran gry 1920×1080,
 // telefony w Playwright (iPhone 13 w pionie, iPhone 13 w poziomie, Pixel 7 jako Lud) + 2 boty, scenariusz jednej partii.
-// Uruchom: npm run build && npx tsx tools/media.ts   [--seed 11] [--maps 3,7,11,19] [--only mapy]
+// Uruchom: npm run build && npx tsx tools/media.ts   [--seed 11] [--maps 3,7,11,19] [--only mapy|gif|zestawy|reencode]
 // GIF-y: klatki to zrzuty ekranu, składane przez Pythona z Pillow (python3 -m pip install pillow); bez niego
 // próbujemy ffmpeg (WebM → GIF nie jest potrzebny, bo nie nagrywamy wideo), a w ostateczności img2webp (animowany WebP).
 // Gdy nic z tego nie ma, klatki zostają w logs/media-frames/<nazwa>/ i skrypt mówi, czego brakuje.
@@ -166,8 +166,10 @@ async function openPhone(browser: Browser, device: string, nick: string, colorId
   return ph;
 }
 
-const shotFile = (name: string): string => path.join(OUT, name);
+/** W trybie --only gif zrzuty PNG idą na bok (logs/media-frames), żeby nie podmieniać obejrzanych już plików w docs/media. */
+const shotFile = (name: string): string => path.join(ONLY === 'gif' && !/\.(gif|webp)$/.test(name) ? FRAMES : OUT, name);
 async function shot(page: Page, name: string): Promise<void> {
+  fs.mkdirSync(path.dirname(shotFile(name)), { recursive: true });
   await page.screenshot({ path: shotFile(name) });
   log('zrzut', name);
 }
@@ -212,10 +214,11 @@ async function compose(browser: Browser, name: string, items: { file: string; la
 // ------------------------------------------------------------------ animacje (klatki = zrzuty ekranu)
 class Recorder {
   private frames: string[] = [];
+  private times: number[] = [];
   private on = false;
   private loop: Promise<void> | null = null;
   private readonly dir: string;
-  constructor(private readonly page: Page, name: string, private readonly clip?: { x: number; y: number; width: number; height: number }, private readonly everyMs = 110) {
+  constructor(private readonly page: Page, name: string, private readonly clip?: { x: number; y: number; width: number; height: number }, private readonly everyMs = 110, private readonly css = false) {
     this.dir = path.join(FRAMES, name);
     fs.rmSync(this.dir, { recursive: true, force: true });
     fs.mkdirSync(this.dir, { recursive: true });
@@ -226,12 +229,22 @@ class Recorder {
       while (this.on) {
         const t0 = Date.now();
         const f = path.join(this.dir, `${String(this.frames.length).padStart(4, '0')}.png`);
-        await this.page.screenshot({ path: f, ...(this.clip ? { clip: this.clip } : {}) }).then(() => this.frames.push(f), () => undefined);
+        await this.page.screenshot({ path: f, ...(this.clip ? { clip: this.clip } : {}), ...(this.css ? { scale: 'css' as const } : {}) })
+          .then(() => { this.frames.push(f); this.times.push(Date.now()); }, () => undefined);
         await sleep(Math.max(0, this.everyMs - (Date.now() - t0)));
       }
     })();
   }
   async stop(): Promise<string[]> { this.on = false; await this.loop; return this.frames; }
+  /** Usuń klatki zrobione po chwili `t` (Date.now()). */
+  trimAfter(t: number): void {
+    while (this.frames.length > 1 && (this.times[this.times.length - 1] ?? 0) > t) { this.frames.pop(); this.times.pop(); }
+  }
+  /** Średni odstęp między klatkami (ms): zrzut 1080p trwa dłużej niż everyMs, a GIF ma iść w tempie gry. */
+  msPerFrame(): number {
+    const [t0, t1] = [this.times[0], this.times[this.times.length - 1]];
+    return t0 !== undefined && t1 !== undefined && this.times.length > 1 ? Math.round((t1 - t0) / (this.times.length - 1)) : this.everyMs;
+  }
   /** Dopisz ostatnią klatkę kilka razy (pauza na końcu pętli GIF-a). */
   hold(n: number): void { const last = this.frames[this.frames.length - 1]; if (last) for (let i = 0; i < n; i++) this.frames.push(last); }
 }
@@ -246,10 +259,45 @@ for f in a['frames']:
     if a['width'] and im.width != a['width']:
         im = im.resize((a['width'], round(im.height * a['width'] / im.width)), Image.NEAREST)
     frames.append(im)
-pal = frames[len(frames) // 2].quantize(colors=a['colors'], method=Image.Quantize.MEDIANCUT)
+# Klatki różnej wielkości (różne minigierki): wyśrodkuj na tle gry.
+W = max(f.width for f in frames); H = max(f.height for f in frames)
+def pad(f):
+    if f.size == (W, H): return f
+    o = Image.new('RGB', (W, H), (20, 13, 6)); o.paste(f, ((W - f.width) // 2, (H - f.height) // 2)); return o
+frames = [pad(f) for f in frames]
+# Paleta z kilku klatek naraz (każda minigierka ma inne kolory).
+picks = [frames[int(i * (len(frames) - 1) / 5)] for i in range(6)]
+sheet = Image.new('RGB', (W, H * len(picks)))
+for i, f in enumerate(picks): sheet.paste(f, (0, H * i))
+pal = sheet.quantize(colors=a['colors'], method=Image.Quantize.MEDIANCUT)
 q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
 q[0].save(a['out'], save_all=True, append_images=q[1:], duration=a['ms'], loop=0, optimize=True, disposal=1)
 `;
+
+/** Indeks ostatniej klatki z zielonym „GOTOWE!” (większość kadru zielona); -1 = brak. */
+const PY_LAST_OK = `
+import sys, json
+from PIL import Image
+last = -1
+for i, f in enumerate(json.loads(sys.argv[1])):
+    px = list(Image.open(f).convert('RGB').resize((40, 60)).getdata())
+    if sum(1 for r, g, b in px if g > 140 and r < 120 and b < 130) > len(px) / 2: last = i
+print(last)
+`;
+/** Minigierka do GIF-a: tniemy po ostatnim „GOTOWE!” (telefon wraca potem do joysticka) i trzymamy tę klatkę chwilę. */
+function minigameSegment(frames: string[]): string[] {
+  const r = spawnSync('python3', ['-c', PY_LAST_OK, JSON.stringify(frames)], { encoding: 'utf8' });
+  const last = r.status === 0 ? Number(r.stdout.trim()) : -1;
+  const seg = last >= 0 ? frames.slice(0, last + 1) : frames;
+  const end = seg[seg.length - 1];
+  return end ? [...seg, ...Array.from({ length: 8 }, () => end)] : seg;
+}
+const MINIGAME_ORDER = ['lampy', 'szyb', 'wagonik'];
+function encodeMinigames(byGame: Map<string, string[]>, ms: number): void {
+  const order = MINIGAME_ORDER.filter((id) => byGame.has(id));
+  if (order.length < MINIGAME_ORDER.length) log('UWAGA: nie wszystkie minigierki nagrane:', order);
+  encodeAnim('minigierki', order.flatMap((id) => minigameSegment(byGame.get(id) ?? [])), ms, 390);
+}
 
 /** Klatki → GIF (< 3 MB: zmniejszamy szerokość i paletę, aż się zmieści). Zwraca nazwę zapisanego pliku albo null. */
 function encodeAnim(name: string, frames: string[], ms: number, width: number): string | null {
@@ -394,14 +442,17 @@ async function contactSheetOfMaps(browser: Browser, tv: Page): Promise<void> {
     const f = path.join(FRAMES, `mapa-${seed}.png`);
     fs.mkdirSync(FRAMES, { recursive: true });
     const stage = await tv.locator('#stage').boundingBox();
-    const hide = await tv.addStyleTag({ content: '#center, #hud, #toasts, #banner { visibility: hidden !important; }' });
+    // Sama plansza: panele i HUD na chwilę schowane (styl z id, potem usunięty – reszta zrzutów ma HUD).
+    await tv.evaluate(`(() => { const st = document.createElement('style'); st.id = 'mediaHide';
+      st.textContent = '#center, #hud, #toasts, #banner { visibility: hidden !important; }'; document.head.append(st); })()`);
     await tv.screenshot({ path: f, ...(stage ? { clip: stage } : {}) });
-    await hide.evaluate('(el) => el.remove()');
+    await tv.evaluate(`document.getElementById('mediaHide')?.remove()`);
     files.push({ file: f, label: `SEED ${seed}`, h: 400, crop: true });
   }
   await compose(browser, 'mapy.png', files, { cols: 2 });
 }
 
+let mgMs = 100;
 async function minigameScreens(phone: Phone, seen: Set<string>, rec: Map<string, string[]>): Promise<void> {
   const page = phone.page;
   await page.locator('#c-minigame').waitFor({ state: 'visible' });
@@ -411,10 +462,22 @@ async function minigameScreens(phone: Phone, seen: Set<string>, rec: Map<string,
   const first = !seen.has(mg.game);
   if (first) { seen.add(mg.game); await shot(page, `minigierka-${mg.game}.png`); }
   let r: Recorder | null = null;
-  if (first) { r = new Recorder(page, `mg-${mg.game}`, await minigameClip(page), 120); r.start(); await sleep(500); }
+  if (first) { r = new Recorder(page, `mg-${mg.game}`, await minigameClip(page), 100, true); r.start(); await sleep(500); }
+  // Koniec nagrania na „GOTOWE!” (zanim telefon wróci do joysticka): czekamy na nie RÓWNOLEGLE z rozwiązywaniem,
+  // bo „GOTOWE!” świeci tylko 450 ms i rozwiązujący mógłby je przegapić.
+  const ok = page.locator('#mgOk.on').waitFor({ state: 'visible', timeout: 25_000 }).then(() => Date.now(), () => null);
   await solve(page, mg);
+  const okAt = await ok;
+  if (r) {
+    const fr = await r.stop();
+    // Rozwiązujący mógł jeszcze czekać, a telefon wrócił już do joysticka: tniemy po „GOTOWE!”
+    // i zawsze zrzucamy ostatnią klatkę (zrzut zaczęty przed powrotem kończy się już po nim).
+    if (okAt !== null) r.trimAfter(okAt + 100);
+    if (fr.length > 3) fr.pop();
+    mgMs = r.msPerFrame();
+    rec.set(mg.game, fr);
+  }
   await page.locator('#c-minigame').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => undefined);
-  if (r) { await sleep(200); r.hold(6); rec.set(mg.game, await r.stop()); }
   if (await page.locator('#c-minigame').isVisible()) await page.locator('#mgCancel').tap(); // nie wyszło: następnym razem
 }
 
@@ -448,6 +511,14 @@ async function composePhone(browser: Browser): Promise<void> {
 
 async function main(): Promise<void> {
   fs.mkdirSync(OUT, { recursive: true });
+  if (ONLY === 'reencode') { // minigierki.gif jeszcze raz z klatek ostatniego nagrania (logs/media-frames), bez partii
+    const byGame = new Map(MINIGAME_ORDER.map((id): [string, string[]] => {
+      const dir = path.join(FRAMES, `mg-${id}`);
+      return [id, fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => path.join(dir, f)) : []];
+    }).filter(([, f]) => f.length > 0));
+    encodeMinigames(byGame, 100);
+    return;
+  }
   const port = await freePort();
   BASE = `http://127.0.0.1:${port}`;
   const server = await startServer(port);
@@ -487,7 +558,8 @@ async function main(): Promise<void> {
 
     // Kradzież: Kasia kopie (kilof nad głową), Igor z prezentem skręca do swojej daczy.
     const igor = await player('Igor');
-    const steal = new Recorder(tv, 'kradziez', undefined, 120);
+    const stageBox = await tv.locator('#stage').boundingBox(); // plansza bez panelu bocznego z kodem QR
+    const steal = new Recorder(tv, 'kradziez', stageBox ?? undefined, 120);
     steal.start();
     await a.page.locator('#act').tap();
     await sleep(900);
@@ -574,8 +646,9 @@ async function main(): Promise<void> {
 
     await composePhone(browser);
     if (!ONLY || ONLY === 'gif') {
-      encodeAnim('kradziez', stealFrames, 120, 960);
-      log('minigierki', [...mgFrames.keys()]);
+      encodeAnim('kradziez', stealFrames, steal.msPerFrame(), 800);
+      // Minigierki po kolei (lampy, szyb, wagonik), każda od pierwszego dotknięcia do „GOTOWE!”.
+      encodeMinigames(mgFrames, mgMs);
     }
   } finally {
     await browser.close();

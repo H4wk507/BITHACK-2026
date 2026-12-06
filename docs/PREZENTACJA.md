@@ -58,11 +58,11 @@ Pliki w `docs/media/` (README już ma na nie odnośniki). Nagrywać na mapie z w
 | [x] | `docs/media/ekran-gry.png` | TV w trakcie dnia: mapa, 4 elfy, HUD z paskiem PLAN/ULEPSZENIE | README (góra), slajd tytułowy |
 | [x] | `docs/media/telefon.png` | telefon poziomo: joystick + AKCJA obok jednej minigierki | README „Jak grać”, slajd techniki |
 | [x] | `docs/media/lobby.png` | lobby z kodem QR i zasadami w 3 zdaniach | slajd „jak dołączyć” |
-| [ ] | `docs/media/kradziez.gif` | elf z prezentem skręca do swojej daczy, podczas gdy inny kopie (kilof nad głową) | slajd tematu, README |
-| [ ] | `docs/media/minigierki.gif` | 3 minigierki kopalni po kolei (lampy, szyb, wagonik) | slajd, README |
+| [x] | `docs/media/kradziez.gif` | elf z prezentem skręca do swojej daczy, podczas gdy inny kopie (kilof nad głową) | slajd tematu, README |
+| [x] | `docs/media/minigierki.gif` | 3 minigierki kopalni po kolei (lampy, szyb, wagonik) | slajd, README |
 | [x] | `docs/media/werdykt.png` | wynik głosowania na TV + telefon głosującego | slajd tematu |
 | [x] | `docs/media/wigilia.png` | ekran końca: ranking i ujawnione worki | slajd, README |
-| [ ] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
+| [x] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
 | [ ] | `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |
 | [x] | `docs/media/wieczor.png` | TV wieczorem: wynik dnia, karty pogody, licznik głosów | slajd tematu, README |
 | [x] | `docs/media/telefon-glosowanie.png`, `telefon-pogoda.png` | telefon elfa („Kogo wydajesz?”) i Ludu (karty pogody) | slajd tematu, README |
