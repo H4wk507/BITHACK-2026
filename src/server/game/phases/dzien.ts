@@ -1,6 +1,6 @@
 // Faza „dzien” (F1 + F2, docs/PROJEKT.md §5.1–5.2): 90 s pracy na mapie.
 // Start dnia: numer dnia, pogoda dnia (weather.ts), pusty stos, cel dnia (PLAN i górna kreska) wg liczby elfów.
-// Koniec dnia: rzeczy w rękach przepadają („zabiera Komisarz”), kupka przy pakowalni zostaje.
+// Koniec dnia: rzeczy w rękach przepadają („zabiera Mikołaj”), kupka przy pakowalni zostaje.
 // Ocena dnia (plan / ulepszenie / Premia) jest w fazie „wieczor” – czyta g.vars.dayPlan i g.vars.dayUpper.
 import type { Game } from '../game.ts';
 import { installHazards } from '../hazards.ts';
@@ -45,7 +45,7 @@ export const dzien = {
     g.toast(`Dzień ${g.round}/${g.balance.days}. Plan: ${plan} prezentów na stos!`, 'info');
   },
   exit(g) {
-    // Koniec dnia: Komisarz zabiera wszystko, co elfy mają w rękach.
+    // Koniec dnia: Mikołaj zabiera wszystko, co elfy mają w rękach.
     for (const p of g.elves()) p.carry = null;
   },
   phone: (g, p) => g.defaultDpad(p, 'Węgiel → kotłownia, prezent → stos. AKCJA przy budynku.'),
