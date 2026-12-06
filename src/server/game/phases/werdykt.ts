@@ -95,7 +95,7 @@ export const werdykt: PhaseDef = {
   },
   ludPhone(g) {
     const v = g.vars.verdict;
-    const text = !v || v.target === null ? 'Nikt nie został wydany.' : `${nick(g, v.target)} wydany Komisarzowi!`;
+    const text = !v || v.target === null ? 'Nikt nie został wydany.' : `${nick(g, v.target)} wydany Mikołajowi!`;
     return { kind: 'card', title: 'WERDYKT', text };
   },
   panel(g) {

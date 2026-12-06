@@ -196,7 +196,7 @@ test('werdykt: co widzą telefony elfów, Lud i TV (wydany, pozostali, brak wię
   assert.match(other.text, /G2 został wydany/);
   const lud = s.g.get('tokenlud0');
   assert.ok(lud);
-  assert.match(card(s.g.phoneScreen(lud).body).text, /G2 wydany Komisarzowi!/);
+  assert.match(card(s.g.phoneScreen(lud).body).text, /G2 wydany Mikołajowi!/);
   assert.equal(s.g.currentPhase().panel?.(s.g)?.footer, 'Nikt nie stracił punktu.');
 
   // brak większości + zły głos: G0 głosuje na G1, który dziś nic nie schował
