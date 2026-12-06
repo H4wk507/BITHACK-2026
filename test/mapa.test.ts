@@ -63,7 +63,9 @@ const cpuMs = (fn: () => void): number => {
 const quantile = (sorted: number[], p: number): number => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? NaN;
 
 test('B1: 200 seedów = 200 poprawnych, osiągalnych map, każda < 20 ms czasu CPU (mediana < 5 ms, p90 < 10 ms)', () => {
-  generateMap(0, map); // rozgrzewka JIT
+  // Rozgrzewka JIT: jedna mapa nie wystarcza – w CI pierwsze mierzone seedy (1, 7920) wychodziły tuż ponad 20 ms CPU,
+  // bo V8 jeszcze nie zoptymalizował generatora. 30 map spoza SEEDS (seedy ujemne) rozgrzewa wszystkie szablony.
+  for (let i = 1; i <= 30; i++) generateMap(-i, map);
   const times: number[] = [];
   for (const seed of SEEDS) {
     let m = map;
