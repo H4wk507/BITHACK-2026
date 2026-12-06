@@ -261,3 +261,84 @@ test('mapa: osiągalność obejmuje dacze (zamurowana dacza = problem)', () => {
   const problems = checkReachability({ ...map, ground, spawns });
   assert.ok(problems.some((p) => p.includes(dacza.id)), problems.join('; ') || 'brak problemów');
 });
+
+// ── Mapa pokazowa (content/pokaz.json): stała mapa na prezentację, wybierana przez MAP=pokaz ─────────────
+
+const pokaz = loadMapFile(path.join(ROOT, 'content/pokaz.json'));
+const BUILDINGS = ['kopalnia', 'kotlownia', 'pakowalnia', 'stos'];
+const one = (type: string): MapObject => {
+  const found = pokaz.objects.filter((o) => o.type === type);
+  assert.equal(found.length, 1, `stacja ${type} dokładnie raz`);
+  return found[0]!;
+};
+
+test('pokaz: schemat i osiągalność z każdego startu, także po odwilży (cały lód = przerębel)', () => {
+  assert.ok(MapDataSchema.safeParse(pokaz).success);
+  assert.equal(pokaz.w, 14);
+  assert.equal(pokaz.h, 14);
+  assert.deepEqual(checkReachability(pokaz), []);
+  assert.deepEqual(checkReachability(thaw(pokaz)), []);
+  const ice = pokaz.ground.join('').split('').filter((c) => c === '_').length;
+  assert.ok(ice >= MIN_ICE, `jezioro z lodem do odwilży (${ice} pól)`);
+});
+
+test('pokaz: każda stacja raz, Stos 2×2 w samym środku, 4 dacze ze startem obok, każda w innym rogu', () => {
+  for (const type of BUILDINGS) one(type);
+  const stos = one('stos');
+  assert.deepEqual([stos.x, stos.y, stos.w, stos.h], [6, 6, 2, 2], 'Stos na środku mapy 14×14');
+  const dachas = pokaz.objects.filter((o) => o.type === 'dacza').sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+  assert.deepEqual(dachas.map((d) => d.slot), [0, 1, 2, 3]);
+  assert.equal(new Set(dachas.map((d) => `${d.x < 7 ? 'L' : 'P'}${d.y < 7 ? 'G' : 'D'}`)).size, 4);
+  assert.equal(pokaz.spawns.length, 4);
+  dachas.forEach((d, i) => {
+    const s = pokaz.spawns[i];
+    assert.ok(s, `start ${i}`);
+    assert.equal(Math.abs(s[0] - d.x) + Math.abs(s[1] - d.y), 1, `start ${i} tuż obok daczy slotu ${i}`);
+  });
+});
+
+test('pokaz: krótkie drogi – z każdego startu do każdej stacji najwyżej 12 kroków', () => {
+  const blocked = new Set<string>();
+  pokaz.ground.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#' || ch === '~') blocked.add(`${x},${y}`); }));
+  for (const o of pokaz.objects) for (let dx = 0; dx < o.w; dx++) for (let dy = 0; dy < o.h; dy++) blocked.add(`${o.x + dx},${o.y + dy}`);
+  for (const [sx, sy] of pokaz.spawns) {
+    const dist = new Map([[`${sx},${sy}`, 0]]);
+    const q: [number, number][] = [[sx, sy]];
+    while (q.length) {
+      const [x, y] = q.shift()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const k = `${x + dx},${y + dy}`;
+        if (x + dx < 0 || y + dy < 0 || x + dx >= 14 || y + dy >= 14 || blocked.has(k) || dist.has(k)) continue;
+        dist.set(k, (dist.get(`${x},${y}`) ?? 0) + 1);
+        q.push([x + dx, y + dy]);
+      }
+    }
+    for (const o of pokaz.objects.filter((p) => BUILDINGS.includes(p.type))) {
+      let best = Infinity;
+      for (let dx = -1; dx <= o.w; dx++) for (let dy = -1; dy <= o.h; dy++) best = Math.min(best, dist.get(`${o.x + dx},${o.y + dy}`) ?? Infinity);
+      assert.ok(best <= 12, `z (${sx},${sy}) do ${o.id}: ${best} kroków`);
+    }
+  }
+});
+
+test('pokaz: drzewa nie zasłaniają budynków, daczy ani startów (w izometrii zasłania to, co leży bliżej widza)', () => {
+  const trees = pokaz.objects.filter((o) => o.type === 'tree');
+  assert.ok(trees.length >= 20, 'ramka z drzew');
+  // drzewo zasłania pola za sobą: mniejsze x+y w pasie |(x−y) różnica| ≤ 1, do 6 półkafli w górę ekranu
+  const hides = (t: MapObject, x: number, y: number): boolean => {
+    const d = t.x + t.y - (x + y);
+    return d >= 0 && d <= 6 && Math.abs(t.x - t.y - (x - y)) <= 1;
+  };
+  const treeAt = new Set(trees.map((t) => `${t.x},${t.y}`));
+  for (const t of trees) {
+    // budynek, dacza i pola przed nimi (tam stoją elfy przy stacji; pola za budynkiem i tak zasłania sam budynek)
+    for (const o of pokaz.objects.filter((p) => p.type !== 'tree')) {
+      for (let dx = 0; dx <= o.w; dx++) for (let dy = 0; dy <= o.h; dy++) {
+        const x = o.x + dx, y = o.y + dy;
+        if (treeAt.has(`${x},${y}`) || x < 0 || y < 0) continue; // tam i tak nikt nie stanie
+        assert.ok(!hides(t, x, y), `${t.id} (${t.x},${t.y}) zasłania ${o.id} albo pole przy nim (${x},${y})`);
+      }
+    }
+    for (const [sx, sy] of pokaz.spawns) assert.ok(!hides(t, sx, sy), `${t.id} (${t.x},${t.y}) zasłania start (${sx},${sy})`);
+  }
+});
