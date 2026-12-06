@@ -1159,3 +1159,72 @@ test('logo NORMA: gwiazdki po obu stronach, całość wyśrodkowana w panelu boc
   }
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
+
+test('panel boczny: skróty w równej siatce (klawisz + podpis w jednej linii), suwak muzyki na jednej osi', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  collectErrors(page, 'ekran', errors);
+  await admin(request, { cmd: 'reset' });
+  for (const players of [0, 4]) { // 4 = pełna lista elfów (balance.maxElves)
+    for (let i = 0; i < players; i++) await admin(request, { cmd: 'add_bot' });
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+      await page.setViewportSize(vp);
+      await page.goto('/host');
+      await page.evaluate(() => document.fonts.ready);
+      await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+      if (players) await expect(page.locator('#players .p')).toHaveCount(players);
+      const tag = `${vp.width}/${players} graczy`;
+
+      const items = await page.locator('#keys .key').evaluateAll((els) => els.map((el) => {
+        const kbd = el.querySelector('kbd')!, span = el.querySelector('span')!;
+        const k = kbd.getBoundingClientRect(), l = span.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(span);
+        return { key: kbd.textContent ?? '', k: { x: k.x, y: k.y, w: k.width, h: k.height }, l: { x: l.x, y: l.y, h: l.height },
+          lines: range.getClientRects().length, right: el.getBoundingClientRect().right };
+      }));
+      expect(items.map((i) => i.key).sort(), tag).toEqual(['D', 'F', 'K', 'M', 'P', 'R', 'S']);
+      const asideRight = await page.locator('aside').evaluate((el) => el.getBoundingClientRect().left + el.clientLeft + el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
+      for (const it of items) {
+        expect(Math.abs(it.k.w - it.k.h), `${tag}: klawisz ${it.key} kwadratowy`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(it.k.y + it.k.h / 2 - (it.l.y + it.l.h / 2)), `${tag}: ${it.key} – podpis na wysokości klawisza`).toBeLessThanOrEqual(2);
+        expect(it.lines, `${tag}: ${it.key} – podpis w jednej linii`).toBe(1);
+        expect(it.right, `${tag}: ${it.key} – mieści się w panelu`).toBeLessThanOrEqual(asideRight + 0.5);
+      }
+      expect(new Set(items.map((i) => i.k.w)).size, `${tag}: klawisze jednakowej szerokości`).toBe(1);
+      // Kolumny: klawisze stoją na co najwyżej dwóch x, w rzędzie najwyżej dwa skróty, podpisy w kolumnie od jednego x.
+      const xs = [...new Set(items.map((i) => Math.round(i.k.x)))];
+      expect(xs.length, `${tag}: klawisze w 1–2 kolumnach (x: ${xs.join(', ')})`).toBeLessThanOrEqual(2);
+      const rows = new Map<number, number>();
+      for (const i of items) rows.set(Math.round(i.k.y), (rows.get(Math.round(i.k.y)) ?? 0) + 1);
+      for (const n of rows.values()) expect(n, `${tag}: w rzędzie najwyżej 2 skróty`).toBeLessThanOrEqual(2);
+      for (const c of xs) {
+        const lx = new Set(items.filter((i) => Math.round(i.k.x) === c).map((i) => Math.round(i.l.x)));
+        expect(lx.size, `${tag}: podpisy w kolumnie ${c} od jednego x`).toBe(1);
+      }
+
+      // Suwak muzyki: ikona, napis, suwak i procent wyśrodkowane na jednej osi; suwak bierze resztę szerokości.
+      const vol = await page.locator('.vol label').evaluate((el) => {
+        const r = (s: string): { y: number; w: number; right: number } => {
+          const b = (s ? el.querySelector(s)! : el).getBoundingClientRect();
+          return { y: b.y + b.height / 2, w: b.width, right: b.right };
+        };
+        return { ikona: r('.px-ico--muzyka'), napis: r('.nm'), suwak: r('input'), v: r('.v'), label: r('') };
+      });
+      for (const n of ['ikona', 'napis', 'suwak'] as const) {
+        expect(Math.abs(vol[n].y - vol.v.y), `${tag}: ${n} na osi procentu`).toBeLessThanOrEqual(2);
+      }
+      expect(vol.suwak.w, `${tag}: suwak szeroki`).toBeGreaterThan(80);
+      expect(Math.abs(vol.v.right - vol.label.right), `${tag}: procent przy prawej krawędzi`).toBeLessThanOrEqual(1);
+      await page.locator('.vol').scrollIntoViewIfNeeded(); // przy 720 px i pełnej liście panel się przewija
+      await shot(page, testInfo, `ekran-panel-skroty-${vp.width}-${players}`);
+    }
+  }
+  // Procent o stałej szerokości: 5% i 100% zajmują tyle samo miejsca, suwak nie skacze.
+  const width = async (v: number): Promise<number> => {
+    await page.locator('#musicVolume').fill(String(v));
+    await expect(page.locator('#musicVolumeVal')).toHaveText(`${v}%`);
+    return (await box(page.locator('#musicVolumeVal'))).width;
+  };
+  expect(Math.abs(await width(5) - await width(100)), 'procent o stałej szerokości').toBeLessThanOrEqual(0.5);
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
