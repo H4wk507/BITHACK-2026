@@ -1159,3 +1159,91 @@ test('logo NORMA: gwiazdki po obu stronach, całość wyśrodkowana w panelu boc
   }
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
+
+test('kupka prezentów przy pakowalni: izometryczny stos paczek rośnie z liczbą; niesiony prezent stoi na czapce elfa, nad nim nick', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const inj = { pile: 0, carry: null as string | null };
+  let spawn: [number, number] = [0, 0];
+  let pak = '';
+  await page.routeWebSocket('**/ws', (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((m) => {
+      if (typeof m !== 'string') { ws.send(m); return; }
+      const msg = JSON.parse(m) as { t?: string; map?: { spawns?: [number, number][]; objects?: { id: string; type: string }[] }; state?: Record<string, unknown> };
+      if (msg.t === 'world' && msg.map) {
+        spawn = msg.map.spawns?.at(-1) ?? spawn;
+        pak = msg.map.objects?.find((o) => o.type === 'pakowalnia')?.id ?? pak;
+      }
+      if (msg.t === 'state' && msg.state) {
+        msg.state.weatherFx = 'none';
+        msg.state.overlays = [{ id: pak, pile: { sprite: 'item.gift', count: inj.pile } }];
+        msg.state.players = [{
+          id: 'niosacy', nick: 'Niosący', color: 'green', role: 'elf', slot: 0, x: spawn[0], y: spawn[1], facing: 'right',
+          connected: true, isBot: false, rtt: null, carrySprite: inj.carry, badge: null, progress: null, lastActionAt: 0, lastBumpAt: 0,
+        }];
+        ws.send(JSON.stringify(msg));
+      } else ws.send(m);
+    });
+  });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' });
+  expect(pak, 'pakowalnia na mapie').not.toBe('');
+
+  type Rect = { kind: string; x: number; y: number; w: number; h: number };
+  const snap = (name: string) => page.evaluate((n) => {
+    const w = window as unknown as { snaps?: Record<string, ImageData> };
+    const c = document.getElementById('c') as HTMLCanvasElement;
+    (w.snaps ??= {})[n] = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+  }, name);
+  // Ramka zmienionych pikseli (piksele urządzenia). warm = tylko piksele w kolorach paczki (czerwień / złoto) – nick,
+  // który idzie w górę, gdy elf coś niesie, ma inne kolory i nie wlicza się do ramki prezentu.
+  const diff = (a: string, b: string, warm = false) => page.evaluate(([na, nb, wm]) => {
+    const w = window as unknown as { snaps: Record<string, ImageData> };
+    const A = w.snaps[na as string]!, B = w.snaps[nb as string]!;
+    let n = 0, x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+    for (let i = 0; i < A.data.length; i += 4) {
+      if (Math.abs(A.data[i]! - B.data[i]!) + Math.abs(A.data[i + 1]! - B.data[i + 1]!) + Math.abs(A.data[i + 2]! - B.data[i + 2]!) < 30) continue;
+      if (wm && !(B.data[i]! > 150 && B.data[i]! > B.data[i + 2]! + 80)) continue;
+      const px = (i / 4) % A.width, py = Math.floor(i / 4 / A.width);
+      n++; x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py);
+    }
+    return { n, x0, y0, x1, y1, w: n ? x1 - x0 + 1 : 0, h: n ? y1 - y0 + 1 : 0 };
+  }, [a, b, warm] as const);
+  const settle = (): Promise<void> => page.waitForTimeout(400);
+
+  // Kupka: 0 → 1 → 4 → 6 paczek. 4 = romb 2×2 (szerszy i wyższy od jednej paczki), 6 = druga warstwa na wierzchu.
+  await settle(); await snap('p0');
+  const sizes: Record<number, { n: number; w: number; h: number; y0: number }> = {};
+  for (const c of [1, 4, 6]) {
+    inj.pile = c; await settle(); await snap(`p${c}`);
+    sizes[c] = await diff('p0', `p${c}`);
+    await shot(page, testInfo, `ekran-kupka-prezentow-${c}`);
+  }
+  const one = sizes[1]!, four = sizes[4]!, six = sizes[6]!;
+  expect(one.n, 'jedna paczka narysowana').toBeGreaterThan(30);
+  expect(four.n, '4 paczki > 1 paczka').toBeGreaterThan(one.n * 2.5);
+  expect(six.n, '6 paczek > 4 paczki').toBeGreaterThan(four.n);
+  expect(four.w, 'romb 2×2: dwie paczki wszerz').toBeGreaterThanOrEqual(one.w * 1.8);
+  expect(four.h, 'romb 2×2: wyższy od jednej paczki').toBeGreaterThan(one.h * 1.3);
+  expect(six.y0, 'druga warstwa wystaje ponad pierwszą').toBeLessThan(four.y0);
+  expect(six.w, 'druga warstwa na pierwszej, nie obok').toBeLessThanOrEqual(four.w + 2);
+
+  // Niesiony prezent: nad elfem, wyśrodkowany, bez nachodzenia na nick.
+  inj.pile = 0; await settle(); await snap('bez');
+  inj.carry = 'item.gift'; await settle(); await snap('z');
+  await shot(page, testInfo, 'ekran-niesiony-prezent');
+  const g = await diff('bez', 'z', true);
+  const nick = await page.evaluate(() => (window as unknown as { __normaLabels: Rect[] }).__normaLabels.find((l) => l.kind === 'nick'));
+  expect(g.n, 'prezent nad głową narysowany').toBeGreaterThan(30);
+  if (!nick) throw new Error('brak nicka elfa');
+  expect(g.y0, 'prezent pod nickiem, nie na nim').toBeGreaterThanOrEqual(nick.y + nick.h);
+  expect(Math.abs((g.x0 + g.x1) / 2 - (nick.x + nick.w / 2)), 'prezent wyśrodkowany nad elfem').toBeLessThan(g.w * 0.25);
+  expect(g.h, 'prezent to bryłka, nie kreska').toBeGreaterThan(g.w * 0.6);
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
