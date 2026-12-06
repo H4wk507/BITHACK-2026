@@ -7,6 +7,7 @@ import type { ObjectOverlay } from '../../shared/screens.ts';
 import { splitIcons, type IconPart } from '../../shared/icons.ts';
 import type { Assets, Sprite } from './assets.ts';
 import { createWeatherFx } from './weatherfx.ts';
+import { frameAt, phaseOf } from './frames.ts';
 
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
@@ -56,17 +57,30 @@ function labelFont(): string {
 }
 const NICK_DIRS = offsets([0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12], [0, -0.6, 0.6, -1.2, 1.2]);
 
+/**
+ * Widok planszy poza grą (strona /podglad): stała skala zamiast dopasowania do ekranu, własne tło (null = przezroczyste),
+ * siatka pól, odstęp od góry (TV: pasek HUD).
+ */
+export interface RenderView { scale: number | null; bg: string | null; grid: boolean; topCssPx: number }
+
 export interface Renderer {
   setWorld(map: MapData): void;
   setDebug(on: boolean): void;
+  /** Podmiana grafik (np. po zapisaniu PNG w LibreSprite – /podglad). */
+  setAssets(a: Assets): void;
+  setView(v: Partial<RenderView>): void;
   draw(now: number, state: HostState | null): void;
 }
 
 /** Kolor dachu daczy, której nikt nie zajął (stonowany szary z palety). */
 const UNOWNED_TINT = '#6B6F78';
 
-export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (level: 'warn' | 'error', msg: string) => void): Renderer {
+export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets, log: (level: 'warn' | 'error', msg: string) => void): Renderer {
   const ctx = canvas.getContext('2d')!;
+  let assets = initialAssets;
+  const view: RenderView = { scale: null, bg: '#121C30', grid: false, topCssPx: HUD_CSS_PX };
+  let frameNow = 0; // czas bieżącej klatki rysowania (animacje sprite'ów)
+  const frames: Record<string, number> = {}; // ostatnio narysowana klatka każdego animowanego sprite'a (testy e2e, /podglad)
   const ground = document.createElement('canvas');
   const gctx = ground.getContext('2d')!;
   const anim = new Map<string, Anim>();
@@ -79,6 +93,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   // Testy e2e: rysowana pozycja elfów (pola mapy, ułamkowe w trakcie kroku) – liczona tylko na żądanie testu.
   Object.assign(window, {
     __normaLabels: placed,
+    __normaFrames: frames,
     __normaElves: () => [...anim].map(([id, a]) => ({ id, x: a.rx, y: a.ry, tx: a.tx, ty: a.ty, walking: a.dur > 0 && !a.slide && performance.now() < a.t0 + a.dur })),
   });
   let map: MapData | null = null;
@@ -101,12 +116,12 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   }
 
   function layout(m: MapData): Layout {
-    const cw = canvas.width, top = HUD_CSS_PX * dpr, ch = canvas.height - top;
-    const k = Math.max(1, Math.floor(Math.min((cw * 0.96) / (((m.w + m.h) * TILE_W) / 2), (ch * 0.96) / (((m.w + m.h) * TILE_W) / 4 + HEADROOM))));
+    const cw = canvas.width, top = view.topCssPx * dpr, ch = canvas.height - top;
+    const k = view.scale !== null ? Math.max(1, Math.round(view.scale * dpr)) : Math.max(1, Math.floor(Math.min((cw * 0.96) / (((m.w + m.h) * TILE_W) / 2), (ch * 0.96) / (((m.w + m.h) * TILE_W) / 4 + HEADROOM))));
     const tw = TILE_W * k, th = tw / 2;
     const ox = Math.round(cw / 2 - ((m.w - m.h) * tw) / 4);
     const oy = Math.round(top + (ch - ((m.w + m.h) * th) / 2 - HEADROOM * k) / 2 + HEADROOM * k + th / 2);
-    return { k, tw, th, at: (x, y) => [ox + ((x - y) * tw) / 2, oy + ((x + y) * th) / 2], key: `${cw}|${canvas.height}|${k}` };
+    return { k, tw, th, at: (x, y) => [ox + ((x - y) * tw) / 2, oy + ((x + y) * th) / 2], key: `${cw}|${canvas.height}|${k}|${top}` };
   }
 
   const sprite = (name: string, tint?: string): Sprite | null => {
@@ -121,10 +136,18 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     c.beginPath(); c.moveTo(cx, cy - L.th / 2); c.lineTo(cx + L.tw / 2, cy); c.lineTo(cx, cy + L.th / 2); c.lineTo(cx - L.tw / 2, cy); c.closePath(); c.fill();
   }
 
-  function blit(c: CanvasRenderingContext2D, s: Sprite | null, x: number, y: number, fallback = '#ff00ff'): void {
+  /** Klatka animacji sprite'a teraz; phase 0..1 (np. phaseOf(id obiektu)) przesuwa ją, żeby takie same budynki nie mrugały razem. */
+  function frameOf(s: Sprite, phase: number): number {
+    if (s.frames <= 1) return 0;
+    const f = frameAt(frameNow, s.frames, s.fps, phase * s.frames);
+    frames[s.file] = f;
+    return f;
+  }
+
+  function blit(c: CanvasRenderingContext2D, s: Sprite | null, x: number, y: number, fallback = '#ff00ff', phase = 0): void {
     if (!L) return;
     if (!s) { c.fillStyle = fallback; c.fillRect(x - 8 * L.k, y - 16 * L.k, 16 * L.k, 16 * L.k); return; }
-    c.drawImage(s.img, Math.round(x - s.anchor[0] * L.k), Math.round(y - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
+    c.drawImage(s.img, frameOf(s, phase) * s.w, 0, s.w, s.h, Math.round(x - s.anchor[0] * L.k), Math.round(y - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
   }
 
   /** Napis z tokenami `[[id]]` → kawałki tekstu i ikon; zwykły napis (bez „[[”) bez regexa – pętla rysowania jest gorąca. */
@@ -141,7 +164,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   /** Ikona `icon.<id>` z manifestu wpisana w kwadrat `px` (zastępnik: pusty kwadrat w kolorze tekstu). */
   function drawIcon(id: string, x: number, y: number, px: number): void {
     const s = sprite(`icon.${id}`);
-    if (s) ctx.drawImage(s.img, Math.round(x), Math.round(y), px, px);
+    if (s) ctx.drawImage(s.img, frameOf(s, 0) * s.w, 0, s.w, s.h, Math.round(x), Math.round(y), px, px);
     else ctx.fillRect(Math.round(x), Math.round(y), px, px);
   }
 
@@ -250,7 +273,8 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
       if (ch === '_') ice.push([cx, cy]);
       const name = GROUND_SPRITE[ch] ?? ((x + y) % 2 ? 'ground.snow_a' : 'ground.snow_b');
       const s = assets.get(name);
-      if (s) gctx.drawImage(s.img, Math.round(cx - s.anchor[0] * L.k), Math.round(cy - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
+      // Podłoże jest rysowane raz do bufora: animowany kafel stoi na pierwszej klatce.
+      if (s) gctx.drawImage(s.img, 0, 0, s.w, s.h, Math.round(cx - s.anchor[0] * L.k), Math.round(cy - s.anchor[1] * L.k), s.w * L.k, s.h * L.k);
       else diamond(gctx, cx, cy, GROUND_FALLBACK[ch] ?? '#ccc');
     }
     weather.setIce(ice, L.tw, L.th, L.k);
@@ -264,7 +288,7 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     // Dacza bez właściciela (mniej graczy niż dacz): szary dach zamiast surowej magenty.
     const s = sprite(name, owner ? COLORS[owner.color].hex : o.slot !== undefined ? UNOWNED_TINT : undefined);
     const [cx, cy] = centerOf(o);
-    blit(ctx, s, cx, cy);
+    blit(ctx, s, cx, cy, '#ff00ff', phaseOf(o.id));
     const k = L.k;
     const top = cy - (s ? s.anchor[1] : 32) * k;
     const [bx, by] = L.at(o.x + o.w - 1, o.y + o.h - 1);
@@ -357,6 +381,19 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
     ctx.globalAlpha = 1;
   }
 
+  /** Siatka pól (podgląd dla grafików): obrys każdego rombu 32×16 w skali planszy. */
+  function drawGrid(m: MapData): void {
+    if (!L) return;
+    ctx.strokeStyle = 'rgba(18,165,148,.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      const [cx, cy] = L.at(x, y);
+      ctx.moveTo(cx, cy - L.th / 2); ctx.lineTo(cx + L.tw / 2, cy); ctx.lineTo(cx, cy + L.th / 2); ctx.lineTo(cx - L.tw / 2, cy); ctx.closePath();
+    }
+    ctx.stroke();
+  }
+
   function drawDebug(state: HostState): void {
     if (!L || !map) return;
     ctx.font = `${Math.max(9, 5 * L.k)}px ${font}`;
@@ -378,14 +415,15 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
   function draw(now: number, state: HostState | null): void {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    frameNow = now;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#121C30';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (view.bg) { ctx.fillStyle = view.bg; ctx.fillRect(0, 0, canvas.width, canvas.height); } else ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!map || !state) return;
     L = layout(map);
     if (L.key !== groundKey) { drawGround(map); groundKey = L.key; }
     ctx.drawImage(ground, 0, 0);
+    if (view.grid) drawGrid(map);
     weather.drawUnder(ctx, state.weatherFx, now);
 
     const seen = new Set<string>();
@@ -463,6 +501,8 @@ export function createRenderer(canvas: HTMLCanvasElement, assets: Assets, log: (
       groundKey = '';
     },
     setDebug(on) { debug = on; },
+    setAssets(a) { assets = a; missing.clear(); groundKey = ''; },
+    setView(v) { Object.assign(view, v); resize(); }, // też po zmianie rozmiaru canvasa przez stronę (nie tylko okna)
     draw,
   };
 }

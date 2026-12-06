@@ -1,5 +1,6 @@
 // Grafiki z public/assets/manifest.json. Brakujący plik nie wywraca gry: renderer rysuje zastępnik i zgłasza to raz do logów.
 import { z } from 'zod';
+import { DEFAULT_FPS, stripLayout } from './frames.ts';
 
 const SpriteDefSchema = z.object({
   file: z.string(),
@@ -9,11 +10,17 @@ const SpriteDefSchema = z.object({
   tint: z.boolean().optional(),
   /** Podpis pod obiektem na mapie (np. „KOPALNIA”). */
   label: z.string().optional(),
+  /** Animacja: PNG to poziomy pasek tylu klatek (szerokość klatki = szerokość PNG / frames). Domyślnie 1 = bez animacji. */
+  frames: z.number().int().min(1).optional(),
+  /** Klatki na sekundę (domyślnie DEFAULT_FPS z frames.ts). */
+  fps: z.number().positive().max(60).optional(),
 });
-const ManifestSchema = z.object({ tile: z.tuple([z.number(), z.number()]), sprites: z.record(z.string(), SpriteDefSchema) });
+export const ManifestSchema = z.object({ tile: z.tuple([z.number(), z.number()]), sprites: z.record(z.string(), SpriteDefSchema) });
 export type SpriteDef = z.infer<typeof SpriteDefSchema>;
+export type Manifest = z.infer<typeof ManifestSchema>;
 
-export interface Sprite extends SpriteDef { img: CanvasImageSource; w: number; h: number }
+/** Wczytany sprite: w × h = rozmiar JEDNEJ klatki; klatka i leży w img na x = i * w. */
+export interface Sprite extends SpriteDef { img: CanvasImageSource; w: number; h: number; frames: number; fps: number }
 
 export interface Assets {
   tile: [number, number];
@@ -25,8 +32,10 @@ export interface Assets {
 const TINT = [255, 0, 255] as const;
 const TINT_SHADE = [180, 0, 180] as const;
 
-export async function loadAssets(log: (level: 'warn' | 'error', msg: string) => void): Promise<Assets> {
-  const res = await fetch('assets/manifest.json', { cache: 'no-store' });
+/** opts.bust: dopisywane do adresów plików (?v=…), żeby po zmianie PNG przeglądarka nie wzięła starego obrazka (/podglad). */
+export async function loadAssets(log: (level: 'warn' | 'error', msg: string) => void, opts: { bust?: string } = {}): Promise<Assets> {
+  const q = opts.bust ? `?v=${encodeURIComponent(opts.bust)}` : '';
+  const res = await fetch(`assets/manifest.json${q}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`manifest.json: HTTP ${res.status}`);
   const parsed = ManifestSchema.safeParse(await res.json());
   if (!parsed.success) throw new Error(`manifest.json niezgodny ze schematem: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
@@ -34,8 +43,12 @@ export async function loadAssets(log: (level: 'warn' | 'error', msg: string) => 
   const sprites = new Map<string, Sprite>();
   await Promise.all(Object.entries(manifest.sprites).map(async ([name, def]) => {
     try {
-      const img = await loadImage(`assets/${def.file}`);
-      sprites.set(name, { ...def, img, w: img.naturalWidth, h: img.naturalHeight });
+      const img = await loadImage(`assets/${def.file}${q}`);
+      // Pasek klatek: szerokość niepodzielna przez frames = źle wyeksportowany arkusz → błąd w logach i cały PNG jako jedna klatka.
+      const strip = stripLayout(img.naturalWidth, def.frames ?? 1);
+      if (!strip.ok) log('error', `grafika ${name} (${def.file}): ${strip.error}`);
+      const frames = strip.ok ? strip.frames : 1;
+      sprites.set(name, { ...def, img, w: strip.ok ? strip.fw : img.naturalWidth, h: img.naturalHeight, frames, fps: def.fps ?? DEFAULT_FPS });
     } catch { log('error', `brak grafiki ${name} (${def.file})`); }
   }));
   const tinted = new Map<string, Sprite>();
@@ -49,6 +62,7 @@ export async function loadAssets(log: (level: 'warn' | 'error', msg: string) => 
       if (hit) return hit;
       const s = sprites.get(name);
       if (!s) return null;
+      // Cały pasek naraz: każda klatka dostaje kolor gracza, a wynik jest w pamięci (bez pracy w pętli rysowania).
       const out: Sprite = { ...s, img: recolor(s.img as HTMLImageElement, hex) };
       tinted.set(key, out);
       return out;
@@ -65,7 +79,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function recolor(img: HTMLImageElement, hex: string): HTMLCanvasElement {
+export function recolor(img: HTMLImageElement, hex: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = img.naturalWidth;
   c.height = img.naturalHeight;

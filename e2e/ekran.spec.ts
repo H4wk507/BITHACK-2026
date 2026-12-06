@@ -1040,3 +1040,40 @@ test('dacza bez właściciela ma szary dach, nie surową magentę', async ({ pag
   });
   expect(magenta, 'piksele surowej magenty (kolor gracza bez podmiany)').toBe(0);
 });
+
+test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna szerokość paska = błąd w logu', async ({ page, request }, testInfo) => {
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  // Manifest podmieniony w locie: kotłownia (PNG 64 px) jako 4 klatki po 16 px, pakowalnia (62 px) jako 4 klatki – źle wyeksportowany pasek.
+  await page.route('**/assets/manifest.json*', async (route) => {
+    const res = await route.fetch();
+    const m = (await res.json()) as { sprites: Record<string, Record<string, unknown>> };
+    m.sprites.kotlownia = { ...m.sprites.kotlownia, frames: 4, fps: 8 };
+    m.sprites.pakowalnia = { ...m.sprites.pakowalnia, frames: 4 };
+    await route.fulfill({ response: res, json: m });
+  });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await page.addStyleTag({ content: '#center { display: none !important; }' }); // panel poczekalni zasłania budynki na zrzucie
+
+  // Kolejne klatki kotłowni: w ciągu ~1 s renderer rysuje wszystkie 4 (8 fps), po kolei w pętli.
+  const seen = new Set<number>();
+  const order: number[] = [];
+  for (let i = 0; i < 40 && seen.size < 4; i++) {
+    const f = await page.evaluate(() => (window as unknown as { __normaFrames: Record<string, number> }).__normaFrames['objects/kotlownia.png']);
+    if (typeof f === 'number') { seen.add(f); if (order.at(-1) !== f) order.push(f); }
+    await page.waitForTimeout(40);
+  }
+  expect([...seen].sort(), 'wszystkie 4 klatki kotłowni narysowane').toEqual([0, 1, 2, 3]);
+  for (let i = 1; i < order.length; i++) expect((order[i]! - order[i - 1]! + 4) % 4, `klatki po kolei: ${order.join(',')}`).toBe(1);
+  // Pakowalnia ze złym paskiem: rysuje się dalej jako jedna klatka (nie animowana), a log ma czytelny błąd.
+  expect(await page.evaluate(() => 'objects/pakowalnia.png' in (window as unknown as { __normaFrames: Record<string, number> }).__normaFrames)).toBe(false);
+  await shot(page, testInfo, 'ekran-animacje');
+  await expect.poll(async () => (await serverErrors(request, since)).join('\n')).toMatch(/pakowalnia.*62 px nie dzieli się przez 4 klatek/);
+  // Jedyny oczekiwany błąd to ten o pasku pakowalni (trafia też do konsoli przeglądarki).
+  expect(errors.filter((e) => !/nie dzieli się/.test(e)), 'błędy w przeglądarce').toEqual([]);
+  expect((await serverErrors(request, since)).filter((e) => !/nie dzieli się/.test(e)), 'inne błędy w logu serwera').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
