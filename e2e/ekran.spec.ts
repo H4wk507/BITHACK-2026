@@ -1595,7 +1595,12 @@ for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) 
       const at = (x: number, y: number): Px => [...g.getImageData(x, y, 1, 1).data] as Px;
       const base = (window as unknown as { base: ImageData }).base;
       const was = (x: number, y: number): Px => { const i = (y * base.width + x) * 4; return [base.data[i]!, base.data[i + 1]!, base.data[i + 2]!, 255]; };
-      const sx = b.x + b.w + b.u + Math.floor(b.u / 2), sy = b.y + b.h + b.u + Math.floor(b.u / 2); // róg cienia: prawo-dół za obrysem
+      // Piksel cienia (pasek u w prawo i u w dół za obrysem), na którym tło bez paska było najjaśniejsze – tam cień widać.
+      let sx = 0, sy = 0, best = -1;
+      const cand: [number, number][] = [];
+      for (let yy = b.y + b.u; yy < b.y + b.h + 2 * b.u; yy += b.u) cand.push([b.x + b.w + b.u + Math.floor(b.u / 2), yy + Math.floor(b.u / 2)]);
+      for (let xx = b.x + b.u; xx < b.x + b.w + 2 * b.u; xx += b.u) cand.push([xx + Math.floor(b.u / 2), b.y + b.h + b.u + Math.floor(b.u / 2)]);
+      for (const [cx, cy] of cand) { const p = was(cx, cy); const l = p[0] + p[1] + p[2]; if (l > best) { best = l; sx = cx; sy = cy; } }
       const mid = b.y + Math.floor(b.h / 2);
       // Długość wypełnienia z pikseli: od lewej krawędzi toru, dopóki kolor jest jasny (tor jest ciemny #2a1c0e).
       let painted = 0;
@@ -1638,6 +1643,79 @@ for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) 
     // Kolor wg poziomu (z serwera): wysokie = czerwono-pomarańczowe, niskie = zimne niebieskie.
     expect(results[100]!.body[0] - results[100]!.body[2], '100: ciepły').toBeGreaterThan(100);
     expect(results[10]!.body[2] - results[10]!.body[0], '10: zimny').toBeGreaterThan(60);
+
+    expect(errors, 'błędy w przeglądarce').toEqual([]);
+    await admin(request, { cmd: 'reset' });
+  });
+}
+
+for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }]) {
+  test(`pasek nad kotłownią ${vp.width}×${vp.height}: tuż nad dachem własnego budynku, nie nad dymem i nie obok flagi stosu`, async ({ page, request }, testInfo) => {
+    const errors: string[] = [];
+    await admin(request, { cmd: 'reset' });
+    await page.setViewportSize(vp);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const inj = { mode: 'none' as 'none' | 'hidden' | 'bar' };
+    let kot = '';
+    await page.routeWebSocket('**/ws', (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => {
+        if (typeof m !== 'string') { ws.send(m); return; }
+        const msg = JSON.parse(m) as { t?: string; map?: { objects?: { id: string; type: string }[] }; state?: Record<string, unknown> };
+        if (msg.t === 'world' && msg.map) kot = msg.map.objects?.find((o) => o.type === 'kotlownia')?.id ?? kot;
+        if (msg.t === 'state' && msg.state) {
+          msg.state.weatherFx = 'none';
+          msg.state.overlays = inj.mode === 'none' ? [] : inj.mode === 'hidden' ? [{ id: kot, hidden: true }] : [{ id: kot, bar: { value: 60, max: 100, color: '#ffb347' } }];
+          ws.send(JSON.stringify(msg));
+        } else ws.send(m);
+      });
+    });
+    collectErrors(page, 'ekran', errors);
+    await page.goto('/host');
+    await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+    await page.addStyleTag({ content: '#center { display: none !important; }' });
+    expect(kot, 'kotłownia na mapie').not.toBe('');
+    const snap = (n: string) => page.evaluate((name) => {
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      const w = window as unknown as { snaps?: Record<string, ImageData> };
+      (w.snaps ??= {})[name] = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+    }, n);
+
+    // Bryła kotłowni z pikseli: różnica plansza z budynkiem / bez niego. Dach = pierwszy wiersz, w którym budynek
+    // zajmuje ≥ 60% swojej największej szerokości (wąski dym i komin nad dachem się nie liczą).
+    await page.waitForTimeout(400); await snap('z');
+    inj.mode = 'hidden'; await page.waitForTimeout(400); await snap('bez');
+    const body = await page.evaluate(() => {
+      const w = window as unknown as { snaps: Record<string, ImageData> };
+      const A = w.snaps.z!, B = w.snaps.bez!;
+      const rows: { y: number; n: number; x0: number; x1: number }[] = [];
+      for (let y = 0; y < A.height; y++) {
+        let n = 0, x0 = Infinity, x1 = -1;
+        for (let x = 0; x < A.width; x++) {
+          const i = (y * A.width + x) * 4;
+          if (Math.abs(A.data[i]! - B.data[i]!) + Math.abs(A.data[i + 1]! - B.data[i + 1]!) + Math.abs(A.data[i + 2]! - B.data[i + 2]!) < 30) continue;
+          n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        }
+        if (n) rows.push({ y, n, x0, x1 });
+      }
+      const widest = Math.max(...rows.map((r) => r.x1 - r.x0 + 1));
+      const roof = rows.find((r) => r.x1 - r.x0 + 1 >= widest * 0.6)!;
+      return { top: rows[0]!.y, roof: roof.y, x0: Math.min(...rows.map((r) => r.x0)), x1: Math.max(...rows.map((r) => r.x1)) };
+    });
+    inj.mode = 'bar';
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __normaBars: () => unknown[] }).__normaBars().length)).toBe(1);
+    const b = await page.evaluate(() => (window as unknown as { __normaBars: () => { x: number; y: number; w: number; h: number; u: number }[] }).__normaBars()[0]!);
+    await shot(page, testInfo, `ekran-pasek-nad-dachem-${vp.width}`);
+    const dpr = await page.evaluate(() => devicePixelRatio);
+    await page.screenshot({ path: testInfo.outputPath('kotlownia.png'), clip: { x: (body.x0 - 20) / dpr, y: (b.y - 30) / dpr, width: (body.x1 - body.x0 + 40) / dpr, height: (Math.max(body.roof, b.y) - b.y + 200) / dpr } });
+
+    const cx = b.x + b.w / 2, bottom = b.y + b.h + b.u; // dolna krawędź obrysu
+    expect(body.roof - body.top, 'nad dachem kotłowni jest wysoki dym (inaczej test niczego nie sprawdza)').toBeGreaterThan(10 * b.u);
+    expect(cx, 'środek paska nad budynkiem (x)').toBeGreaterThanOrEqual(body.x0);
+    expect(cx, 'środek paska nad budynkiem (x)').toBeLessThanOrEqual(body.x1);
+    expect(bottom, 'pasek nad dachem, nie na nim').toBeLessThanOrEqual(body.roof);
+    expect(body.roof - bottom, 'pasek tuż nad dachem (mała szczelina)').toBeLessThanOrEqual(4 * b.u);
+    expect(b.y, 'pasek niżej niż czubek dymu').toBeGreaterThan(body.top);
 
     expect(errors, 'błędy w przeglądarce').toEqual([]);
     await admin(request, { cmd: 'reset' });
