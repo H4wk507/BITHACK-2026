@@ -149,6 +149,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   // Paski nad budynkami z bieżącej klatki: pula obiektów (bez alokacji na klatkę), nBars = ile użytych.
   const objBars: ObjBar[] = [];
   let nBars = 0;
+  const roofs = new Map<CanvasImageSource, number>(); // obraz sprite'a → wiersz dachu (bez dymu, flag, kominów), liczone raz
   const barTones = new Map<string, BarTone>(); // kolor z serwera → odcienie paska (jasny wierzch, ciemny spód), liczone raz
   const weather = createWeatherFx();
   // Testy e2e: rysowana pozycja elfów (pola mapy, ułamkowe w trakcie kroku) – liczona tylko na żądanie testu.
@@ -339,6 +340,29 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     ctx.fillStyle = fill; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
   }
 
+  /**
+   * Górna krawędź bryły budynku w pikselach sprite'a (klatka 0): pierwszy wiersz, w którym nieprzezroczyste piksele
+   * zajmują ≥ 40% szerokości klatki. Wąskie ozdoby nad dachem (dym, komin, flaga) się nie liczą – pasek stoi nad dachem.
+   */
+  function roofRow(s: Sprite): number {
+    const hit = roofs.get(s.img);
+    if (hit !== undefined) return hit;
+    let row = 0;
+    try {
+      const c = document.createElement('canvas');
+      c.width = s.w; c.height = s.h;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(s.img, 0, 0, s.w, s.h, 0, 0, s.w, s.h);
+      const d = g.getImageData(0, 0, s.w, s.h).data;
+      outer: for (let y = 0; y < s.h; y++) {
+        let n = 0;
+        for (let x = 0; x < s.w; x++) if (d[(y * s.w + x) * 4 + 3]! > 128 && ++n >= s.w * 0.4) { row = y; break outer; }
+      }
+    } catch { row = 0; } // obraz bez dostępu do pikseli: góra sprite'a
+    roofs.set(s.img, row);
+    return row;
+  }
+
   function tone(fill: string): BarTone {
     let t = barTones.get(fill);
     if (!t) { t = { hi: mixHex(fill, '#ffffff', 0.45), lo: mixHex(fill, '#000000', 0.35) }; barTones.set(fill, t); }
@@ -430,7 +454,8 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       let b = objBars[nBars];
       if (!b) { b = { x: 0, y: 0, w: 0, h: 0, u: 1, frac: 0, fillW: 0, fill: '', flame: false, pulse: 0 }; objBars.push(b); }
       nBars++;
-      b.x = Math.round(cx - w / 2 + (heat ? 4 * u : 0)); b.y = Math.round(top - 9 * u); b.w = w; b.h = h; b.u = u;
+      b.x = Math.round(cx - w / 2 + (heat ? 4 * u : 0)); b.w = w; b.h = h; b.u = u;
+      b.y = Math.round(top + (s ? roofRow(s) : 0) * k - 2 * u - h); // nad dachem: obrys u + odstęp u
       b.frac = frac; b.fillW = Math.round((w * frac) / u) * u; b.fill = ov.bar.color; b.flame = heat; b.pulse = pulse;
     }
     if (ov?.badge) labels.push({ kind: 'budynek', str: ov.badge, x: cx, y: top - 12 * k, size: 5, color: '#9fd3ff', dirs: NICK_DIRS, alpha: 1 });
@@ -687,7 +712,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       groundKey = '';
     },
     setDebug(on) { debug = on; },
-    setAssets(a) { assets = a; missing.clear(); groundKey = ''; },
+    setAssets(a) { assets = a; missing.clear(); roofs.clear(); groundKey = ''; },
     setView(v) { Object.assign(view, v); resize(); }, // też po zmianie rozmiaru canvasa przez stronę (nie tylko okna)
     draw,
   };
