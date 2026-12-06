@@ -16,6 +16,58 @@ function iconEl(id: IconId): HTMLElement {
   return el;
 }
 
+/**
+ * Własne pikselowe cyfry 0–9 z siatki 5×7 (# = piksel). Pikselowa czcionka nagłówkowa w tym rozmiarze
+ * dawała 2 i 5 niepodobne do cyfr (issue #185) – tu kształty są klasyczne i pod pełną kontrolą.
+ */
+const DIGITS: readonly (readonly string[])[] = [
+  ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'], // 0
+  ['..#..', '.##..', '#.#..', '..#..', '..#..', '..#..', '#####'], // 1
+  ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'], // 2
+  ['.###.', '#...#', '....#', '..##.', '....#', '#...#', '.###.'], // 3
+  ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'], // 4
+  ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'], // 5
+  ['..##.', '.#...', '#....', '####.', '#...#', '#...#', '.###.'], // 6
+  ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...'], // 7
+  ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'], // 8
+  ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..'], // 9
+];
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Ścieżka SVG z kwadratów 1×1 dla cyfry, przesunięta o (dx, dy) kratek. */
+function digitPath(rows: readonly string[], dx: number, dy: number): string {
+  let d = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (row[x] === '#') d += `M${x + dx} ${y + dy}h1v1h-1z`;
+  });
+  return d;
+}
+/** Liczba jako pikselowe SVG: twardy cień (czarny, pół kratki w prawo-dół) + cyfry w kolorze tekstu (currentColor). */
+function numberSvg(v: number): SVGSVGElement {
+  const chars = [...String(v)];
+  const w = chars.length * 6 - 1;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'szb-d');
+  svg.setAttribute('viewBox', `0 0 ${w + 0.5} 7.5`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.setProperty('--dw', String(w + 0.5));
+  let ink = '', shade = '';
+  chars.forEach((c, i) => {
+    const rows = DIGITS[Number(c)];
+    if (!rows) return;
+    ink += digitPath(rows, i * 6, 0);
+    shade += digitPath(rows, i * 6 + 0.5, 0.5);
+  });
+  const sh = document.createElementNS(SVG_NS, 'path');
+  sh.setAttribute('class', 'szb-ds');
+  sh.setAttribute('d', shade);
+  const fg = document.createElementNS(SVG_NS, 'path');
+  fg.setAttribute('d', ink);
+  fg.setAttribute('fill', 'currentColor');
+  svg.append(sh, fg);
+  return svg;
+}
+
 /** Liczba kafelków na poziom 1/2/3. */
 const COUNT = [5, 6, 7] as const;
 /** Pola planszy: 8 (pion: 3 kolumny, poziom: 4×2) – zawsze więcej pól niż liczb, więc są puste dziury. */
@@ -40,7 +92,10 @@ const CSS = `
 .szb-next { flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; width:84px; height:76px; box-sizing:border-box;
   background:var(--me, #FFB000); color:var(--bg, #140D06); border:4px solid #000; box-shadow:${SHADOW}; font-weight:bold; line-height:1; }
 .szb-next small { font-size:14px; margin-bottom:4px; }
-.szb-next b { font-family:${HEAD_FONT}; font-size:56px; line-height:.75; }
+.szb-next b { display:flex; justify-content:center; font-size:44px; line-height:.75; }
+.szb-d { display:block; height:1em; width:calc(1em * var(--dw, 5.5) / 7.5); pointer-events:none; }
+.szb-ds { fill:#000; }
+.szb-next .szb-ds { fill:none; }
 .szb-next.ok { background:var(--ink, #F3E6C8); color:var(--green, #2E8B57); }
 .szb-next .px-ico { display:block; width:40px; height:40px; }
 .szb-side { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
@@ -56,10 +111,12 @@ const CSS = `
   font-size:clamp(32px, min(100cqw / var(--cols), 100cqh / var(--rows)) * .62, 120px); font-weight:bold; line-height:1; min-height:0; min-width:0; padding:0;
   border:4px solid #000; border-radius:0; background:var(--line, #3A2A18); color:var(--ink, #F3E6C8); text-shadow:3px 3px 0 #000;
   box-shadow:inset 3px 3px 0 rgba(255,255,255,.12), inset -3px -3px 0 rgba(0,0,0,.35), ${SHADOW};
+  display:flex; align-items:center; justify-content:center;
   touch-action:none; -webkit-tap-highlight-color:transparent; }
 .szb-t.hint { border-color:var(--me, #FFB000); animation:szb-pulse 1s steps(2) infinite; }
 .szb-t.done { transform:translate(2px, 2px); box-shadow:var(--px-shadow-sm, 2px 2px 0 #000); background:var(--bg, #140D06);
   border-color:var(--bg-3, #2A1C0E); color:var(--line, #3A2A18); text-shadow:none; animation:none; }
+.szb-t.done .szb-ds { fill:none; }
 .szb-t.bad { animation:szb-bad .4s steps(1); }
 .szb-lock { position:absolute; inset:0 4px 4px 0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:6px;
   background:rgba(20,13,6,.85); border:4px solid var(--red, #C8372D); color:var(--ink, #F3E6C8); font-weight:bold; text-align:center; }
@@ -80,7 +137,7 @@ const CSS = `
 }
 @container szb (orientation: landscape) and (max-height: 180px) {
   .szb-in { padding:6px; }
-  .szb-next b { font-size:44px; }
+  .szb-next b { font-size:36px; }
   .szb-next small { margin-bottom:2px; }
   .szb-tip { display:none; }
 }
@@ -142,7 +199,8 @@ export const szyb: MinigameDef = {
       if (slot === undefined) continue;
       const b = document.createElement('button');
       b.className = 'szb-t';
-      b.textContent = String(v);
+      b.append(numberSvg(v));
+      b.setAttribute('aria-label', String(v));
       b.dataset['v'] = String(v);
       // Pion: 3 kolumny, poziom: 4 kolumny – ten sam porządek pól (po obrocie liczby nie tasują się od nowa).
       b.style.setProperty('--pr', String(Math.floor(slot / 3) + 1));
@@ -159,7 +217,9 @@ export const szyb: MinigameDef = {
     let lockedUntil = 0;
     let timer: ReturnType<typeof setInterval> | null = null;
     const show = (): void => {
-      nextNum.textContent = String(Math.min(next, n));
+      const v = Math.min(next, n);
+      nextNum.replaceChildren(numberSvg(v));
+      nextNum.setAttribute('aria-label', String(v));
       pips.forEach((p, i) => p.classList.toggle('on', i < next - 1));
       tiles.forEach((t, v) => t.classList.toggle('hint', v === next));
     };
@@ -204,6 +264,7 @@ export const szyb: MinigameDef = {
       show();
       if (next > n) {
         nextNum.replaceChildren(iconEl('ok'));
+        nextNum.removeAttribute('aria-label');
         nextBox.classList.add('ok');
         tip.textContent = 'OTWARTE!';
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
