@@ -62,6 +62,13 @@ function labelFont(): string {
 const NICK_DIRS = offsets([0, -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12], [0, -0.6, 0.6, -1.2, 1.2]);
 
 /**
+ * Kupka przy pakowalni: miejsca paczek w kolejności dokładania = kolejności rysowania (z tyłu do przodu, potem 2. warstwa),
+ * więc bliższa paczka zawsze zachodzi na dalszą. [x w połówkach szerokości paczki, y w połówkach wysokości rombu, warstwa].
+ * Dół: romb 2×2 (tył, lewo, prawo, przód), góra: dwie paczki na stykach dolnych.
+ */
+const PILE_SLOTS: readonly (readonly [number, number, number])[] = [[0, -1, 0], [-1, 0, 0], [1, 0, 0], [0, 1, 0], [-0.5, -0.5, 1], [0.5, 0.5, 1]];
+
+/**
  * Widok planszy poza grą (strona /podglad): stała skala zamiast dopasowania do ekranu, własne tło (null = przezroczyste),
  * siatka pól, odstęp od góry (TV: pasek HUD).
  */
@@ -319,7 +326,15 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     if (ov?.badge) labels.push({ kind: 'budynek', str: ov.badge, x: cx, y: top - 12 * k, size: 5, color: '#9fd3ff', dirs: NICK_DIRS, alpha: 1 });
     if (ov?.pile && ov.pile.count > 0) {
       const ps = sprite(ov.pile.sprite);
-      for (let i = 0; i < Math.min(ov.pile.count, 8); i++) blit(ctx, ps, bx + L.tw * 0.45 + (i % 4) * 5 * k, by + L.th * 0.2 - Math.floor(i / 4) * 5 * k, '#d7263d');
+      // Izometryczny stos paczek na ziemi obok budynku (prawy przedni róg). Krok = połowa szerokości paczki (+1 px odstępu),
+      // pion 2:1; druga warstwa podniesiona o wysokość ściany paczki. Działa z każdym rozmiarem sprite'a.
+      const hw = ((ps ? ps.w : 8) / 2) * k, hh = hw / 2, lift = (ps ? ps.h * 0.36 : 4) * k;
+      const gx = bx + L.tw * 0.6, gy = by + L.th * 0.35;
+      const n = Math.min(ov.pile.count, PILE_SLOTS.length);
+      for (let i = 0; i < n; i++) {
+        const sl = PILE_SLOTS[i]!;
+        blit(ctx, ps, gx + sl[0] * hw, gy + sl[1] * hh - sl[2] * lift, '#d7263d');
+      }
     }
   }
 
@@ -351,7 +366,9 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       ctx.restore();
     } else blit(ctx, s, cx + shake, cy0 - hop, hex);
     let top = cy0 - hop - (s ? s.anchor[1] : 24) * k;
-    if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top - k); top -= (it ? it.h : 8) * k + 2 * k; }
+    // Niesiona rzecz stoi na czapce (anchor przedmiotu = jego dolny róg, czapka zaczyna się 1 px pod górą sprite'a elfa),
+    // wyśrodkowana nad elfem; nick idzie nad jej górną krawędź.
+    if (p.carrySprite) { const it = sprite(p.carrySprite); blit(ctx, it, cx, top + k); top -= ((it ? it.anchor[1] : 8) - 1) * k + 2 * k; }
     if (p.progress !== null) { bar(cx - 10 * k, top - 4 * k, 20 * k, 3 * k, p.progress, '#c9b18f'); top -= 6 * k; }
     const ly = Math.max(20, top - 4);
     labels.push({ kind: 'nick', str: p.nick, x: cx, y: ly, size: 6.5, dirs: NICK_DIRS, under: hex, alpha: ctx.globalAlpha,
