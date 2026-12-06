@@ -165,6 +165,97 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await admin(request, { cmd: 'reset' });
 });
 
+// Komunikaty nie zasłaniają planszy bardziej, niż muszą: „schodki” wzdłuż lewej dolnej krawędzi rombu planszy
+// (krawędź liczona z pikseli canvasa, nie ze wzoru), półprzezroczyste tło, tekst w pełni kryjący, starsze bledną.
+for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  test(`komunikaty radia ${vp.width}×${vp.height}: półprzezroczyste i przy krawędzi planszy, nie na niej`, async ({ page, request }, testInfo) => {
+    const errors: string[] = [];
+    await admin(request, { cmd: 'reset' });
+    await page.setViewportSize(vp);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // bez animacji wjazdu i bez cząstek pogody na canvasie
+    let extra: Toast[] = [];
+    await page.routeWebSocket('**/ws', (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => {
+        if (typeof m !== 'string') { ws.send(m); return; }
+        const msg = JSON.parse(m) as { t?: string; state?: { toasts?: Toast[] } };
+        if (msg.t === 'state' && msg.state) { msg.state.toasts = [...extra]; ws.send(JSON.stringify(msg)); }
+        else ws.send(m);
+      });
+    });
+    collectErrors(page, 'ekran', errors);
+    await page.goto('/host');
+    await admin(request, { cmd: 'add_bot' });
+    await admin(request, { cmd: 'add_bot' });
+    await admin(request, { cmd: 'start' });
+    await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+    extra = [
+      { id: 9301, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg', tone: 'info' },
+      { id: 9302, text: 'Uwaga! Lód na jeziorze pęka', tone: 'warn' },
+      { id: 9303, text: 'Brawo! Norma wyrobiona w 80%', tone: 'good' },
+    ];
+    await expect(liveToasts(page)).toHaveCount(3);
+    await page.waitForTimeout(300);
+
+    // Tło półprzezroczyste (70–80% u najnowszego, starsze bardziej), tekst i element w pełni kryjące, czcionka jak była.
+    const looks = await liveToasts(page).evaluateAll((els) => els.map((el) => {
+      const cs = getComputedStyle(el);
+      const alpha = (c: string): number => {
+        const m = /[\d.]+(?=\)$)/.exec(c.replace(/\s/g, ''));
+        return c.includes('/') || c.startsWith('rgba') ? Number(m?.[0] ?? 1) : 1;
+      };
+      const txt = el.querySelector('.txt');
+      return { bg: alpha(cs.backgroundColor), ink: alpha(cs.color), opacity: Number(cs.opacity), txt: txt ? Number(getComputedStyle(txt).opacity) : 0, font: parseFloat(cs.fontSize) };
+    }));
+    const newest = looks[looks.length - 1], oldest = looks[0];
+    if (!newest || !oldest) throw new Error('brak komunikatów');
+    expect(newest.bg, 'tło najnowszego komunikatu półprzezroczyste').toBeGreaterThanOrEqual(0.7);
+    expect(newest.bg).toBeLessThanOrEqual(0.8);
+    expect(oldest.bg, 'starszy komunikat bledszy').toBeLessThan(newest.bg);
+    for (const l of looks) {
+      expect(l.bg, 'tło na tyle ciemne, że jasny tekst czytelny na śniegu').toBeGreaterThanOrEqual(0.65);
+      expect([l.ink, l.opacity, l.txt], 'tekst w pełni kryjący').toEqual([1, 1, 1]);
+      expect(l.font, 'czcionka czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
+    }
+
+    // Krawędź planszy z pikseli canvasa (tło nieba #121C30): na wysokości górnego brzegu komunikatu pierwszy od lewej
+    // ciąg ≥ 8 pikseli innych niż niebo. Komunikat kończy się przed nią – chyba że jest już najwęższy (10 em).
+    const boxes = await Promise.all((await liveToasts(page).all()).map(box));
+    const edges = await page.evaluate((ys) => {
+      const c = document.getElementById('c') as HTMLCanvasElement;
+      const r = c.getBoundingClientRect(), sx = c.width / r.width;
+      const ctx = c.getContext('2d');
+      if (!ctx) return ys.map(() => -1);
+      return ys.map((y) => {
+        const row = ctx.getImageData(0, Math.round((y - r.top) * sx), c.width, 1).data;
+        let run = 0;
+        for (let x = 0; x < c.width; x++) {
+          const i = x * 4;
+          const sky = Math.abs((row[i] ?? 0) - 0x12) + Math.abs((row[i + 1] ?? 0) - 0x1c) + Math.abs((row[i + 2] ?? 0) - 0x30) < 24;
+          run = sky ? 0 : run + 1;
+          if (run >= 8) return r.left + (x - 7) / sx;
+        }
+        return Number.MAX_SAFE_INTEGER;
+      });
+    }, boxes.map((b) => b.y + 2));
+    boxes.forEach((b, i) => {
+      const font = looks[i]?.font ?? 0, edge = edges[i] ?? -1;
+      const narrowest = b.width <= 10 * font + 2;
+      const right = b.x + b.width;
+      expect(right <= edge + 4 || narrowest, `komunikat ${i} wchodzi na planszę (prawy brzeg ${Math.round(right)}, krawędź ${Math.round(edge)}, szer. ${Math.round(b.width)})`).toBe(true);
+      const next = boxes[i + 1];
+      if (next) expect(overlaps(b, next), `komunikaty ${i} i ${i + 1} na sobie`).toBe(false);
+    });
+    const first = boxes[0];
+    if (first) expect(overlaps(first, await box(page.locator('#hud'))), 'komunikat na HUD-zie').toBe(false);
+    await shot(page, testInfo, `ekran-komunikaty-${vp.width}`);
+
+    extra = [];
+    expect(errors, 'błędy w przeglądarce').toEqual([]);
+    await admin(request, { cmd: 'reset' });
+  });
+}
+
 test('kopiący elf: duży, animowany pikselowy kilof nad głową – widać z daleka, kto nie patrzy na TV', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
