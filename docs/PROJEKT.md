@@ -10,8 +10,8 @@ do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo 
 
 ## 2. Świat i ton
 
-Biegun Północny jako kołchoz „Czerwona Gwiazdka”. Mikołaj zasiada w zarządzie Partii i wyznacza plan. Gracze to elfy-brygadziści.
-Zima, gospodarka planowa, humor, pixel art w izometrii.
+Biegun Północny, fabryka prezentów Mikołaja. Mikołaj wyznacza dzienny plan, gracze to elfy.
+Zima, humor, pixel art w izometrii.
 
 ## 3. Gracze i sterowanie
 
@@ -51,7 +51,7 @@ DZIEŃ (90 s) ─▶ WIECZÓR (15 s) ─▶ WERDYKT (4 s) ─▶ następny dzie�
 
 - W rękach można nieść **jedną rzecz** (węgiel albo prezent), widać ją nad głową elfa.
 - **Kradzież widać tylko wzrokiem:** ktoś musi zobaczyć na TV, jak idziesz z prezentem do swojej daczy. Gra nie pokazuje żadnych dowodów.
-- Koniec dnia: rzeczy w rękach przepadają („zabiera Komisarz”), kupka przy pakowalni zostaje na jutro.
+- Koniec dnia: rzeczy w rękach przepadają („zabiera Mikołaj”), kupka przy pakowalni zostaje na jutro.
 
 ### 5.2 Cel dnia: jeden pasek, dwie kreski
 
@@ -91,7 +91,7 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 | Składnik | Punkty |
 |---|---|
 | worek (prezenty w daczy) | 1 za prezent |
-| **Przodownik Pracy** (najwięcej wykopanego węgla w całej grze; remis: wszyscy z remisu) | +5 |
+| **Złoty Kilof** (najwięcej wykopanego węgla w całej grze; remis: wszyscy z remisu) | +5 |
 | **Premia Mikołaja** (dzień 4 do górnej kreski) | +2 dla każdego |
 
 Wygrywa najwięcej punktów. Jeśli którykolwiek dzień nie wykonał planu: **Lista niegrzecznych**, przegrywają wszyscy.
@@ -146,7 +146,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 
 | Decyzja | Cena |
 |---|---|
-| kopiesz węgiel (Przodownik +5) | nie widzisz, kto kradnie, a wszyscy widzą, że nie patrzysz |
+| kopiesz węgiel (Złoty Kilof +5) | nie widzisz, kto kradnie, a wszyscy widzą, że nie patrzysz |
 | pilnujesz innych | nie pracujesz, ciepło spada |
 | kradniesz | ryzyko wydania; za dużo = plan pada i przegrywają wszyscy |
 | zostawiasz nadwyżkę na stosie | ulepszenie dla wszystkich (także złodziei) zamiast punktów dla siebie |
@@ -161,7 +161,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 | Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami PLAN i ULEPSZENIE**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
 | Wieczór | wynik dnia (stos / plan / ulepszenie), „Głosy: 3/4”, karty pogody i głosy Ludu |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
-| Wigilia | tabela: worek, Przodownik, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
+| Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
 
 ### Telefon elfa
 | Faza | Ekran |
@@ -199,7 +199,7 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 | minigierka: minimalny czas / poziom wg dnia | 1,5 s / 1, 1, 2, 2 (kilof −1, min. 1) |
 | pogoda: mróz / zamieć / odwilż | ciepło ×1,5 / ruch ×1,4 / ciepło ×0,6 + 3–5 pól przerębla |
 | utrudnienia na dzień / okno | 0, 1, 2, 2 / 20–70 s; zaspa 1–2 pola, AKCJA ×3; awaria 15 s; zawał 10 s; ślizgawica 3 pola, poślizg 2 pola |
-| Przodownik / Premia / kara za zły głos | +5 / +2 / −1 |
+| Złoty Kilof / Premia / kara za zły głos | +5 / +2 / −1 |
 
 ## 12. Telefon, wygląd i dźwięk
 
