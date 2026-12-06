@@ -128,6 +128,8 @@ const toastEls = new Map<number, HTMLElement>();
 /** Najwęższy komunikat przy krawędzi planszy (w em czcionki komunikatu): niżej tekst łamałby się na zbyt wiele linii. */
 const TOAST_MIN_EM = 10;
 let boardDims: { w: number; h: number } | null = null;
+/** Odstęp nad komunikatem (token --gap z host.html, 12 → 16 px) – liczony z CSS, żeby układ w JS zgadzał się z wyglądem. */
+const toastGap = (el: HTMLElement): number => parseFloat(getComputedStyle(el).marginTop) || 0;
 
 /**
  * Lewy wierzchołek rombu planszy w pikselach CSS (względem okna). Kopia wzoru `layout()` z render.ts
@@ -183,7 +185,7 @@ function layoutToasts(): void {
   const toasts = $('toasts');
   const tLeft = toasts.getBoundingClientRect().left;
   const hLeft = hint && hint.style.display !== 'none' ? hint.getBoundingClientRect().left : Infinity;
-  toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(860px, calc(100% - 32px), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
+  toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(860px, calc(100% - 2 * var(--safe-x)), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
   const live = [...$('toasts').querySelectorAll<HTMLElement>('.toast:not(.out)')];
   for (const el of live) el.classList.remove('over');
   const center = $('center');
@@ -196,7 +198,7 @@ function layoutToasts(): void {
   for (let i = live.length - 1; i >= 0; i--) {
     const el = live[i];
     if (!el) continue;
-    room -= el.offsetHeight + 10;
+    room -= el.offsetHeight + toastGap(el);
     if (room < 0 && i < live.length - 1) el.classList.add('over');
     else el.dataset.age = String(Math.min(age++, 2)); // starsze bledną (CSS), najnowszy najwyraźniejszy
   }
@@ -222,7 +224,7 @@ function hugBoard(live: HTMLElement[], all: HTMLElement[]): void {
       const free = corner.x + 2 * Math.max(0, topY - corner.y) - left - 12;
       const min = TOAST_MIN_EM * parseFloat(getComputedStyle(el).fontSize);
       el.style.maxWidth = `${Math.floor(Math.max(min, free))}px`;
-      bottom = topY - 10;
+      bottom = topY - toastGap(el);
     }
   }
 }

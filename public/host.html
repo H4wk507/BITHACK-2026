@@ -15,6 +15,30 @@
     --font-head:var(--px-font-head, var(--px-font, ui-monospace, Menlo, monospace));
     --shadow:var(--px-shadow, 4px 4px 0 #000);
     --board:#121C30; --ok:#46a758;
+    /* Skala HUD-u i komunikatów (decyzja: docs/decisions/tech/2026-12-06-skala-hud.md). Typografia: 5 stopni co ~1,333 (kwarta)
+       od 1,25vw, każdy zaokrąglony do 4 px (pikselowe fonty są ostre w wielokrotnościach 4): 1280 px → 16/20/28/36/52, 1920 px → 24/32/44/56/76. */
+    --fs-xs:clamp(16px, round(1.25vw, 4px), 32px);   /* podpisy: nazwa miernika, kreski PLAN / ULEPSZENIE, pogoda, „czas” */
+    --fs-sm:clamp(20px, round(1.667vw, 4px), 40px);  /* hasła drugiego rzędu (zapas skali) */
+    --fs-md:clamp(24px, round(2.222vw, 4px), 52px);  /* tekst komunikatu radia */
+    --fs-lg:clamp(28px, round(2.963vw, 4px), 68px);  /* wartości HUD-u: faza, czas, cel, ciepło */
+    --fs-xl:clamp(40px, round(3.95vw, 4px), 92px);   /* hasła (zapas skali) */
+    /* Odstępy: wyłącznie wielokrotności 4 px; „płynne” rosną z ekranem (1280 → 1920). */
+    --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
+    --gap:clamp(8px, round(0.833vw, 4px), 24px);      /* 12 → 16: między ramkami, ikoną a tekstem, komunikatami */
+    --pad-y:clamp(8px, round(0.625vw, 4px), 16px);    /* 8 → 12: wnętrze ramki w pionie */
+    --pad-x:clamp(12px, round(1.25vw, 4px), 32px);    /* 16 → 24: wnętrze ramki w poziomie */
+    /* Margines bezpieczny TV (2,5% = połowa klasycznego title-safe 5%; nowe TV nie przycinają obrazu): 32/20 → 48/28 px. */
+    --safe-x:clamp(16px, round(2.5vw, 4px), 96px);
+    --safe-y:clamp(12px, round(2.5vh, 4px), 56px);
+    /* Ramka okienka: czarny obrys 3 px + ciemnobrązowa listwa w środku + twardy cień – ta sama w HUD-zie i w komunikatach. */
+    --bw:3px; --bw-sm:2px; --frame:inset 0 0 0 var(--bw) var(--edge);
+    /* Wiersze ramki HUD-u: wartość | pas podpisów kresek | pasek. Każda ramka ma te same wiersze, więc linie bazowe i paski są wspólne. */
+    --track-h:clamp(16px, round(1.25vw, 4px), 32px);
+    --mark-over:var(--sp-1);                                   /* kreska wystaje nad / pod pasek (poza jego ramką) */
+    --mark-h:calc(var(--fs-xs) - 2px + 2 * var(--bw));          /* podpis kreski (same wersaliki): linia tekstu + ramka = 20 → 28 px */
+    --row-val:var(--fs-lg);
+    --row-band:var(--mark-h);
+    --row-bar:var(--track-h);
   }
   * { box-sizing:border-box; border-radius:0; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden; font:16px/1.35 var(--font); -webkit-font-smoothing:none; }
@@ -26,7 +50,7 @@
   h1, h2, #hPhase, #hTime, .meter .val, .mark .mlbl, #center .tbl th, #center .tbl td.num, #center .rank b, #pause { font-family:var(--font-head); font-weight:400; }
 
   /* Ramka „okienka z gry”: czarny obrys, ciemnobrązowa listwa w środku, twardy cień. */
-  .box { background:var(--panel); border:3px solid var(--k); box-shadow:inset 0 0 0 3px var(--edge), var(--shadow); padding:9px 14px; }
+  .box { background:var(--panel); border:var(--bw) solid var(--k); box-shadow:var(--frame), var(--shadow); padding:var(--pad-y) var(--pad-x); }
 
   /* ---------------------------------------------------------------- panel boczny */
   aside { width:320px; background:var(--bg); border-left:4px solid var(--k); box-shadow:inset 4px 0 0 var(--edge); padding:16px 16px 16px 20px;
@@ -78,39 +102,49 @@
   input[type=range]::-moz-range-thumb { box-sizing:border-box; width:14px; height:20px; background:var(--amber); border:3px solid var(--k); border-radius:0; box-shadow:inset -2px -2px 0 #b36b00; }
 
   /* ---------------------------------------------------------------- HUD */
-  #hud { position:absolute; left:16px; right:16px; top:14px; display:flex; gap:14px; align-items:stretch; pointer-events:none; }
-  #hPhase { font-size:32px; line-height:1; font-weight:bold; color:var(--amber); letter-spacing:2px; text-shadow:2px 2px 0 #000; }
-  #hSub { font-size:clamp(15px, 1.25vw, 24px); color:var(--dim); font-weight:bold; }
-  #hTimeBox { display:flex; align-items:center; }
-  #hTime { font-size:clamp(44px, 3.8vw, 72px); line-height:1; font-weight:bold; min-width:3.2ch; text-align:center; text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
+  /* Każda ramka HUD-u (faza, czas, mierniki) to ta sama siatka: wartość | pas podpisów kresek | pasek. Ramki mają wspólną górę
+     i wysokość, wartości i podpisy w pierwszym wierszu – wspólną linię bazową, a paski i podpisy pod wartością – wspólną oś. */
+  #hud { position:absolute; left:var(--safe-x); right:var(--sp-4); top:var(--safe-y); display:flex; gap:var(--gap); align-items:stretch; pointer-events:none; }
+  .hbox, .meter { display:grid; align-content:start;
+    grid-template-rows:var(--row-val) var(--sp-1) var(--row-band) calc(var(--mark-over) + var(--sp-1)) var(--row-bar); }
+  /* Bez mierników (poczekalnia, wieczór) nie ma podpisów kresek: pas znika, ramki fazy i czasu są niższe – ale nadal równe. */
+  #hud:not(:has(.meter)) .hbox { grid-template-rows:var(--row-val) var(--sp-1) 0 0 var(--row-bar); }
+  .r-val { grid-row:1; } .r-bar { grid-row:5; }
+  #hPhase { font-size:var(--fs-lg); line-height:1; color:var(--amber); letter-spacing:2px; text-shadow:2px 2px 0 #000; white-space:nowrap; }
+  /* Podpis pod wartością (dzień i pogoda, „czas”) na osi pasków mierników. */
+  #hSub, .hbox .cap { font-size:var(--fs-xs); line-height:var(--row-bar); color:var(--dim); font-weight:bold; white-space:nowrap; }
+  #hSub .px-ico { vertical-align:-.15em; }
+  .hbox .cap { text-align:center; text-transform:uppercase; letter-spacing:1px; }
+  #hTime { font-size:var(--fs-lg); line-height:1; min-width:3.2ch; text-align:center; text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
   #hTime.hurry { color:#ff7b72; animation:blink 1s steps(1) infinite; }
   @keyframes blink { 50% { color:var(--red); } }
   /* HUD z 3 m (E1): duża liczba celu, grube kreski z podpisami nad paskiem, kolor ciepła wg wartości. Zwarty – nie zasłania planszy. */
-  #meters { flex:1; display:flex; gap:14px; min-width:0; }
-  .meter { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:4px; padding:6px 14px 10px; }
-  .meter.heat { flex:.6; }
-  .meter .lbl { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .meter .lbl .name { font-size:clamp(14px, 1.1vw, 22px); line-height:1.2; font-weight:bold; color:var(--dim); letter-spacing:1px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #meters { flex:1; display:flex; gap:var(--gap); min-width:0; }
+  .meter { flex:1; min-width:0; }
+  .meter.heat { flex:.5; }
+  /* Nazwa (i nagroda za górną kreskę w drugiej linii) kończy się na linii bazowej dużej liczby po prawej. */
+  .meter .lbl { grid-row:1; height:var(--row-val); display:flex; justify-content:space-between; align-items:last baseline; gap:var(--gap); min-width:0; }
+  .meter .lbl .name { font-size:var(--fs-xs); line-height:calc(var(--fs-xs) + 2px); font-weight:bold; color:var(--dim); letter-spacing:1px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .meter .lbl .sub { display:block; color:var(--ink); letter-spacing:0; overflow:hidden; text-overflow:ellipsis; }
-  .meter .lbl .val { flex:none; font-size:clamp(36px, 3vw, 60px); line-height:1; color:var(--ink); text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
+  .meter .lbl .val { flex:none; font-size:var(--fs-lg); line-height:1; color:var(--ink); text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
   /* Pasek z klocków: czarny obrys, wypełnienie w jednym kolorze z jasną górną krawędzią, przerwy co 5% (20 klocków). */
-  .track { height:clamp(18px, 1.5vw, 30px); margin-top:clamp(20px, 1.7vw, 32px); background:var(--well); border:3px solid var(--k); position:relative;
+  .track { grid-row:5; height:var(--track-h); background:var(--well); border:var(--bw) solid var(--k); position:relative;
     box-shadow:inset 0 3px 0 rgba(0,0,0,.5), 3px 3px 0 #000; }
   .track::after { content:''; position:absolute; inset:0; pointer-events:none;
     background:repeating-linear-gradient(90deg, transparent 0 calc(5% - 3px), var(--k) calc(5% - 3px) 5%); }
-  .meter:not(:has(.mark)) .track { margin-top:4px; }
-  .track.low-row { margin-bottom:clamp(20px, 1.7vw, 32px); }
+  /* Podpis zepchnięty pod pasek (nachodził na sąsiedni): ramka rośnie w dół o jego wysokość, reszta HUD-u się nie przesuwa. */
+  .meter:has(.track.low-row) { padding-bottom:calc(var(--pad-y) + var(--sp-2) + var(--mark-h)); }
   .fill { height:100%; background-color:#c9964f; box-shadow:inset 0 3px 0 rgba(255,255,255,.35), inset 0 -3px 0 rgba(0,0,0,.3);
     transition:width .4s steps(4, end), background-color .3s steps(3, end); }
   .fill.good { background-color:var(--ok); } .fill.warm { background-color:#f76b15; }
   .fill.cold { background-color:var(--water, #3E7DB8); } .fill.neutral { background-color:#c9964f; }
-  .mark { position:absolute; z-index:1; top:-8px; bottom:-8px; width:4px; margin-left:-2px; background:var(--ink); box-shadow:0 0 0 3px #000; }
+  .mark { position:absolute; z-index:1; top:calc(-1 * (var(--mark-over) + var(--bw))); bottom:calc(-1 * (var(--mark-over) + var(--bw))); width:4px; margin-left:-2px; background:var(--ink); box-shadow:0 0 0 3px #000; }
   .mark.hit { background:#8fd16a; }
-  .mark .mlbl { position:absolute; bottom:calc(100% + 3px); left:50%; transform:translateX(-50%); font-size:clamp(18px, 1.4vw, 28px); line-height:1.05; letter-spacing:1px;
-    color:var(--ink); background:var(--panel); border:3px solid var(--ink); box-shadow:2px 2px 0 #000; padding:0 5px; white-space:nowrap; }
+  .mark .mlbl { position:absolute; bottom:calc(100% + var(--sp-1)); left:50%; transform:translateX(-50%); font-size:var(--fs-xs); line-height:calc(var(--fs-xs) - 2px); letter-spacing:1px;
+    color:var(--ink); background:var(--panel); border:var(--bw) solid var(--ink); box-shadow:2px 2px 0 #000; padding:0 var(--sp-1); white-space:nowrap; }
   .mark.hit .mlbl { color:#8fd16a; border-color:#8fd16a; }
   .mark .mlbl.al { left:-2px; transform:none; } .mark .mlbl.ar { left:auto; right:-2px; transform:none; }
-  .mark .mlbl.low { bottom:auto; top:calc(100% + 3px); }
+  .mark .mlbl.low { bottom:auto; top:calc(100% + var(--sp-1)); }
 
   /* ---------------------------------------------------------------- panel fazy (wieczór, werdykt, Wigilia) */
   #center { position:absolute; left:50%; top:54%; transform:translate(-50%, -50%); width:max-content; min-width:min(760px, 86%); max-width:92%; display:none; pointer-events:none; } /* rośnie do szerokości tabeli (Wigilia), nie wylewa jej poza ramkę */
@@ -141,15 +175,17 @@
   #center .tbl .crown { margin-left:6px; }
 
   /* ---------------------------------------------------------------- komunikaty radia: czytelne z 3 m, ikona typu, wjazd z lewej skokami */
-  #toasts { position:absolute; left:16px; bottom:16px; max-width:min(860px, calc(100% - 32px)); display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
-  .toast { display:flex; align-items:center; gap:14px; margin-top:10px; max-height:240px; overflow:hidden;
-    background:color-mix(in srgb, var(--panel) var(--toast-bg, 80%), transparent); border:3px solid var(--k); border-left:12px solid var(--amber); box-shadow:inset 0 0 0 3px var(--edge), var(--shadow);
-    padding:10px 18px 10px 12px; font-size:clamp(24px, 2.3vw, 42px); line-height:1.2; font-weight:bold; color:var(--ink);
+  /* Ta sama skala co HUD: tekst --fs-md, wysokość linii = tekst + 8 px (siatka 4 px), ikona typu w kwadracie o boku jednej linii
+     przy PIERWSZEJ linii tekstu (nie pływa na środku przy 3 liniach), wnętrze --pad-y / --pad-x, odstęp od ikony i między komunikatami --gap. */
+  #toasts { --toast-line:calc(var(--fs-md) + var(--sp-2)); position:absolute; left:var(--safe-x); bottom:var(--safe-y); max-width:min(860px, calc(100% - 2 * var(--safe-x)));
+    display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
+  .toast { display:flex; align-items:flex-start; gap:var(--gap); margin-top:var(--gap); max-height:50vh; overflow:hidden;
+    background:color-mix(in srgb, var(--panel) var(--toast-bg, 80%), transparent); border:var(--bw) solid var(--k); border-left:var(--sp-3) solid var(--amber); box-shadow:var(--frame), var(--shadow);
+    padding:var(--pad-y) var(--pad-x) var(--pad-y) var(--gap); font-size:var(--fs-md); line-height:var(--toast-line); font-weight:bold; color:var(--ink);
     text-shadow:2px 2px 0 #000; animation:toastIn .35s steps(5, end) both; }
-  .toast .ico { flex:none; display:grid; place-items:center; width:1.6em; height:1.6em; font-size:.9em; background:var(--well); border:3px solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
-  /* Ikona typu komunikatu: pikselowa 16×16 w całkowitej skali (×2, na dużym TV ×3), z twardym cieniem. */
-  .toast .ico .px-ico { width:32px; height:32px; filter:drop-shadow(2px 2px 0 #000); }
-  @media (min-width:1700px) { .toast .ico .px-ico { width:48px; height:48px; } }
+  .toast .ico { flex:none; display:grid; place-items:center; width:var(--toast-line); height:var(--toast-line); background:var(--well); border:var(--bw-sm) solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
+  /* Ikona typu komunikatu: pikselowa 16×16 w całkowitej skali (×2, na dużym TV ×3 – największa, jaka mieści się w kwadracie), z twardym cieniem. */
+  .toast .ico .px-ico { --ico:round(down, calc(var(--toast-line) - 2 * var(--bw-sm)), 16px); width:var(--ico); height:var(--ico); filter:drop-shadow(2px 2px 0 #000); }
   .toast .txt { min-width:0; }
   .toast .txt .px-ico, #center .px-ico, #hud .px-ico { filter:drop-shadow(2px 2px 0 #000); }
   .toast.warn { border-left-color:var(--red); } .toast.warn .ico { border-color:var(--red); background:#3a1512; }
@@ -159,7 +195,7 @@
   .toast.over { display:none; }
   .toast.out { animation:toastOut .5s steps(6, end) forwards; }
   @keyframes toastIn { from { transform:translateX(-115%); opacity:0; } to { transform:none; opacity:1; } }
-  @keyframes toastOut { 0% { transform:none; opacity:1; } 60% { transform:translateX(-115%); opacity:0; max-height:240px; margin-top:10px; padding-top:10px; padding-bottom:10px; }
+  @keyframes toastOut { 0% { transform:none; opacity:1; } 60% { transform:translateX(-115%); opacity:0; max-height:50vh; margin-top:var(--gap); padding-top:var(--pad-y); padding-bottom:var(--pad-y); }
     100% { transform:translateX(-115%); opacity:0; max-height:0; margin-top:0; padding-top:0; padding-bottom:0; border-top-width:0; border-bottom-width:0; } }
   @media (prefers-reduced-motion: reduce) { .toast, .toast.out, #hTime.hurry { animation:none; } .toast.out { display:none; } }
 
@@ -177,8 +213,8 @@
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="hud">
-      <div class="box"><div id="hPhase">…</div><div id="hSub"></div></div>
-      <div class="box" id="hTimeBox" style="display:none"><div id="hTime"></div></div>
+      <div class="box hbox" id="hPhaseBox"><div id="hPhase" class="r-val">…</div><div id="hSub" class="r-bar"></div></div>
+      <div class="box hbox" id="hTimeBox" style="display:none"><div id="hTime" class="r-val"></div><div class="cap r-bar">czas</div></div>
       <div id="meters"></div>
     </div>
     <div id="center"><div class="box" id="centerBox"></div></div>
