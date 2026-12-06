@@ -41,7 +41,7 @@ const client = createClient<HostServerMessage>({
   onStatus: (s) => { if (s !== 'open') flash('Brak połączenia z serwerem, łączę ponownie…'); else $('banner').style.display = 'none'; },
   onMessage(msg) {
     switch (msg.t) {
-      case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; break;
+      case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
       case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
@@ -125,6 +125,27 @@ function panelWithTable(h: HTMLElement, p: Panel, t: PanelTable): HTMLElement[] 
 const TOAST_MAX = 3;
 const TOAST_ICON: Record<Toast['tone'], IconId> = { info: 'radio', warn: 'uwaga', good: 'ok' };
 const toastEls = new Map<number, HTMLElement>();
+/** Najwęższy komunikat przy krawędzi planszy (w em czcionki komunikatu): niżej tekst łamałby się na zbyt wiele linii. */
+const TOAST_MIN_EM = 10;
+let boardDims: { w: number; h: number } | null = null;
+
+/**
+ * Lewy wierzchołek rombu planszy w pikselach CSS (względem okna). Kopia wzoru `layout()` z render.ts
+ * (TILE_W 32, HEADROOM 70, HUD_CSS_PX 96, kafel wyśrodkowany w `at(x, y)`) – e2e `ekran.spec.ts` sprawdza
+ * na pikselach canvasa, że komunikaty nie wchodzą na planszę dalej, niż muszą, więc rozjazd wzorów wyjdzie w teście.
+ */
+function boardLeftCorner(): { x: number; y: number } | null {
+  if (!boardDims) return null;
+  const { w, h } = boardDims;
+  const r = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.round(r.width * dpr), top = 96 * dpr, ch = Math.round(r.height * dpr) - top;
+  const k = Math.max(1, Math.floor(Math.min((cw * 0.96) / (((w + h) * 32) / 2), (ch * 0.96) / (((w + h) * 32) / 4 + 70))));
+  const tw = 32 * k, th = tw / 2;
+  const ox = Math.round(cw / 2 - ((w - h) * tw) / 4);
+  const oy = Math.round(top + (ch - ((w + h) * th) / 2 - 70 * k) / 2 + 70 * k + th / 2);
+  return { x: r.left + (ox - (h * tw) / 2) / dpr, y: r.top + (oy + ((h - 1) * th) / 2) / dpr };
+}
 
 function renderToasts(list: Toast[]): void {
   const sig = list.map((t) => t.id).join(',');
@@ -165,15 +186,44 @@ function layoutToasts(): void {
   toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(860px, calc(100% - 32px), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
   const live = [...$('toasts').querySelectorAll<HTMLElement>('.toast:not(.out)')];
   for (const el of live) el.classList.remove('over');
-  const box = $('toasts').getBoundingClientRect();
   const center = $('center');
+  // Przy panelu fazy na środku liczy się miejsce pod panelem: komunikat zostaje szeroki i niski (bez schodków).
+  hugBoard(center.style.display === 'block' ? [] : live, live);
+  const box = $('toasts').getBoundingClientRect();
   const above = center.style.display === 'block' ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
   let room = box.bottom - above - 12;
+  let age = 0;
   for (let i = live.length - 1; i >= 0; i--) {
     const el = live[i];
     if (!el) continue;
     room -= el.offsetHeight + 10;
     if (room < 0 && i < live.length - 1) el.classList.add('over');
+    else el.dataset.age = String(Math.min(age++, 2)); // starsze bledną (CSS), najnowszy najwyraźniejszy
+  }
+}
+
+/**
+ * „Schodki” wzdłuż lewej dolnej krawędzi planszy (iso 2:1): każdy komunikat jest najwyżej tak szeroki, jak wolne miejsce
+ * na lewo od krawędzi na wysokości jego górnego brzegu (najnowszy na dole najszerszy, starsze wyżej węższe), ale nie
+ * węższy niż TOAST_MIN_EM – plansza 14×14 zostawia w rogu za mało miejsca na 3 duże komunikaty, więc resztę zasłonięcia
+ * łagodzi półprzezroczyste tło. Dwa przebiegi: szerokość zmienia łamanie tekstu, więc i wysokość.
+ */
+function hugBoard(live: HTMLElement[], all: HTMLElement[]): void {
+  for (const el of all) el.style.maxWidth = '';
+  const corner = boardLeftCorner();
+  if (!corner || live.length === 0) return;
+  const left = $('toasts').getBoundingClientRect().left; // nie el: w trakcie wjazdu element jest przesunięty
+  for (let pass = 0; pass < 2; pass++) {
+    let bottom = $('toasts').getBoundingClientRect().bottom;
+    for (let i = live.length - 1; i >= 0; i--) {
+      const el = live[i];
+      if (!el) continue;
+      const topY = bottom - el.offsetHeight;
+      const free = corner.x + 2 * Math.max(0, topY - corner.y) - left - 12;
+      const min = TOAST_MIN_EM * parseFloat(getComputedStyle(el).fontSize);
+      el.style.maxWidth = `${Math.floor(Math.max(min, free))}px`;
+      bottom = topY - 10;
+    }
   }
 }
 window.addEventListener('resize', layoutToasts);
