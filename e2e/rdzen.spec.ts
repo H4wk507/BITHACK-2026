@@ -38,3 +38,22 @@ for (const [who, url] of [['telefon', '/join'], ['ekran', '/host']] as const) {
     await ctx.close();
   });
 }
+
+// Zwiastun /teaser (docs/PREZENTACJA.md): strona wczytuje się bez błędów, czeka na gest (dźwięk), po kliknięciu rusza.
+interface Teaser { ready?: boolean; started: boolean; t: number }
+const teaser = (page: Page): Promise<Teaser> => page.evaluate(() => (window as unknown as { __teaser: Teaser }).__teaser);
+
+test('zwiastun /teaser: wczytuje się bez błędów i startuje po kliknięciu', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/teaser');
+  await expect(page.locator('#start')).toBeVisible();
+  await expect.poll(async () => (await teaser(page)).ready).toBe(true);
+  expect((await teaser(page)).started).toBe(false);
+  await page.locator('#start').click();
+  await expect(page.locator('#start')).toBeHidden();
+  await expect.poll(async () => (await teaser(page)).t).toBeGreaterThan(0.5);
+  await page.screenshot({ path: 'test-results/zrzuty/zwiastun.png' });
+  expect(errors).toEqual([]);
+});

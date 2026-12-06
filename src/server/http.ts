@@ -88,6 +88,7 @@ export function createHttpServer(deps: { game: () => Game; hub: () => Hub; match
       if (pathname === '/') { res.writeHead(302, { Location: isLocalRequest(req) ? '/host' : '/join' }).end(); return; }
       if (pathname === '/host') return serveFile(res, 'host.html');
       if (pathname === '/join' || pathname === '/j') return serveFile(res, 'join.html');
+      if (pathname === '/teaser') return serveFile(res, 'teaser.html'); // zwiastun 30 s (docs/PREZENTACJA.md)
       if (pathname === '/health') return json(res, 200, { ok: true, ...deps.hub().counts() });
       if (pathname === '/favicon.ico') { res.writeHead(204).end(); return; }
 
