@@ -60,7 +60,7 @@ export function buildMeter(m: HudMeter): HTMLElement {
 
 /**
  * Podpisy kresek nad paskiem: nie wychodzą poza pasek (przy krawędzi wyrównane do kreski), a gdy dwa na siebie
- * nachodzą (np. PLAN tuż przed ULEPSZENIEM) – późniejszy schodzi pod pasek. Mierzymy raz po zmianie HUD-u i przy resize.
+ * nachodzą (np. PLAN tuż przed ULEPSZENIEM) – wcześniejszy kończy się na swojej kresce, a gdy to nie wystarcza, późniejszy schodzi pod pasek. Mierzymy raz po zmianie HUD-u i przy resize.
  */
 export function layoutMarks(root: HTMLElement): void {
   for (const track of root.querySelectorAll<HTMLElement>('.track')) {
@@ -68,7 +68,8 @@ export function layoutMarks(root: HTMLElement): void {
     const tb = track.getBoundingClientRect();
     const labels = [...track.querySelectorAll<HTMLElement>('.mlbl')];
     for (const l of labels) l.classList.remove('al', 'ar', 'low');
-    const placed: DOMRect[] = [];
+    const placed: { l: HTMLElement; r: DOMRect }[] = [];
+    const GAP = 12; // najmniejszy odstęp między podpisami (z cieniem) – bliżej zlewają się w jeden napis
     labels
       .map((l) => ({ l, x: l.parentElement?.getBoundingClientRect().left ?? 0 }))
       .sort((a, b) => a.x - b.x)
@@ -78,8 +79,18 @@ export function layoutMarks(root: HTMLElement): void {
         else if (r.right > tb.right) l.classList.add('ar');
         r = l.getBoundingClientRect();
         const prev = placed[placed.length - 1];
-        if (prev && r.left < prev.right + 6) { l.classList.add('low'); track.classList.add('low-row'); return; }
-        placed.push(r);
+        // Ciasno: najpierw poprzedni podpis kończy się na swojej kresce (zamiast stać na jej środku), a dopiero gdy i to
+        // nie pomaga – późniejszy schodzi pod pasek. Dzięki temu oba zwykle zostają w jednym rzędzie nad paskiem.
+        if (prev && r.left < prev.r.right + GAP && !prev.l.classList.contains('al')) {
+          const before = prev.l.className;
+          prev.l.classList.remove('al'); prev.l.classList.add('ar');
+          const moved = prev.l.getBoundingClientRect();
+          const prev2 = placed[placed.length - 2];
+          if (r.left >= moved.right + GAP && moved.left >= tb.left && (!prev2 || moved.left >= prev2.r.right + GAP)) prev.r = moved;
+          else prev.l.className = before;
+        }
+        if (prev && r.left < prev.r.right + GAP) { l.classList.add('low'); track.classList.add('low-row'); return; }
+        placed.push({ l, r });
       });
   }
 }

@@ -592,6 +592,141 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
 
+// Równy HUD (skala: docs/decisions/tech/2026-12-06-skala-hud.md): ramki na jednej wysokości, wartości i podpisy na wspólnej
+// linii bazowej, paski mierników na jednej osi, rozmiary pisma i odstępy na siatce 4 px, margines bezpieczny TV;
+// komunikaty radia z tą samą skalą – równe wnętrza i odstępy, ikona typu przy pierwszej linii tekstu.
+for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
+  test(`HUD i komunikaty ${vp.width}×${vp.height}: równe ramki, wspólne linie bazowe, siatka 4 px`, async ({ page, request }, testInfo) => {
+    const errors: string[] = [];
+    await admin(request, { cmd: 'reset' });
+    await page.setViewportSize(vp);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const hud: Hud = { ...dayHud(9, 70, false), subtitle: 'DZIEŃ 2/4 · [[pogoda_mroz]] mróz' };
+    const toasts: Toast[] = [
+      { id: 9401, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg', tone: 'info' },
+      { id: 9402, text: 'Uwaga! Lód na jeziorze pęka', tone: 'warn' },
+      { id: 9403, text: 'Brawo! Norma wyrobiona w 80%', tone: 'good' },
+    ];
+    let inject = false;
+    await page.routeWebSocket('**/ws', (ws) => {
+      const server = ws.connectToServer();
+      server.onMessage((m) => {
+        if (typeof m !== 'string') { ws.send(m); return; }
+        const msg = JSON.parse(m) as { t?: string; state?: HostState };
+        if (msg.t === 'state' && msg.state && inject) { msg.state.hud = hud; msg.state.panel = null; msg.state.toasts = toasts; ws.send(JSON.stringify(msg)); }
+        else ws.send(m);
+      });
+    });
+    collectErrors(page, 'ekran', errors);
+    await page.goto('/host');
+    await admin(request, { cmd: 'add_bot' });
+    await admin(request, { cmd: 'add_bot' });
+    await admin(request, { cmd: 'start' });
+    await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+    inject = true;
+    await expect(page.locator('#meters .meter .val').first()).toHaveText('9/12');
+    await expect(liveToasts(page)).toHaveCount(3);
+    await expect(page.locator('#hTimeBox')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300);
+
+    // Ramki: faza, czas, cel, ciepło – wspólna górna krawędź i wysokość.
+    const frames = await Promise.all((await page.locator('#hud > .box:visible, #meters .meter').all()).map(box));
+    expect(frames.length, 'ramki HUD-u').toBe(4);
+    const f0 = frames[0]!;
+    frames.forEach((f, i) => {
+      expect(Math.abs(f.y - f0.y), `ramka ${i}: górna krawędź`).toBeLessThanOrEqual(1);
+      expect(Math.abs(f.height - f0.height), `ramka ${i}: wysokość`).toBeLessThanOrEqual(1);
+    });
+
+    // Linie bazowe: zerowy znacznik inline-block na końcu ostatniej linii tekstu stoi na jej linii bazowej.
+    const baselines = (sel: string): Promise<{ who: string; y: number }[]> => page.locator(sel).evaluateAll((els) => els.map((el) => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+      el.append(probe);
+      const y = probe.getBoundingClientRect().top;
+      probe.remove();
+      return { who: `${el.id || el.className}: ${el.textContent ?? ''}`.slice(0, 40), y };
+    }));
+    const sameLine = (rows: { who: string; y: number }[], what: string, tol: number): void => {
+      const ys = rows.map((r) => r.y);
+      expect(Math.max(...ys) - Math.min(...ys), `${what}: ${rows.map((r) => `${r.who} @${r.y.toFixed(1)}`).join(' | ')}`).toBeLessThanOrEqual(tol);
+    };
+    // Wiersz wartości: nazwa fazy, czas, liczby mierników i podpisy obok nich (nagroda w drugiej linii, „CIEPŁO”).
+    const values = await baselines('#hPhase, #hTime, #meters .val, #meters .name .sub, #meters .meter:not(:has(.sub)) .name');
+    expect(values.length).toBe(6);
+    sameLine(values, 'wartości i podpisy HUD-u na jednej linii bazowej', 2);
+    // Wiersz pasków: oba paski na jednej osi, podpisy pod wartością (dzień i pogoda, „czas”) na tej samej osi.
+    const tracks = await Promise.all((await page.locator('#meters .track').all()).map(box));
+    expect(tracks.length).toBe(2);
+    expect(Math.abs(tracks[0]!.y - tracks[1]!.y), 'paski celu i ciepła na jednej linii').toBeLessThanOrEqual(1);
+    expect(Math.abs(tracks[0]!.height - tracks[1]!.height), 'paski tej samej grubości').toBeLessThanOrEqual(1);
+    sameLine(await baselines('#hSub, #hTimeBox .cap'), 'podpisy pod wartością na jednej linii bazowej', 2);
+    await expect(page.locator('#hSub .px-ico--pogoda_mroz'), 'pogoda w ramce fazy').toBeVisible();
+    for (const sel of ['#hSub', '#hTimeBox .cap']) {
+      const c = await box(page.locator(sel));
+      expect(Math.abs(c.y + c.height / 2 - (tracks[0]!.y + tracks[0]!.height / 2)), `${sel}: na osi pasków`).toBeLessThanOrEqual(2);
+    }
+    // Podpisy kresek: nad paskiem w jednym rzędzie, 8 px od paska (na czubku kreski); zepchnięty (za ciasno,
+    // np. ULEPSZENIE tuż za PLANEM na wąskim ekranie) – tak samo 8 px pod paskiem.
+    const mark = async (sel: string): Promise<Box[]> => Promise.all((await page.locator(sel).all()).map(box));
+    const above = await mark('#meters .mlbl:not(.low)'), below = await mark('#meters .mlbl.low');
+    expect(above.length + below.length).toBe(2);
+    expect(above.length, 'co najmniej jeden podpis nad paskiem').toBeGreaterThanOrEqual(1);
+    if (vp.width >= 1920) expect(below, 'na dużym ekranie PLAN i ULEPSZENIE mieszczą się nad paskiem').toEqual([]);
+    const tr = tracks[0]!;
+    for (const m of above) expect(Math.abs(tr.y - (m.y + m.height) - 8), 'podpis kreski 8 px nad paskiem').toBeLessThanOrEqual(1);
+    for (const m of below) expect(Math.abs(m.y - (tr.y + tr.height) - 8), 'zepchnięty podpis 8 px pod paskiem').toBeLessThanOrEqual(1);
+
+    // Skala: rozmiary pisma HUD-u i komunikatów to wielokrotności 4 px; wnętrza ramek też.
+    const sizes = await page.locator('#hPhase, #hSub, #hTime, #hTimeBox .cap, #meters .name, #meters .val, #meters .mlbl, #toasts .toast')
+      .evaluateAll((els) => els.map((el) => ({ who: el.id || el.className, fs: parseFloat(getComputedStyle(el).fontSize) })));
+    for (const s of sizes) expect(s.fs % 4, `${s.who}: ${s.fs}px poza siatką 4 px`).toBe(0);
+    const pads = await page.locator('#hud > .box:visible, #meters .meter, #toasts .toast:not(.out)').evaluateAll((els) => els.map((el) => {
+      const c = getComputedStyle(el);
+      return { who: el.id || el.className, t: parseFloat(c.paddingTop), b: parseFloat(c.paddingBottom), r: parseFloat(c.paddingRight) };
+    }));
+    for (const p of pads) for (const v of [p.t, p.b, p.r]) expect(v % 4, `${p.who}: wnętrze ${v}px poza siatką 4 px`).toBe(0);
+
+    // Margines bezpieczny TV (2,5% ekranu): HUD i komunikaty nie przy samej krawędzi.
+    const hb = await box(page.locator('#hud'));
+    expect(hb.x, 'HUD: margines z lewej').toBeGreaterThanOrEqual(vp.width * 0.025 - 1);
+    expect(hb.y, 'HUD: margines z góry').toBeGreaterThanOrEqual(vp.height * 0.025 - 1);
+    const tb = await box(page.locator('#toasts'));
+    expect(tb.x, 'komunikaty: margines z lewej').toBeGreaterThanOrEqual(vp.width * 0.025 - 1);
+    expect(vp.height - (tb.y + tb.height), 'komunikaty: margines z dołu').toBeGreaterThanOrEqual(vp.height * 0.025 - 1);
+
+    // Komunikaty: równe wnętrza (góra = dół), równe odstępy między nimi, ikona = kwadrat o boku jednej linii przy pierwszej linii.
+    const ts = await liveToasts(page).evaluateAll((els) => els.map((el) => {
+      const c = getComputedStyle(el);
+      const ico = el.querySelector('.ico')?.getBoundingClientRect(), txt = el.querySelector('.txt')?.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { y: r.top, h: r.height, pt: parseFloat(c.paddingTop), pb: parseFloat(c.paddingBottom), line: parseFloat(c.lineHeight),
+        ico: ico ? { y: ico.top, w: ico.width, h: ico.height } : null, txtY: txt?.top ?? 0, lines: txt ? Math.round(txt.height / parseFloat(c.lineHeight)) : 0 };
+    }));
+    expect(ts.length).toBe(3);
+    expect(ts.some((t) => t.lines >= 2), 'długi komunikat łamie się na kilka linii').toBe(true);
+    const gaps: number[] = [];
+    ts.forEach((t, i) => {
+      expect(t.pt, `komunikat ${i}: wnętrze góra = dół`).toBe(t.pb);
+      expect(t.line % 4, `komunikat ${i}: wysokość linii na siatce 4 px`).toBe(0);
+      expect(t.ico, `komunikat ${i}: ikona`).not.toBeNull();
+      expect(Math.abs(t.ico!.h - t.line), `komunikat ${i}: ikona wysoka na jedną linię`).toBeLessThanOrEqual(1);
+      expect(Math.abs(t.ico!.w - t.ico!.h), `komunikat ${i}: ikona kwadratowa`).toBeLessThanOrEqual(1);
+      expect(Math.abs(t.ico!.y - t.txtY), `komunikat ${i}: ikona przy pierwszej linii tekstu`).toBeLessThanOrEqual(1);
+      const next = ts[i + 1];
+      if (next) gaps.push(next.y - (t.y + t.h));
+    });
+    for (const g of gaps) expect(Math.abs(g - gaps[0]!), `równe odstępy między komunikatami (${gaps.join(', ')})`).toBeLessThanOrEqual(1);
+    expect(gaps[0]! % 4, 'odstęp między komunikatami na siatce 4 px').toBe(0);
+    await shot(page, testInfo, `ekran-hud-rowny-${vp.width}`);
+
+    inject = false;
+    expect(errors, 'błędy w przeglądarce').toEqual([]);
+    await admin(request, { cmd: 'reset' });
+  });
+}
+
 test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe wiersze dla reszty', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
