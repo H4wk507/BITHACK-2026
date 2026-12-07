@@ -138,6 +138,9 @@
     grid-template-rows:var(--row-val) var(--sp-1) var(--row-band) calc(var(--mark-over) + var(--sp-1)) var(--row-bar); }
   /* Bez mierników (poczekalnia, wieczór) nie ma podpisów kresek: pas znika, ramki fazy i czasu są niższe – ale nadal równe. */
   #hud:not(:has(.meter)) .hbox { grid-template-rows:var(--row-val) var(--sp-1) 0 0 var(--row-bar); }
+  /* Bez podtytułu (poczekalnia: sam napis POCZEKALNIA) ramka obejmuje tylko wartość – bez pustego pasa na dole. */
+  #hud .hbox:has(> #hSub:empty) { grid-template-rows:var(--row-val); }
+  #hSub:empty { display:none; }
   .r-val { grid-row:1; } .r-bar { grid-row:5; }
   #hPhase { font-size:var(--fs-lg); line-height:1; color:var(--amber); letter-spacing:2px; text-shadow:2px 2px 0 #000; white-space:nowrap; }
   /* Podpis pod wartością (dzień i pogoda, „czas”) na osi pasków mierników. */
