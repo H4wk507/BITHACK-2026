@@ -162,7 +162,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 | Faza | Co widać |
 |---|---|
 | Lobby | mapa, kod QR, lista graczy i widzów (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
-| Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z kreskami NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
+| Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z klockiem na każdy prezent i medalami progów NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
 | Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy widzów |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
 | Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |

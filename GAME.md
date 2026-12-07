@@ -52,7 +52,7 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 ## Ekrany
 
 - [ ] Ekran startowy / lobby (kod QR, lista graczy i widzów, 3 zdania zasad, „S = start”)
-- [ ] Gra + HUD – HUD pokazuje: dzień X/4 (z ikoną pogody) i pod nim budzik z czasem, pasek celu z prezentem i kreskami NORMA i PONAD NORMĘ, pierścień ciepła, komunikaty
+- [ ] Gra + HUD – HUD pokazuje: dzień X/4 (z ikoną pogody) i pod nim budzik z czasem, pasek celu z prezentem (klocek na prezent) i medalami progów NORMA i PONAD NORMĘ, pierścień ciepła, komunikaty
 - [ ] Pauza
 - [ ] Wieczór (głosy x/n, karty pogody), werdykt
 - [ ] Wigilia (tabela punktów, ujawnienie worków) / Lista niegrzecznych

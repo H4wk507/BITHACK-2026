@@ -274,11 +274,73 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   img.rect(10, 46, 6, 6, '#FF7A1A'); img.rect(11, 47, 4, 3, '#FFD34D'); img.rect(48, 46, 6, 6, '#FF7A1A');
   img.outline(edge); sprites['objects/kotlownia.png'] = img;
 }
-{ // pakowalnia: drewniana, czerwona wstążka na dachu, prezenty przy wejściu
-  const { img, edge } = building({ wallL: '#7A5230', wallR: '#94663D', roof: '#2E8B57', edge: '#2A1A0C', H: 24 });
-  img.poly([[32, 18], [34, 18], [34, 46], [32, 46]], '#D7263D'); img.rect(8, 32, 48, 2, '#D7263D');
-  img.rect(42, 62, 6, 6, '#D7263D'); img.rect(44, 62, 2, 6, '#FFD34D'); img.rect(14, 63, 6, 5, '#3E8ED0');
-  img.outline(edge); sprites['objects/pakowalnia.png'] = img;
+{ // PAKOWALNIA (2x2 pola, 64x72, środek podstawy 32,56): różowa ceglana fabryka w izometrii 2:1 jak kopalnia i stos.
+  // Świat: X w prawo-w-dół, Y w lewo-w-dół (pole = 8), Z w górę w pikselach; ekran: sx = 32 + 2(X − Y), sy = 40 + X + Y − Z.
+  // Światło z lewej: lewa ściana (Y = 15) jasna, prawa (X = 15) w cieniu. Wersje: bazowa, z taśmą (ulepszenie), awaria (4 klatki).
+  const K = '#140D06';
+  type P3 = [number, number, number];
+  type Box = { x: number; y: number; z: number; a: number; b: number; h: number };
+  const scr = (X: number, Y: number, Z: number): [number, number] => [32 + 2 * (X - Y), 40 + X + Y - Z];
+  const quad = (img: Img, pts: P3[], c: string): void => img.poly(pts.map(([X, Y, Z]) => scr(X, Y, Z)), c);
+  const faces = (img: Img, { x, y, z, a, b, h }: Box, top: string, left: string, right: string): void => {
+    const X1 = x + a, Y1 = y + b, Z1 = z + h;
+    quad(img, [[x, Y1, z], [X1, Y1, z], [X1, Y1, Z1], [x, Y1, Z1]], left);
+    quad(img, [[X1, y, z], [X1, Y1, z], [X1, Y1, Z1], [X1, y, Z1]], right);
+    quad(img, [[x, y, Z1], [X1, y, Z1], [X1, Y1, Z1], [x, Y1, Z1]], top);
+  };
+  // Bryła z własnym konturem 1 px (rysowane od tyłu do przodu, więc bliższa odcina się od dalszej).
+  const box = (img: Img, bx: Box, top: string, left: string, right: string): void => {
+    const m = new Img(img.w, img.h); faces(m, bx, K, K, K);
+    for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+      if (m.get(x, y)) continue;
+      if (m.get(x + 1, y) || m.get(x - 1, y) || m.get(x, y + 1) || m.get(x, y - 1)) img.set(x, y, K);
+    }
+    faces(img, bx, top, left, right);
+  };
+  // Prostokąt na lewej ścianie (Y = Yf: od X x, szer. w) i na prawej (X = Xf: od Y y, szer. w); od Z z, wys. h.
+  const onL = (img: Img, Yf: number, x: number, w: number, z: number, h: number, c: string): void => quad(img, [[x, Yf, z], [x + w, Yf, z], [x + w, Yf, z + h], [x, Yf, z + h]], c);
+  const onR = (img: Img, Xf: number, y: number, w: number, z: number, h: number, c: string): void => quad(img, [[Xf, y, z], [Xf, y + w, z], [Xf, y + w, z + h], [Xf, y, z + h]], c);
+  const factory = (belt: boolean): Img => {
+    const img = new Img(64, 72);
+    box(img, { x: 0, y: 0, z: 0, a: 16, b: 16, h: 2 }, '#E6D8C0', '#CDBD9F', '#A8987A'); // betonowy cokół
+    box(img, { x: 1, y: 1, z: 2, a: 14, b: 14, h: 22 }, '#C9B9A8', '#B0709E', '#7E4C72');
+    quad(img, [[2, 2, 24], [14, 2, 24], [14, 14, 24], [2, 14, 24]], '#8E817A'); // płaski dach z attyką
+    quad(img, [[2, 2, 24], [14, 2, 24], [14, 3, 24], [2, 3, 24]], '#6F635D');
+    quad(img, [[2, 2, 24], [3, 2, 24], [3, 14, 24], [2, 14, 24]], '#6F635D');
+    for (let z = 5; z < 24; z += 3) { onL(img, 15, 1, 14, z, 0.5, '#9A5E8A'); onR(img, 15, 1, 14, z, 0.5, '#6A3E60'); } // rzędy cegieł
+    for (const x of [8, 11]) { onL(img, 15, x, 2, 13, 6, K); onL(img, 15, x + 0.25, 1.5, 13.5, 5, '#7FC6C6'); onL(img, 15, x + 0.25, 0.5, 16, 2.5, '#BFEAEA'); }
+    for (const y of [3, 6, 9, 12]) for (const z of [7, 15]) { onR(img, 15, y, 2, z, 6, K); onR(img, 15, y + 0.25, 1.5, z + 0.5, 5, '#3E8E8E'); }
+    onL(img, 15, 2, 5, 2, 12, K); onL(img, 15, 2.5, 4, 2, 11, '#9FB4C3'); // brama załadunkowa
+    for (let z = 4; z < 13; z += 2) onL(img, 15, 2.5, 4, z, 0.5, '#7F95A6');
+    quad(img, [[1.5, 15, 15], [7.5, 15, 15], [7.5, 17, 13], [1.5, 17, 13]], '#C8372D'); // czerwony daszek nad bramą
+    onL(img, 15, 8, 5, 20, 3, K); onL(img, 15, 8.5, 4, 20.5, 2, '#FFD34D'); onL(img, 15, 10.25, 0.5, 20.5, 2, '#C8372D'); // szyld-prezent
+    for (const X of [4, 8, 12]) box(img, { x: X, y: 3, z: 24, a: 2, b: 2, h: 16 }, '#E8F4F4', '#CFE3E3', '#94B3B5'); // kominy
+    if (belt) { // ulepszenie: brama podniesiona, z wnętrza wyjeżdża taśma z paczką
+      onL(img, 15, 2.5, 4, 2, 8, '#2B2B2B'); onL(img, 15, 2.5, 4, 9.5, 0.5, '#7F95A6'); // otwarta brama (roleta u góry)
+      for (const Y of [16.2, 17.8]) box(img, { x: 3.8, y: Y, z: 0, a: 0.5, b: 0.5, h: 3 }, '#6B6F78', '#6B6F78', '#4A4E56'); // nóżki
+      box(img, { x: 3.4, y: 15, z: 3, a: 3, b: 3.6, h: 1 }, '#6B6F78', '#4A4E56', '#3A3A3A');
+      for (let Y = 15.4; Y < 18.5; Y += 0.9) quad(img, [[3.4, Y, 4], [6.4, Y, 4], [6.4, Y + 0.35, 4], [3.4, Y + 0.35, 4]], '#9AA0AA'); // rolki
+      box(img, { x: 4, y: 16.3, z: 4, a: 2, b: 2, h: 2.5 }, '#E0533F', '#C8372D', '#7A1F19'); // paczka ze wstążką
+      quad(img, [[4.8, 16.3, 6.5], [5.2, 16.3, 6.5], [5.2, 18.3, 6.5], [4.8, 18.3, 6.5]], '#FFE08A');
+      quad(img, [[4, 17.1, 6.5], [6, 17.1, 6.5], [6, 17.5, 6.5], [4, 17.5, 6.5]], '#FFE08A');
+      onL(img, 18.3, 4.8, 0.4, 4, 2.5, '#FFD34D'); onR(img, 6, 17.1, 0.4, 4, 2.5, '#B07A10');
+    }
+    return img;
+  };
+  sprites['objects/pakowalnia.png'] = factory(false);
+  sprites['objects/pakowalnia_tasma.png'] = factory(true);
+  // Awaria: 4 klatki 64x72 obok siebie, nad fabryką pulsuje żółty trójkąt ostrzegawczy (największy w 3. klatce).
+  const strip = new Img(64 * 4, 72), base = factory(false);
+  [0, 1, 2, 1].forEach((grow, f) => {
+    const fr = new Img(64, 72);
+    for (let y = 0; y < 72; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; if (base.px[i + 3]) fr.px.set(base.px.subarray(i, i + 4), i); }
+    const cx = 32, by = 52 + grow, hw = 15 + 2 * grow, top = 24 - 2 * grow;
+    fr.poly([[cx, top - 3], [cx + hw + 3, by + 1], [cx - hw - 3, by + 1]], K);
+    fr.poly([[cx, top], [cx + hw, by - 1], [cx - hw, by - 1]], grow === 2 ? '#FFE08A' : '#FFD34D');
+    fr.rect(cx - 1, top + 9, 3, 12 + grow, K); fr.rect(cx - 1, by - 7, 3, 3, K); // wykrzyknik
+    for (let y = 0; y < 72; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; if (fr.px[i + 3]) strip.px.set(fr.px.subarray(i, i + 4), (y * strip.w + f * 64 + x) * 4); }
+  });
+  sprites['objects/pakowalnia_awaria.png'] = strip;
 }
 { // (stary magazyn – zastąpiony przez stos_*; zostawiony tylko jako wzór)
   const { img, edge } = building({ wallL: '#7D7F86', wallR: '#9A9DA5', roof: '#C8372D', edge: '#2A2A2E', H: 26 });
@@ -454,14 +516,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
   for (const x of [8, 18, 40, 50]) { kot.rect(x, 44, 7, 8, '#FF7A1A'); kot.rect(x + 1, 46, 5, 4, '#FFD34D'); }
   kot.outline('#2A0F0C'); sprites['objects/kotlownia_piec.png'] = kot;
 
-  const pak = building({ wallL: '#7A5230', wallR: '#94663D', roof: '#2E8B57', edge: '#2A1A0C', H: 24 }).img; // szybsza taśma
-  pak.poly([[32, 18], [34, 18], [34, 46], [32, 46]], '#D7263D'); pak.rect(8, 32, 48, 2, '#D7263D');
-  pak.poly([[40, 70], [64, 58], [64, 62], [40, 74]], '#4A4A4A'); for (let i = 0; i < 4; i++) pak.rect(44 + i * 5, 64 - i * 2, 3, 2, '#FFD34D');
-  pak.outline('#2A1A0C'); sprites['objects/pakowalnia_tasma.png'] = pak;
-
-  const awa = building({ wallL: '#5E5E5E', wallR: '#767676', roof: '#4F5F55', edge: '#222222', H: 24 }).img; // awaria: szaro, czerwony X
-  awa.poly([[22, 20], [26, 20], [42, 40], [38, 40]], '#E5484D'); awa.poly([[38, 20], [42, 20], [26, 40], [22, 40]], '#E5484D');
-  awa.outline('#222222'); sprites['objects/pakowalnia_awaria.png'] = awa;
+  // pakowalnia_tasma i pakowalnia_awaria: wyżej, w bloku PAKOWALNIA
   // kopalnia_kilof (nowy kilof): wyżej, w bloku KOPALNIA
 }
 

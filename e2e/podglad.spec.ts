@@ -79,7 +79,7 @@ test('podgląd: ostrzeżenia w galerii – brak pliku, zły pasek, tint bez mage
     const res = await route.fetch();
     const m = (await res.json()) as { sprites: Record<string, Record<string, unknown>> };
     m.sprites['test.brak'] = { file: 'objects/nie_ma_takiego.png', anchor: [0, 0] };
-    m.sprites['test.pasek'] = { file: 'objects/pakowalnia.png', anchor: [31, 56], frames: 4 };
+    m.sprites['test.pasek'] = { file: 'objects/pakowalnia.png', anchor: [32, 56], frames: 3 }; // 64 px na 3 klatki
     m.sprites['test.tint'] = { file: 'items/coal.png', anchor: [4, 8], tint: true };
     m.sprites['kopalnia_test'] = { file: 'objects/zaspa.png', anchor: [16, 16] }; // „budynek” na płótnie zaspy
     await route.fulfill({ response: res, json: m });
@@ -87,7 +87,7 @@ test('podgląd: ostrzeżenia w galerii – brak pliku, zły pasek, tint bez mage
   await page.goto('/podglad#galeria');
   const card = (n: string) => page.locator(`#cards .card[data-sprite="${n}"]`);
   await expect(card('test.brak')).toContainText('brak pliku objects/nie_ma_takiego.png');
-  await expect(card('test.pasek')).toContainText('62 px nie dzieli się przez 4');
+  await expect(card('test.pasek')).toContainText('64 px nie dzieli się przez 3');
   await expect(card('test.tint')).toContainText('brak magenty');
   await expect(card('elf')).not.toContainText('brak magenty');
   await expect(card('kopalnia_test')).toContainText('nietypowe płótno 32×24 (zwykle 64×72)');
