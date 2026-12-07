@@ -7,7 +7,7 @@ import { $, createClient } from '../common/net.ts';
 import { iconEl, setIconText } from '../common/icons.ts';
 import { applyTexts } from '../common/teksty.ts';
 import { t, T } from '../../shared/teksty.ts';
-import type { IconId } from '../../shared/icons.ts';
+import { splitIcons, stripIcons, type IconId } from '../../shared/icons.ts';
 import { loadAssets, type Assets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
@@ -35,7 +35,7 @@ let renderer: Renderer | null = null;
 let assets: Assets | null = null;
 let pendingMap: HostServerMessage & { t: 'world' } | null = null;
 let showDebug = false;
-const sigs = { hud: '', panel: '', side: '', toasts: '' };
+const sigs = { hud: '', head: '', panel: '', side: '', toasts: '' };
 
 const client = createClient<HostServerMessage>({
   who: 'host',
@@ -71,9 +71,17 @@ const fmt = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${
 
 // ------------------------------------------------------------------ HUD
 function renderHud(hud: Hud, s: HostState): void {
-  setIconText($('hPhase'), s.phase.title);
-  setIconText($('hSub'), hud.subtitle);
-  $('hProg').textContent = hud.progress ?? '';
+  // Tekst ramki dnia przebudowujemy tylko przy zmianie (stan przychodzi 20×/s, ikony nie migają).
+  const head = JSON.stringify([s.phase.title, hud.subtitle, hud.progress ?? '']);
+  if (head !== sigs.head) {
+    sigs.head = head;
+    setIconText($('hPhase'), s.phase.title);
+    // Pogoda w ramce dnia: same ikony (np. śnieżynka mrozu), słowo w podpowiedzi – ramka zostaje wąska, cel dnia szeroki.
+    const sub = $('hSub');
+    sub.replaceChildren(...splitIcons(hud.subtitle).flatMap((p) => (typeof p === 'string' ? [] : [iconEl(p.icon)])));
+    sub.title = stripIcons(hud.subtitle).trim();
+    $('hProg').textContent = hud.progress ?? '';
+  }
   $('pause').style.display = s.phase.paused ? 'block' : 'none';
   const sig = JSON.stringify(hud.meters);
   if (sig === sigs.hud) return;
@@ -87,8 +95,8 @@ function tickClock(): void {
   if (!state) return;
   const ms = state.phase.remainingMs === null ? null : Math.max(0, state.phase.remainingMs - (state.phase.paused ? 0 : performance.now() - stateAt));
   $('hTime').textContent = ms === null ? '' : fmt(ms);
-  $('hTimeBox').hidden = ms === null; // faza bez limitu czasu (poczekalnia, Wigilia): bez pustej kolumny czasu
-  $('hTime').classList.toggle('hurry', ms !== null && ms < 10_000);
+  $('hTimeBox').hidden = ms === null; // faza bez limitu czasu (poczekalnia, Wigilia): bez ramki czasu
+  $('hTimeBox').classList.toggle('hurry', ms !== null && ms < 10_000); // ostatnie 10 s: budzik dzwoni, czas miga
 }
 setInterval(tickClock, 200);
 

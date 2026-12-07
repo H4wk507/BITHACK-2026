@@ -385,6 +385,8 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 @keyframes px-migot { from { background-position: 0 0; } to { background-position: 133.333% 0; } }
 @media (prefers-reduced-motion: reduce) { .px-ico--gwiazdka-migot { animation: none; } }
 .px-ico--kokarda { background-image: url('../icons/kokarda.png'); }
+.px-ico--prezent { background-image: url('../icons/prezent.png'); }
+.px-ico--budzik { background-image: url('../icons/budzik.png'); }
 .px-ico--zaspa { background-image: url('../icons/zaspa.png'); }
 .px-ico--awaria { background-image: url('../icons/awaria.png'); }
 .px-ico--zawal { background-image: url('../icons/zawal.png'); }

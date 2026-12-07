@@ -67,7 +67,7 @@ export const dzien = {
           label: reward ? t('fazy.dzien.hud.celDniaZNagroda', { nagroda: reward }) : t('fazy.dzien.hud.celDnia'),
           value: stack,
           max: Math.max(dayUpper, stack, 1),
-          text: `${stack}/${dayPlan}`,
+          text: t('fazy.dzien.hud.stanCelu', { stos: stack, norma: dayPlan }),
           marks: [
             { at: dayPlan, label: t('fazy.dzien.hud.kreskaPlan') },
             // Nagroda (ulepszenie / Premia) jest w nazwie miernika; kreska nazywa się zawsze „PONAD NORMĘ”.
