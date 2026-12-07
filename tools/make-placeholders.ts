@@ -533,20 +533,18 @@ const UI_ICONS: Record<string, string[]> = {
     '.............gg.', '............ggg.', '...........ggg..', '..........ggg...', '.gg......ggg....', '.ggg....ggg.....',
     '..ggg..ggg......', '...ggggggd......', '....ggggd.......', '.....ggd........',
   ],
-  radio: [ // 📻 (radio Partii)
-    '',
-    '...........G....', '..........G.....', '.........G......', '.wwwwwwwwwwwwww.', '.wDDDDDDDwPPPPw.', '.wDBDBDBDwPRPPw.', '.wDDDDDDDwPPPPw.',
-    '.wDBDBDBDwwwwww.', '.wDDDDDDDwYwwYw.', '.wDBDBDBDwYwwYw.', '.wDDDDDDDwwwwww.', '.wwwwwwwwwwwwww.', '.DD..........DD.',
+  radio: [ // 📻 (radio Partii): drewniane retro z zaokrągloną górą, jasna maskownica, złota skala
+    '', '.....wwwwww.....', '...wwllllllww...', '..wllPPPPPPllw..', '..wlPPBPPBPPlw..', '.wlPPPBPPBPPPlw.', '.wlPBPBPPBPBPlw.',
+    '.wlPBPBPPBPBPlw.', '.wlPPPPPPPPPPlw.', '.wllllllllllllw.', '.wlYlAAAAAAlYlw.', '.wllllllllllllw.', '.wwwwwwwwwwwwww.', '..DD........DD..',
   ],
   wycisz: [ // 🔇
     '', '', '',
     '......P.........', '.....PP.........', '....PPP.RR...RR.', '.PPPPPP..RR.RR..', '.PPPPPP...RRR...', '.PPPPPP...RRR...',
     '.PPPPPP..RR.RR..', '....PPP.RR...RR.', '.....PP.........', '......P.........',
   ],
-  gwiazda: [ // ⭐
-    '',
-    '.......YY.......', '.......YY.......', '......YYYA......', '......YYYA......', '.YYYYYYYYAAAAAA.', '..YYYYYYYYAAAA..', '...YYYYYYYAAA...',
-    '....YYYYYYAA....', '....YYYYYAAA....', '...YYYYYAAAAA...', '...YYYY..AAAA...', '..YYYY....AAAA..', '..YYY......AAA..', '..YY........AA..',
+  gwiazda: [ // ⭐ czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy)
+    '', '.......Y........', '.......Y........', '......YAY..Y....', '......YAY.......', '.....YAHAY......', '...YYAHHHAYY....',
+    '.YYAAHHHHHAAYY..', '...YYAHHHAYY....', '.....YAHAY......', '......YAY.......', '...Y..YAY.......', '.......Y........', '.......Y........',
   ],
   zaspa: [ // ❄ (zaspa na drodze)
     '',
@@ -568,9 +566,10 @@ const UI_ICONS: Record<string, string[]> = {
     '......SSSS......', '....SSHHSSSS....', '..SSSSHSSSSSSS..', '..ISSSSSSSSSSW..', '..IIISSSSSSWWW..', '..IIIIISSWWWWW..', '..IIIIIIWWWWWW..',
     '..IIHIIIWWWWWW..', '..IHIIIIWWWWWW..', '..IIIIIIWWWWWW..', '..IIIIIIWWWWWW..', '....IIIIWWWW....', '......IIWW......',
   ],
-  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): wygięty żelazny grot z dwoma szpicami (jasny wierzch, ciemny spód), trzonek z usłojeniem
-    '', '', '.....SSSSSS.....', '...SSHHHHHHSS...', '..SsGGGGGGGGsS..', '.SG....wD....GS.', '.s.....wD.....s.',
-    '.G....wD......G.', '......lD........', '.....wD.........', '.....wD.........', '....lD..........', '....wD..........', '...wD...........', '...DD...........',
+  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): stalowy grot łukiem, trzonek po skosie, spod szpica lecą iskry
+    '................', '......SSHHSSS...', '....SSsssssssS..', '...GG....sssGsS.', '...........lssS.', '..........w.ssS.',
+    '.........l..ssS.', '........w....sS.', '.......l.....sS.', '......w......sS.', '.....l.......SY.', '....w.......GS..',
+    '...l........G..A', '..w.............', '.D............H.', '..........Y.A...',
   ],
   pogoda_mroz: [ // ❄ / 🥶 (karta pogody: mróz)
     '', '',
