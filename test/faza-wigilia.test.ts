@@ -81,7 +81,7 @@ test('wigilia: porażka = Lista niegrzecznych, bez bonusów, worki ujawnione', (
   assert.equal(s.ends[0]!.result, 'lista niegrzecznych');
   const panel = s.g.currentPhase().panel?.(s.g);
   assert.ok(panel);
-  assert.equal(panel.title, 'PLAN NIEWYKONANY – Lista niegrzecznych');
+  assert.equal(panel.title, 'NORMA NIEWYKONANA – Lista niegrzecznych');
   assert.deepEqual(panel.rows.map((r) => [r.label, r.value]), [['G0', '3 prezenty'], ['G1', '1 prezent']]);
   for (const v of ['3', '3', '3']) s.g.choose(s.tokens[0]!, v);
   const screen = s.g.phoneScreen(s.p(0)).body;

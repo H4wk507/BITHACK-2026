@@ -515,7 +515,7 @@ const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
   subtitle: `DZIEŃ ${last ? 4 : 2}/4`,
   meters: [
     { label: last ? 'CEL DNIA · ponad normę: Premia Mikołaja' : 'CEL DNIA · ponad normę: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
-      marks: [{ at: 12, label: 'PLAN' }, { at: 15, label: last ? 'PREMIA' : 'ULEPSZENIE' }], tone: stack >= 12 ? 'good' : 'neutral' },
+      marks: [{ at: 12, label: 'NORMA' }, { at: 15, label: last ? 'PREMIA' : 'ULEPSZENIE' }], tone: stack >= 12 ? 'good' : 'neutral' },
     { label: 'CIEPŁO', value: heat, max: 100, text: `${heat}/100`, marks: [], tone: heat > 0 ? 'warm' : 'cold' },
   ],
 });
@@ -540,7 +540,7 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   await expect(sub).toHaveText('ponad normę: Drugi wagonik');
   expect(await sub.evaluate((el) => el.scrollWidth <= el.clientWidth), 'podpis nagrody ucięty').toBe(true);
   const labels = goal.locator('.mark .mlbl');
-  await expect(labels).toHaveText(['PLAN', 'ULEPSZENIE']);
+  await expect(labels).toHaveText(['NORMA', 'ULEPSZENIE']);
   for (const l of await labels.all()) {
     await expect(l).toBeVisible();
     expect(await fontPx(l), 'podpis kreski czytelny').toBeGreaterThanOrEqual(14);
@@ -580,7 +580,7 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
 
   // Ostatni dzień: plan wyrobiony (ikona ok), górna kreska = PREMIA; zimno = niebieski pasek.
   inject.hud = dayHud(13, 5, true);
-  await expect(labels).toHaveText(['PLAN', 'PREMIA']);
+  await expect(labels).toHaveText(['NORMA', 'PREMIA']);
   await expect(labels.first().locator('.px-ico--ok'), 'wyrobiona kreska: pikselowy ptaszek').toBeVisible();
   await expect(labels.nth(1).locator('.px-ico')).toHaveCount(0);
   await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
@@ -800,7 +800,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   // Wieczór: liczby w wierszach, głosy w stopce – też zwykły panel.
   inject.panel = {
     title: 'WIECZÓR · DZIEŃ 2/4', lines: ['Ponad normę! Ulepszenie: Drugi wagonik.'],
-    rows: [{ label: 'Stos', value: '15' }, { label: 'Plan', value: '12' }, { label: 'Ponad normę', value: '15' }], footer: 'Głosy: 1/3',
+    rows: [{ label: 'Stos', value: '15' }, { label: 'Norma', value: '12' }, { label: 'Ponad normę', value: '15' }], footer: 'Głosy: 1/3',
   };
   await expect(page.locator('#center .rank')).toHaveCount(3);
   await expect(table).toHaveCount(0);
@@ -913,6 +913,13 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
     s.weatherFx = 'blizzard';
     s.hud.meters = [{ label: 'STOS', value: stack, max: 10, text: `${stack}/10`, marks: [], tone: 'good' }];
     stack = Math.min(10, stack + 1);
+  });
+  // Stos przekracza najwyższą kreskę celu („ponad normę”) = fanfara.
+  let goal = 6;
+  await expectCue('ponadNorme', (s) => {
+    s.weatherFx = 'blizzard';
+    s.hud.meters = [{ label: 'CEL DNIA', value: goal, max: 10, text: `${goal}/10`, marks: [{ at: 5, label: 'NORMA' }, { at: 8, label: 'ULEPSZENIE' }], tone: 'good' }];
+    goal = Math.min(10, goal + 1);
   });
   await expectCue('werdykt', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'werdykt', title: 'WERDYKT' }; });
   await expectCue('faza', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'dzien', title: 'DZIEŃ' }; });

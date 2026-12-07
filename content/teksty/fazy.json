@@ -2,8 +2,8 @@
   "lobby": {
     "tytul": "POCZEKALNIA",
     "zasady": [
-      "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS, jeśli ich liczba jest poniżej PLANU przegrywają wszyscy.",
-      "[[gwiazda]] Prezent możesz po cichu schować do swojej DACZY, to twoje punkty, ale ktoś może cię zobaczyć",
+      "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS, jeśli ich liczba jest poniżej NORMY przegrywają wszyscy.",
+      "[[gwiazda]] Prezent możesz po cichu schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
       "[[radio]] Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro."
     ],
     "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).",
@@ -15,7 +15,7 @@
   },
   "dzien": {
     "tytul": "DZIEŃ",
-    "komunikatStart": "Dzień {dzien}/{dni}. Plan: {plan} prezentów na stos!",
+    "komunikatStart": "Dzień {dzien}/{dni}. Norma: {plan} prezentów na stos!",
     "telefon": {
       "podpowiedz": "Węgiel → kotłownia, prezent → stos. AKCJA przy budynku.",
       "infoNiesiesz": "niesiesz: {przedmiot} · worek {worek} · cel {stos}/{plan}",
@@ -30,7 +30,7 @@
       "celDnia": "CEL DNIA",
       "celDniaZNagroda": "CEL DNIA · ponad normę: {nagroda}",
       "nagrodaPremia": "Premia Mikołaja",
-      "kreskaPlan": "PLAN",
+      "kreskaPlan": "NORMA",
       "kreskaPremia": "PREMIA",
       "kreskaUlepszenie": "ULEPSZENIE",
       "cieplo": "CIEPŁO"
@@ -45,21 +45,21 @@
     },
     "panel": {
       "tytul": "WIECZÓR · DZIEŃ {dzien}/{dni}",
-      "planNiewykonany": "PLAN NIEWYKONANY! Przegrywają wszyscy.",
+      "planNiewykonany": "NORMA NIEWYKONANA! Przegrywają wszyscy.",
       "gornaKreskaUlepszenie": "Ponad normę! Ulepszenie: {ulepszenie}.",
       "gornaKreskaPremia": "Ponad normę! Premia Mikołaja dla każdego elfa.",
       "gornaKreska": "Ponad normę!",
-      "planWykonany": "Plan wykonany.",
+      "planWykonany": "Norma wykonana.",
       "pogodaLosowa": "Pogoda na jutro: losowa (brak Ludu).",
       "pogodaKarta": "{nazwa}: {glosy|głos|głosy|głosów}",
       "pogodaLudWybiera": "Lud wybiera pogodę na jutro: {karty}",
       "wierszStos": "Stos",
-      "wierszPlan": "Plan",
+      "wierszPlan": "Norma",
       "wierszGornaKreska": "Ponad normę",
       "stopkaGlosy": "Głosy: {n}/{wszyscy}"
     },
     "telefon": {
-      "porazkaTytul": "PLAN NIEWYKONANY",
+      "porazkaTytul": "NORMA NIEWYKONANA",
       "porazkaTekst": "Stos za niski. Mikołaj jest niezadowolony…",
       "glosujTytul": "Kogo wydajesz?",
       "glosujTekst": "Możesz zmienić zdanie do końca wieczoru.",
@@ -111,8 +111,8 @@
     },
     "telefon": {
       "porazkaTytul": "LISTA NIEGRZECZNYCH",
-      "porazkaElf": "Plan niewykonany – przegrywają wszyscy.\nTwój worek: {worek|prezent|prezenty|prezentów}.",
-      "porazkaLud": "Plan niewykonany – elfy przegrywają wszyscy.\nDzięki za grę!",
+      "porazkaElf": "Norma niewykonana – przegrywają wszyscy.\nTwój worek: {worek|prezent|prezenty|prezentów}.",
+      "porazkaLud": "Norma niewykonana – elfy przegrywają wszyscy.\nDzięki za grę!",
       "ludWygrywa": "Wygrywa {nick} ({pkt} pkt).\nDzięki za grę!",
       "ludDzieki": "Dzięki za grę!",
       "tytulWygrales": "WYGRAŁEŚ!",
@@ -121,9 +121,9 @@
       "infoLud": "Lud"
     },
     "panel": {
-      "porazkaTytul": "PLAN NIEWYKONANY – Lista niegrzecznych",
+      "porazkaTytul": "NORMA NIEWYKONANA – Lista niegrzecznych",
       "porazkaLinie": [
-        "Któryś dzień nie wykonał planu. Przegrywają wszyscy.",
+        "Któregoś dnia norma nie została wykonana. Przegrywają wszyscy.",
         "Worki (kto ile schował):"
       ],
       "porazkaWorek": "{worek|prezent|prezenty|prezentów}",

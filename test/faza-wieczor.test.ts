@@ -25,7 +25,7 @@ test('wieczór: stos poniżej planu = porażka, bez głosowania, potem Wigilia',
   assert.equal(s.g.currentPhase().next(s.g), 'wigilia');
   assert.equal(screen(s, 0).kind, 'card');
   assert.equal(choose(s, 0, 'nikogo'), 'locked');
-  assert.match(s.g.currentPhase().panel?.(s.g)?.lines.join(' ') ?? '', /PLAN NIEWYKONANY/);
+  assert.match(s.g.currentPhase().panel?.(s.g)?.lines.join(' ') ?? '', /NORMA NIEWYKONANA/);
   s.run(s.g.balance.eveningFailSec * 1000 + 100);
   assert.equal(s.g.phase.id, 'wigilia');
   assert.equal(s.g.vars.dayResult, 'fail', 'Wigilia widzi porażkę');
