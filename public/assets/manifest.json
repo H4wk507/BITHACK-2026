@@ -369,6 +369,13 @@
       "frames": 4,
       "fps": 4
     },
+    "icon.kokarda": {
+      "file": "icons/kokarda.png",
+      "anchor": [
+        8,
+        7
+      ]
+    },
     "icon.zaspa": {
       "file": "icons/zaspa.png",
       "anchor": [

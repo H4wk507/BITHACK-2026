@@ -384,6 +384,7 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-ico--gwiazdka-migot { background-image: url('../icons/gwiazdka_migot.png'); background-size: 400% 100%; background-position: 0 0; animation: px-migot 1s steps(4) infinite; }
 @keyframes px-migot { from { background-position: 0 0; } to { background-position: 133.333% 0; } }
 @media (prefers-reduced-motion: reduce) { .px-ico--gwiazdka-migot { animation: none; } }
+.px-ico--kokarda { background-image: url('../icons/kokarda.png'); }
 .px-ico--zaspa { background-image: url('../icons/zaspa.png'); }
 .px-ico--awaria { background-image: url('../icons/awaria.png'); }
 .px-ico--zawal { background-image: url('../icons/zawal.png'); }

@@ -99,6 +99,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `glosnik` | głośnik z falami dźwięku (dźwięk włączony) | 🔊 |
 | `gwiazda` | czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy) | ⭐ ★ |
 | `gwiazdka` | świąteczna gwiazdka z fasetkami (logo NORMA); `gwiazdka_migot.png` = pasek 4 klatek 64×16, klasa `.px-ico--gwiazdka-migot` | ⭐ (święta) |
+| `kokarda` | czerwona kokarda z otwartymi pętlami i złotym węzłem (środek linii pod logo NORMA i pod nagłówkami panelu na ekranie gry); węzeł w wierszach 5–8 | 🎀 |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
 | `awaria` | pęknięte koło zębate | ⚙ |
 | `zawal` | spadające kamienie na kupce skał | 🪨 |
