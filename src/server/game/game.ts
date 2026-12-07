@@ -6,7 +6,7 @@ import { icon } from '../../shared/icons.ts';
 import { t } from '../../shared/teksty.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';
-import type { HostState, PhaseView, PlayerView } from '../../shared/protocol.ts';
+import type { HostState, PhaseView, PlayerView, SettingId } from '../../shared/protocol.ts';
 import { BALANCE, type Balance } from './balance.ts';
 import type { GameEvents } from './events.ts';
 import { isStationType, type PhaseId } from './ids.ts';
@@ -74,7 +74,9 @@ interface PhaseState {
 }
 
 export class Game {
-  readonly balance: Balance;
+  /** Liczby gry; `days` i `daySec` zmienia prowadzący w poczekalni (setSetting), reszta stała. Reset (R) wraca do startowych. */
+  balance: Balance;
+  private readonly initialBalance: Balance;
   readonly bus: Bus<GameEvents>;
   readonly now: () => number;
   speed: number;
@@ -117,6 +119,7 @@ export class Game {
 
   constructor(opts: GameOptions) {
     this.balance = opts.balance ?? BALANCE;
+    this.initialBalance = this.balance;
     this.now = opts.now ?? Date.now;
     this.speed = opts.speed ?? 1;
     this.fixedSeed = opts.seed ?? null;
@@ -174,6 +177,15 @@ export class Game {
    * i na niej gra najbliższa partia), a każda kolejna partia losuje własną. Odznaczone: z powrotem mapa wzorcowa.
    * Elfy z poczekalni stają na punktach startu nowej mapy. Zwraca błąd do pokazania albo null.
    */
+  /** Ustawienie partii z poczekalni (długość dnia, liczba dni): tylko przed startem i tylko wartość z listy w balance. Zwraca błąd albo null. */
+  setSetting(id: SettingId, value: number): string | null {
+    if (this.phase.id !== 'lobby') return t('gra.ekran.ustawieniaTylkoWLobby');
+    const choices: readonly number[] = id === 'days' ? this.balance.daysChoices : this.balance.daySecChoices;
+    if (!choices.includes(value)) return t('gra.ekran.ustawienieZlaWartosc');
+    this.balance = { ...this.balance, [id]: value };
+    return null;
+  }
+
   setRandomMap(on: boolean, previewSeed: number): string | null {
     if (this.phase.id !== 'lobby') return t('gra.ekran.mapaTylkoWLobby');
     if (!this.mapForMatch) return t('gra.ekran.mapaBezGeneratora');
@@ -737,6 +749,7 @@ export class Game {
 
   reset(): void {
     this.players.clear();
+    this.balance = this.initialBalance; // ustawienia partii z poczekalni wracają do domyślnych (nowa partia S je zachowuje)
     this.go('lobby');
     this.emit('reset', {});
   }

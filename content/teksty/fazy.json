@@ -11,7 +11,12 @@
     "zaMaloElfow": "Potrzeba co najmniej {min} elfów (teraz: {n}).",
     "jakGrac": "JAK GRAĆ",
     "komunikatElf": "{nick} wchodzi do gry!",
-    "komunikatLud": "{nick} dołącza do widzów"
+    "komunikatLud": "{nick} dołącza do widzów",
+    "ustawienia": {
+      "dlugoscDnia": "długość dnia",
+      "liczbaDni": "liczba dni",
+      "sekundy": "{n} s"
+    }
   },
   "dzien": {
     "tytul": "DZIEŃ",
