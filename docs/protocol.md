@@ -30,13 +30,14 @@ Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wie
 
 ## Ekran gry ↔ serwer
 
-Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`), `shot`.
+Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`, `random_map_on` / `random_map_off`), `shot`.
+`random_map_on` / `_off` wysyła pole „losowa mapa (test)” w poczekalni (= `random_map {on}` z `/admin`).
 `kick` wysyła TV po kliknięciu gracza na liście w lobby i potwierdzeniu „Wyrzucić NICK?”; działa tylko w lobby (tak samo jak `kick` z `/admin`).
 
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
 | `world` | połączenie, start partii, zmiana mapy | `map`, `maxElves`, `seed` |
-| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `lud?` (Lud z imionami: `id`, `nick`, `connected`), `lobby?` (tylko poczekalnia: `maxElves`, `canStart`, `startHint`; inaczej `null`), `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
+| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `lud?` (Lud z imionami: `id`, `nick`, `connected`), `lobby?` (tylko poczekalnia: `maxElves`, `canStart`, `startHint`, `randomMap` – pole „losowa mapa”, `null` = brak generatora; inaczej `null`), `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
 | `qr` | zmiana adresu | `url`, `svg`, `lanUrl`, `tunnel` |
 | `problem(s)` | ostrzeżenia i błędy | panel debug |
 | `snap` | `GET /debug/snapshot` | ekran gry odsyła `shot` |
@@ -46,6 +47,7 @@ Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_c
 `GET /admin/state` – pełny stan (punkty, zmienne, statystyki), sieć, ostatnie zdarzenia, problemy.
 `POST /admin/cmd` (wymagany `Content-Type: application/json`, Origin tylko localhost), schemat `AdminCmdSchema`:
 `start`, `skip`, `pause`, `resume`, `lobby`, `reset`, `kick_disconnected`, `kick {pid}` (tylko lobby; telefon dostaje `error` `kicked` + `lobby`), `add_bot`, `remove_bots`, `new_map {seed?}`,
+`random_map {on}` (tylko lobby: włączone = od razu losowa mapa i losowanie co partię, wyłączone = mapa wzorcowa),
 `teleport {pid, x, y}`, `score {pid, delta}`, `speed {value}`.
 
 ## Ikony w tekstach: tokeny `[[id]]`

@@ -18,15 +18,16 @@ if (!fs.existsSync(path.join(config.publicDir, 'build', 'host.js'))) {
 }
 
 const map = loadMapFile(config.mapFile);
+const fallbackMap = loadMapFile(config.fallbackMapFile);
 const game = new Game({
   map, seed: config.seed, speed: config.speed,
-  mapForMatch: config.randomMap ? (seed) => generateMap(seed, map) : undefined,
+  mapForMatch: (seed) => generateMap(seed, fallbackMap), randomMap: config.randomMap,
   onError: (e, where) => log('error', 'game', `${where}: ${errInfo(e).message}`, errInfo(e)),
 });
 const matchLog = attachMatchLog(game);
 let hub: Hub | null = null;
 const server = createHttpServer({ game: () => game, hub: () => hub!, matchLog: () => matchLog });
-hub = createHub(server, game, map);
+hub = createHub(server, game, fallbackMap);
 
 // ------------------------------------------------------------------ adres i kod QR
 function lanAddress(): { chosen: string; all: { name: string; address: string }[] } {

@@ -45,7 +45,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncKick(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -322,6 +322,19 @@ function renderSide(s: HostState): void {
   $('start').classList.toggle('ready', lobby?.canStart === true);
   $('startHint').textContent = lobby?.startHint ?? '';
 }
+
+/** Pole „losowa mapa (test)”: stan zawsze z serwera (odrzucona zmiana wraca sama); ukryte poza poczekalnią i bez generatora. */
+function syncRandomMap(s: HostState): void {
+  const on = s.lobby?.randomMap ?? null;
+  $('randomMapBox').classList.toggle('on', on !== null);
+  const input = $<HTMLInputElement>('randomMap');
+  if (on !== null && input.checked !== on && document.activeElement !== input) input.checked = on;
+}
+const randomMapEl = document.getElementById('randomMap');
+if (randomMapEl instanceof HTMLInputElement) randomMapEl.addEventListener('change', () => {
+  client.send({ t: 'host_cmd', cmd: randomMapEl.checked ? 'random_map_on' : 'random_map_off' });
+  randomMapEl.blur(); // spacja / S przy klawiszach prowadzącego nie przełączają pola
+});
 
 // ------------------------------------------------------------------ wyrzucanie gracza z lobby (myszką)
 // Klik w gracza na liście bocznej w lobby = małe pytanie „Wyrzucić NICK? [TAK] [NIE]” → host_cmd kick.

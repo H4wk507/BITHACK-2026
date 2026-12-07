@@ -10,7 +10,7 @@
   },
   "pasekBoczny": {
     "logo": "NORMA",
-    "dolacz": "Dołącz telefonem",
+    "dolacz": "DOŁĄCZ NA TELEFONIE",
     "dolaczJak": "Zeskanuj kod, wpisz nick, wybierz kolor.",
     "elfy": "ELFY",
     "lud": "LUD",
@@ -20,6 +20,7 @@
     "ludWiecej": "i jeszcze {n}",
     "ludPusto": "nikt jeszcze nie ogląda",
     "start": "START",
+    "losowaMapa": "losowa mapa (test)",
     "panelAdmina": "Panel admina:",
     "muzyka": "Muzyka"
   },

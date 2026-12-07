@@ -29,6 +29,9 @@
     "podtytulDzien": "dzień {dzien}/{dni}",
     "podtytulCzekamy": "czekamy na graczy",
     "startPartiaJuzTrwa": "partia już trwa",
+    "mapaTylkoWLobby": "mapę zmienia się tylko w poczekalni",
+    "mapaBezGeneratora": "serwer nie ma generatora map",
+    "mapaGeneratorZawiodl": "nie udało się wylosować mapy, zostaje obecna",
     "startZaMaloElfow": "potrzeba co najmniej {min} elfów",
     "dalejPartiaTrwa": "partia trwa (pomiń fazę w /admin)",
     "wyrzucTylkoWLobby": "wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i worki)"

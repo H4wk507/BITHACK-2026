@@ -23,8 +23,13 @@ export interface GameOptions {
   now?: () => number;
   seed?: number | null;
   speed?: number;
-  /** Mapa na nową partię z jej seeda (B2). Brak = cały czas ta sama mapa (testy, MAP=fallback). */
+  /** Generator mapy z seeda (B2). Brak = cały czas ta sama mapa (testy), przełącznik losowej mapy niedostępny. */
   mapForMatch?: (seed: number) => MapData;
+  /**
+   * Czy każda partia losuje mapę z generatora (przełącznik „losowa mapa (test)” w poczekalni). Wyłączony = mapa wzorcowa
+   * `map`. Domyślnie włączony, gdy jest generator (serwer podaje go jawnie: domyślnie wyłączony, MAP=losowa włącza).
+   */
+  randomMap?: boolean;
   onError?: (err: unknown, where: string) => void;
 }
 
@@ -92,6 +97,10 @@ export class Game {
   private readonly mapForMatch: ((seed: number) => MapData) | null;
   /** Admin wybrał mapę w lobby (new_map): najbliższa partia gra na niej zamiast losować nową. */
   private mapChosen = false;
+  /** Każda partia na nowej losowej mapie (przełącznik w poczekalni); inaczej mapa wzorcowa. */
+  randomMap: boolean;
+  /** Mapa wzorcowa (opts.map): do niej wraca wyłączenie losowej mapy. */
+  private readonly referenceMap: MapData;
   private readonly onError: (err: unknown, where: string) => void;
   private pausedAt = 0;
   private lastTick: number;
@@ -112,6 +121,8 @@ export class Game {
     this.speed = opts.speed ?? 1;
     this.fixedSeed = opts.seed ?? null;
     this.mapForMatch = opts.mapForMatch ?? null;
+    this.randomMap = opts.randomMap ?? this.mapForMatch !== null;
+    this.referenceMap = opts.map;
     this.seed = this.fixedSeed ?? 1;
     this.rng = createRng(this.seed);
     this.onError = opts.onError ?? (() => {});
@@ -153,6 +164,30 @@ export class Game {
   chooseMap(map: MapData): void {
     this.setMap(map);
     this.mapChosen = true;
+  }
+
+  /** Czy serwer ma generator map (pole „losowa mapa (test)” w poczekalni). */
+  canRandomMap(): boolean { return this.mapForMatch !== null; }
+
+  /**
+   * Pole „losowa mapa (test)” w poczekalni. Zaznaczone: od razu nowa losowa mapa z `previewSeed` (widać ją w poczekalni
+   * i na niej gra najbliższa partia), a każda kolejna partia losuje własną. Odznaczone: z powrotem mapa wzorcowa.
+   * Elfy z poczekalni stają na punktach startu nowej mapy. Zwraca błąd do pokazania albo null.
+   */
+  setRandomMap(on: boolean, previewSeed: number): string | null {
+    if (this.phase.id !== 'lobby') return t('gra.ekran.mapaTylkoWLobby');
+    if (!this.mapForMatch) return t('gra.ekran.mapaBezGeneratora');
+    let map = this.referenceMap;
+    if (on) {
+      try { map = this.mapForMatch(previewSeed); } catch (err) { this.onError(err, 'generator mapy'); return t('gra.ekran.mapaGeneratorZawiodl'); }
+      if (map.spawns.length < this.elves().length) return t('gra.ekran.mapaGeneratorZawiodl');
+    }
+    this.randomMap = on;
+    this.setMap(map);
+    this.mapChosen = on;
+    const spawns = [...map.spawns];
+    for (const p of this.elves()) { const sp = spawns.shift() ?? this.freeSpawn(); if (sp) this.place(p, sp[0], sp[1]); }
+    return null;
   }
 
   setMap(map: MapData): void {
@@ -674,7 +709,7 @@ export class Game {
   private newMatchMap(): void {
     const chosen = this.mapChosen;
     this.mapChosen = false;
-    if (!this.mapForMatch || chosen) return;
+    if (!this.mapForMatch || !this.randomMap || chosen) return;
     let map: MapData;
     try { map = this.mapForMatch(this.seed); } catch (err) { this.onError(err, 'generator mapy'); return; }
     // Za mało punktów startu dla elfów z lobby: zostajemy na obecnej mapie (nikt nie wyląduje w ścianie).

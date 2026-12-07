@@ -102,6 +102,14 @@
   #start b { display:block; font:26px/1 var(--font-head); font-weight:400; letter-spacing:1px; color:var(--dim); }
   #start.ready b { color:var(--ink); }
   #start span { font-size:15px; line-height:1.15; color:var(--dim); }
+  /* Pole „losowa mapa (test)” (tylko poczekalnia, decyzja 2026-12-07-mapa-wzorcowa-domyslnie): pikselowy kwadrat
+     z ptaszkiem z ikon gry; klikalny cały wiersz (≥ 44 px). Domyślnie puste = mapa wzorcowa. */
+  #randomMapBox { display:none; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-size:16px; color:var(--dim); user-select:none; }
+  #randomMapBox.on { display:flex; }
+  #randomMapBox input { appearance:none; flex:none; width:28px; height:28px; margin:0; cursor:pointer; background:var(--well) center / 16px no-repeat; image-rendering:pixelated;
+    border:3px solid var(--k); box-shadow:inset 0 0 0 2px var(--edge), 2px 2px 0 #000; }
+  #randomMapBox input:checked { background-image:url('assets/icons/ok.png'); box-shadow:inset 0 0 0 2px var(--amber), 2px 2px 0 #000; }
+  #randomMapBox:has(input:checked) { color:var(--ink); }
   #start.ready span { color:#9fd89f; }
   @media (prefers-reduced-motion: reduce) { .p.enter, #lud .enter { animation:none; } }
   #players.kickable .p { cursor:pointer; }
@@ -278,6 +286,7 @@
     <div class="sec" id="ludHead"><span data-t="ekran.pasekBoczny.lud">LUD</span><b id="ludCount"></b></div>
     <div id="lud"></div>
     <div id="start"><kbd>S</kbd><div><b data-t="ekran.pasekBoczny.start">START</b><span id="startHint"></span></div></div>
+    <label id="randomMapBox"><input type="checkbox" id="randomMap"><span data-t="ekran.pasekBoczny.losowaMapa">losowa mapa (test)</span></label>
     <div class="muted keys" id="keys">
       <div class="key wide"><kbd>S</kbd><span data-t="ekran.klawisze.start">start / nowa partia</span></div>
       <div class="key"><kbd>P</kbd><span data-t="ekran.klawisze.pauza">pauza</span></div>

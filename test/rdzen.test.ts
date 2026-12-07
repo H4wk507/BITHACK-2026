@@ -11,6 +11,7 @@ import { PHASE_IDS, STATION_TYPES } from '../src/server/game/ids.ts';
 import { BALANCE } from '../src/server/game/balance.ts';
 import { MAP, ROOT, scenario } from './helpers.ts';
 import { ICON_IDS, icon, splitIcons, stripIcons } from '../src/shared/icons.ts';
+import { t } from '../src/shared/teksty.ts';
 
 test('R10: lód jeziora (_) jest przechodni, a odwilż robi z niego przerębel', () => {
   const ground = MAP.ground.map((row, y) => (y === 5 ? row.slice(0, 5) + '_' + row.slice(6) : row));
@@ -61,17 +62,19 @@ test('B2: ten sam seed = ta sama mapa (też z prawdziwym generatorem)', () => {
   assert.deepEqual(checkReachability(c.map), [], 'mapa partii jest grywalna');
 });
 
-test('MAP=pokaz = stała mapa pokazowa content/pokaz.json, bez losowania; domyślnie bez zmian', () => {
+test('domyślnie mapa wzorcowa content/pokaz.json bez losowania; MAP=losowa losuje, MAP=fallback = content/map.json', () => {
+  assert.equal(randomMapFromEnv({}), false, 'domyślnie mapa wzorcowa');
+  assert.ok(mapFileFromEnv({}).endsWith(path.join('content', 'pokaz.json')));
   assert.equal(randomMapFromEnv({ MAP: 'pokaz' }), false);
   assert.ok(mapFileFromEnv({ MAP: 'pokaz' }).endsWith(path.join('content', 'pokaz.json')));
-  assert.ok(mapFileFromEnv({}).endsWith(path.join('content', 'map.json')));
+  assert.equal(randomMapFromEnv({ MAP: 'losowa' }), true);
+  assert.ok(mapFileFromEnv({ MAP: 'losowa' }).endsWith(path.join('content', 'pokaz.json')), 'wzorcowa, do której wraca odznaczenie pola');
   assert.ok(mapFileFromEnv({ MAP: 'fallback' }).endsWith(path.join('content', 'map.json')));
 });
 
 test('B2: MAP=fallback = stała mapa content/map.json w każdej partii', () => {
   assert.equal(randomMapFromEnv({ MAP: 'fallback' }), false);
-  assert.equal(randomMapFromEnv({}), true, 'domyślnie losowa mapa');
-  assert.equal(randomMapFromEnv({ SEED: '1' }), true, 'SEED nie wyłącza losowania, tylko je powtarza');
+  assert.equal(randomMapFromEnv({ SEED: '1' }), false, 'SEED sam nie włącza losowania, tylko je powtarza');
   const g = matchGame(1);
   g.start();
   assert.equal(g.map, MAP);
@@ -98,6 +101,49 @@ test('B2: mapa wybrana przez admina w lobby (new_map) zostaje na najbliższą pa
   assert.equal(g.map, chosen);
   g.toLobby(); g.start();
   assert.deepEqual(g.map, fakeGen(g.seed), 'kolejna partia znowu losuje');
+});
+
+// --- mapa wzorcowa domyślnie, pole „losowa mapa (test)” w poczekalni (decyzja 2026-12-07-mapa-wzorcowa-domyslnie)
+
+const stats0 = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
+
+test('mapa wzorcowa: z generatorem, ale bez losowania każda partia gra na tej samej mapie; TV widzi pole odznaczone', () => {
+  const g = new Game({ map: MAP, now: () => 0, seed: 10, mapForMatch: fakeGen, randomMap: false });
+  for (const [i, color] of (['red', 'blue'] as const).entries()) assert.ok(!('error' in g.setProfile(`tokw${i}`, `W${i}`, color, 'elf')));
+  assert.equal(g.hostState(stats0).lobby?.randomMap, false);
+  g.start();
+  assert.equal(g.map, MAP);
+  g.toLobby(); g.start();
+  assert.equal(g.map, MAP, 'druga partia też na mapie wzorcowej');
+});
+
+test('pole „losowa mapa”: zaznaczenie od razu losuje mapę (elfy na jej startach), partie losują dalej; odznaczenie wraca do wzorcowej', () => {
+  const g = new Game({ map: MAP, now: () => 0, seed: 10, mapForMatch: fakeGen, randomMap: false });
+  for (const [i, color] of (['red', 'blue', 'green'] as const).entries()) assert.ok(!('error' in g.setProfile(`tokr${i}`, `R${i}`, color, 'elf')));
+  const preview = fakeGen(5);
+  assert.notDeepEqual(preview.spawns.slice(0, 3), MAP.spawns.slice(0, 3), 'test ma sens: inne punkty startu');
+  assert.equal(g.setRandomMap(true, 5), null);
+  assert.deepEqual(g.map, preview, 'w poczekalni od razu widać losową mapę');
+  assert.deepEqual(g.elves().map((p) => [p.x, p.y]), preview.spawns.slice(0, 3), 'elfy na startach nowej mapy');
+  assert.equal(g.hostState(stats0).lobby?.randomMap, true);
+  g.start();
+  assert.deepEqual(g.map, preview, 'pierwsza partia na mapie z podglądu');
+  g.toLobby(); g.start();
+  assert.deepEqual(g.map, fakeGen(g.seed), 'kolejna partia losuje własną');
+  assert.equal(g.setRandomMap(false, 1), t('gra.ekran.mapaTylkoWLobby'), 'w trakcie partii nie zmienia mapy');
+  g.toLobby();
+  assert.equal(g.setRandomMap(false, 1), null);
+  assert.equal(g.map, MAP, 'z powrotem mapa wzorcowa');
+  assert.deepEqual(g.elves().map((p) => [p.x, p.y]), MAP.spawns.slice(0, 3));
+  g.start();
+  assert.equal(g.map, MAP);
+});
+
+test('pole „losowa mapa”: bez generatora ukryte (null) i nic nie zmienia', () => {
+  const g = new Game({ map: MAP, now: () => 0 });
+  assert.equal(g.hostState(stats0).lobby?.randomMap, null);
+  assert.equal(g.setRandomMap(true, 1), t('gra.ekran.mapaBezGeneratora'));
+  assert.equal(g.map, MAP);
 });
 
 // --- R9: zdarzenie moved i poślizg (ślizgawica)
