@@ -25,7 +25,9 @@ test('lobby: TV dostaje Lud z imionami, liczbę miejsc dla elfów i możliwość
   const s = g.hostState(stats);
   assert.deepEqual(s.lud?.map((l) => l.nick), ['Staś']);
   assert.equal(s.lud?.[0]?.connected, true);
-  assert.deepEqual(s.lobby, { maxElves: 4, canStart: true, startHint: 'Naciśnij S, żeby zacząć.', randomMap: null }, 'bez generatora map: pole „losowa mapa” ukryte');
+  const { settings, ...lobby } = s.lobby ?? { settings: [] };
+  assert.deepEqual(lobby, { maxElves: 4, canStart: true, startHint: 'Aby rozpocząć, kliknij S lub Enter.', randomMap: null }, 'bez generatora map: pole „losowa mapa” ukryte');
+  assert.deepEqual(settings.map((x) => x.id), ['daySec', 'days'], 'ustawienia partii (test: rdzen-ustawienia)');
   assert.equal(s.players.length, 2, 'elfy osobno, bez Ludu');
 });
 
@@ -42,7 +44,7 @@ test('lobby: dołączenie elfa i osoby z Ludu ogłasza radio na TV', () => {
   assert.ok(!('error' in g.setProfile('tokenola', 'Ola', 'green', 'elf')));
   assert.ok(!('error' in g.setProfile('tokenstas', 'Staś', 'red', 'lud')));
   const texts = g.hostState(stats).toasts.map((x) => [x.text, x.tone]);
-  assert.deepEqual(texts, [['Ola wchodzi do gry!', 'good'], ['Staś dołącza do Ludu', 'info']]);
+  assert.deepEqual(texts, [['Ola wchodzi do gry!', 'good'], ['Staś dołącza do widzów', 'info']]);
   // Zmiana nicku tego samego gracza to nie nowe dołączenie.
   assert.ok(!('error' in g.setProfile('tokenola', 'Ola2', 'green', 'elf')));
   assert.equal(g.hostState(stats).toasts.length, 2);

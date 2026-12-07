@@ -22,7 +22,7 @@ do własnego domku, a przeszkadza mu to, że inni patrzą (i że za dużo kradzi
    → pakowalnia sama robi prezenty → niesiesz prezent na **stos** (norma) albo do **swojego domku** (punkty);
    z pustymi rękami możesz też podkraść prezent ze stosu (AKCJA ×3).
 2. **Cel dnia:** pasek z kreskami **NORMA** (poniżej = wszyscy przegrywają) i **PONAD NORMĘ** (nadwyżka = lepsza fabryka jutro).
-3. **Wieczór (15 s):** głosujesz na telefonie, kogo wydać (albo nikogo); Lud wybiera pogodę na jutro.
+3. **Wieczór (15 s):** głosujesz na telefonie, kogo wydać (albo nikogo); widzowie wybierają pogodę na jutro.
 4. Powtórz 4 dni → **Wigilia**: wynik.
 
 Długość jednej rozgrywki: ok. 8–10 min.
@@ -51,13 +51,13 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 
 ## Ekrany
 
-- [ ] Ekran startowy / lobby (kod QR, lista graczy i Ludu, 3 zdania zasad, „S = start”)
-- [ ] Gra + HUD – HUD pokazuje: dzień X/4, timer, pasek celu z kreskami NORMA i PONAD NORMĘ, ciepło, pogodę, komunikaty
+- [ ] Ekran startowy / lobby (kod QR, lista graczy i widzów, 3 zdania zasad, „S = start”)
+- [ ] Gra + HUD – HUD pokazuje: dzień X/4 (z ikoną pogody) i pod nim budzik z czasem, pasek celu z prezentem i kreskami NORMA i PONAD NORMĘ, pierścień ciepła, komunikaty
 - [ ] Pauza
 - [ ] Wieczór (głosy x/n, karty pogody), werdykt
 - [ ] Wigilia (tabela punktów, ujawnienie worków) / Lista niegrzecznych
 - [ ] Telefon: profil, krzyżak + AKCJA, minigierka, głosowanie, wynik, ankieta
-- [ ] Telefon Ludu: wybór pogody
+- [ ] Telefon widza: wybór pogody
 
 ## Styl
 
@@ -82,7 +82,7 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 ### Fajnie, jeśli zdążymy (w tej kolejności)
 
 1. Losowa mapa co partię
-2. Pogoda (mróz, zamieć, odwilż) wybierana przez Lud
+2. Pogoda (mróz, zamieć, odwilż) wybierana przez widzów
 3. Mini-utrudnienia (zaspa, awaria, zawał, ślizgawica)
 4. Muzyka i dźwięki, własne grafiki
 5. Rozszerzenia z `docs/DODATKI.md`
@@ -97,7 +97,7 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 
 ## Wymagania hackathonu
 
-- Na czym grają jurorzy: przeglądarka – ekran gry na laptopie prowadzącego + telefony (kod QR); jurorzy mogą być Ludem
+- Na czym grają jurorzy: przeglądarka – ekran gry na laptopie prowadzącego + telefony (kod QR); jurorzy mogą być widzami
 - Gdzie oddajemy: publiczne repo GitHub + prezentacja (formularz)
 - Termin oddania: 6.12.2026, 11:15 (formularz); prezentacja 11:45, maks. 7 min
 - Gotowe assety / assety z AI: dozwolone na licencji pozwalającej na użycie; źródła w README
@@ -111,5 +111,5 @@ Podział pracy (lista obszarów i plików: `AGENTS.md`, zadania: `docs/PLAN-PRAC
 | --- | --- | --- |
 | rdzen, faza-* (A) | ? | logika gry, cel dnia, głosowanie, Wigilia |
 | mapa, pogoda, boty (B) | ? | generator mapy, pogoda, utrudnienia, symulacja balansu |
-| telefon, minigierka-* (C) | ? | kontroler, minigierki, ekran Ludu |
+| telefon, minigierka-* (C) | ? | kontroler, minigierki, ekran widza |
 | ekran, grafika (D) | ? | plansza, HUD, efekty, ekrany faz, grafiki |

@@ -93,12 +93,16 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `uwaga` | żółty trójkąt z wykrzyknikiem | ⚠ |
 | `muzyka` | dwie nuty | 🎵 🎶 |
 | `ok` | zielony „ptaszek” | ✓ ✔ ✅ |
-| `radio` | drewniane radio z anteną (komunikaty radia) | 📻 |
-| `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
+| `radio` | drewniane radio retro z zaokrągloną górą i złotą skalą (komunikaty radia) | 📻 |
+| `kilof` | krępy stalowy kilof z grotem-półksiężycem i iskrami (zasady, plakietka nad elfem w minigierce, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
 | `glosnik` | głośnik z falami dźwięku (dźwięk włączony) | 🔊 |
-| `gwiazda` | złota gwiazda | ⭐ ★ |
+| `gwiazda` | czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy) | ⭐ ★ |
 | `gwiazdka` | świąteczna gwiazdka z fasetkami (logo NORMA); `gwiazdka_migot.png` = pasek 4 klatek 64×16, klasa `.px-ico--gwiazdka-migot` | ⭐ (święta) |
+| `prezent` | czerwony prezent ze złotą wstążką (przy liczbie celu dnia w HUD-zie, np. „9/12”) | 🎁 |
+| `budzik` | czerwony budzik z dwoma złotymi dzwonkami (ramka czasu w HUD-zie; w ostatnich 10 s dnia się trzęsie) | ⏰ |
+| `zebatka` | dwie zazębione zębatki: duża złota i mała czerwona (nagłówek USTAWIENIA w pasku bocznym ekranu gry) | ⚙ |
+| `kokarda` | czerwona kokarda z otwartymi pętlami i złotym węzłem (środek linii pod logo NORMA i pod nagłówkami panelu na ekranie gry); węzeł w wierszach 5–8 | 🎀 |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
 | `awaria` | pęknięte koło zębate | ⚙ |
 | `zawal` | spadające kamienie na kupce skał | 🪨 |

@@ -3,15 +3,20 @@
     "tytul": "POCZEKALNIA",
     "zasady": [
       "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS, jeśli ich liczba jest poniżej NORMY przegrywają wszyscy.",
-      "[[gwiazda]] Prezent możesz po cichu schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
-      "[[radio]] Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro."
+      "[[gwiazda]] Prezent możesz po cichu podebrać z pakowalni lub stosu i schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
+      "[[radio]] Wieczorem głosujecie, kogo wydać, a widzowie wybierają pogodę na jutro."
     ],
     "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).",
-    "moznaStart": "Naciśnij S, żeby zacząć.",
+    "moznaStart": "Aby rozpocząć, kliknij S lub Enter.",
     "zaMaloElfow": "Potrzeba co najmniej {min} elfów (teraz: {n}).",
     "jakGrac": "JAK GRAĆ",
     "komunikatElf": "{nick} wchodzi do gry!",
-    "komunikatLud": "{nick} dołącza do Ludu"
+    "komunikatLud": "{nick} dołącza do widzów",
+    "ustawienia": {
+      "dlugoscDnia": "długość dnia",
+      "liczbaDni": "liczba dni",
+      "sekundy": "{n} s"
+    }
   },
   "dzien": {
     "tytul": "DZIEŃ",
@@ -29,6 +34,7 @@
       "postep": "{dzien}/{dni}",
       "celDnia": "CEL DNIA",
       "celDniaZNagroda": "CEL DNIA · ponad normę: {nagroda}",
+      "stanCelu": "{stos}/{norma} [[prezent]]",
       "nagrodaPremia": "Premia Mikołaja",
       "kreskaPlan": "NORMA",
       "kreskaPonadNorme": "PONAD NORMĘ",
@@ -49,9 +55,9 @@
       "gornaKreskaPremia": "Ponad normę! Premia Mikołaja dla każdego elfa.",
       "gornaKreska": "Ponad normę!",
       "planWykonany": "Norma wykonana.",
-      "pogodaLosowa": "Pogoda na jutro: losowa (brak Ludu).",
+      "pogodaLosowa": "Pogoda na jutro: losowa (brak widzów).",
       "pogodaKarta": "{nazwa}: {glosy|głos|głosy|głosów}",
-      "pogodaLudWybiera": "Lud wybiera pogodę na jutro: {karty}",
+      "pogodaLudWybiera": "Widzowie wybierają pogodę na jutro: {karty}",
       "wierszStos": "Stos",
       "wierszPlan": "Norma",
       "wierszGornaKreska": "Ponad normę",
@@ -81,7 +87,7 @@
       "ktosWydany": "{nick} został wydany i oddaje worek.",
       "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n} z worka.",
       "zlyGlosPustyWorek": "Zły głos: ten elf dziś nic nie schował. Twój worek był pusty – nic nie tracisz.",
-      "infoLud": "Lud",
+      "infoLud": "Widz",
       "infoWydany": "WYDANY · worek {worek}",
       "info": "Werdykt · worek {worek}"
     },
@@ -117,25 +123,24 @@
       "tytulWygrales": "WYGRAŁEŚ!",
       "wynikElfa": "Miejsce: {miejsce}. Punkty: {pkt}.\nDzięki za ankietę!",
       "infoElf": "Wigilia · twój wynik {pkt}",
-      "infoLud": "Lud"
+      "infoLud": "Widz"
     },
     "panel": {
-      "porazkaTytul": "NORMA NIEWYKONANA – Lista niegrzecznych",
+      "porazkaTytul": "NORMA NIEWYKONANA",
       "porazkaLinie": [
-        "Któregoś dnia norma nie została wykonana. Przegrywają wszyscy.",
-        "Worki (kto ile schował):"
+        "Tego dnia norma nie została wykonana. Przegrywają wszyscy.",
+        "Worki (kto ile ukradł):"
       ],
       "porazkaWorek": "{worek|prezent|prezenty|prezentów}",
       "tytul": "WIGILIA – WYNIKI",
       "linie": [
-        "Worki ujawnione!",
         "worek · Złoty Kilof · Premia · razem"
       ],
       "wierszGracz": "{miejsce}. {nick}",
       "wierszWynik": "{worek} · {kilof} · {premia} · {razem} pkt",
       "bonus": "+{n}",
       "bonusBrak": "–",
-      "stopka": "S = nowa partia"
+      "stopka": "S lub Enter - nowa partia"
     }
   }
 }

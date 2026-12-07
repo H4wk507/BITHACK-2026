@@ -30,14 +30,14 @@ Nowa wiadomość: schemat w `protocol.ts` + obsługa w `src/server/hub.ts` + wie
 
 ## Ekran gry ↔ serwer
 
-Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`, `random_map_on` / `random_map_off`), `shot`.
+Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_cmd` (`next`, `pause`, `resume`, `kick_disconnected`, `reset`, `kick` + `pid`, `random_map_on` / `random_map_off`, `add_bot`, `set` + `setting` (`daySec` · `days`) + `value` – ustawienie partii w poczekalni), `shot`.
 `random_map_on` / `_off` wysyła pole „losowa mapa (test)” w poczekalni (= `random_map {on}` z `/admin`).
 `kick` wysyła TV po kliknięciu gracza na liście w lobby i potwierdzeniu „Wyrzucić NICK?”; działa tylko w lobby (tak samo jak `kick` z `/admin`).
 
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
 | `world` | połączenie, start partii, zmiana mapy | `map`, `maxElves`, `seed` |
-| `state` | 20×/s | `phase`, `hud` (`subtitle`, `progress?` – np. „1/4” obok nazwy fazy, `meters` z kreskami `marks` – `reached?` = stos doszedł dziś do kreski, TV gra fanfarę przy zmianie), `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `lud?` (Lud z imionami: `id`, `nick`, `connected`), `lobby?` (tylko poczekalnia: `maxElves`, `canStart`, `startHint`, `randomMap` – pole „losowa mapa”, `null` = brak generatora; inaczej `null`), `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
+| `state` | 20×/s | `phase`, `hud` (`subtitle`, `progress?` – np. „1/4” obok nazwy fazy, `meters` z kreskami `marks` – `reached?` = stos doszedł dziś do kreski, TV gra fanfarę przy zmianie), `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `lud?` (widzowie z imionami: `id`, `nick`, `connected`), `lobby?` (tylko poczekalnia: `maxElves`, `canStart`, `startHint`, `randomMap` – pole „losowa mapa”, `null` = brak generatora, `settings` – ustawienia partii: `id`, `label`, `value`, `choices` z `value` i `label`; inaczej `null`), `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
 | `qr` | zmiana adresu | `url`, `svg`, `lanUrl`, `tunnel` |
 | `problem(s)` | ostrzeżenia i błędy | panel debug |
 | `snap` | `GET /debug/snapshot` | ekran gry odsyła `shot` |

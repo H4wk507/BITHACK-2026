@@ -17,6 +17,8 @@ const THEFT_RE = /kradzie|ukrad|złodziej|zwędzi|podprowadzi/i;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+let sfx: GainNode | null = null; // efekty (suwak „Efekty”); muzyka idzie osobno (musicBus, fileGain)
+let sfxVol = 1;
 let noiseBuf: AudioBuffer | null = null;
 let muted = readMuted();
 let prev: HostState | null = null;
@@ -70,11 +72,14 @@ function unlock(): void {
     master = ctx.createGain();
     master.gain.value = muted ? 0 : MASTER_GAIN;
     master.connect(ctx.destination);
+    sfx = ctx.createGain();
+    sfx.gain.value = sfxVol;
+    sfx.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     void ctx.resume().catch(() => undefined);
-  } catch { ctx = null; master = null; return; }
+  } catch { ctx = null; master = null; sfx = null; return; }
   window.removeEventListener('pointerdown', onGesture, true);
   window.removeEventListener('keydown', onGesture, true);
   updateHint();
@@ -111,7 +116,7 @@ function tone(freq: number, at: number, dur: number, wave: Wave, vol: number, sl
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(vol, at + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(out ?? master);
+  o.connect(g).connect(out ?? sfx ?? master);
   o.start(at);
   o.stop(at + dur + 0.02);
 }
@@ -128,7 +133,7 @@ function noise(at: number, dur: number, vol: number, filterFrom: number, filterT
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(vol, at + Math.min(0.05, dur / 3));
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(sfx ?? master);
   src.start(at);
   src.stop(at + dur + 0.02);
 }
@@ -212,6 +217,11 @@ export function setFileMusic(url: string, volume: number): void {
   fileMusicUrl = url;
   setFileMusicVolume(volume);
   syncFileMusic();
+}
+/** Głośność efektów 0..1 (suwak „Efekty” w USTAWIENIACH): 100% = pełna głośność efektów, 0% = same efekty cicho, muzyka gra dalej. */
+export function setSfxVolume(volume: number): void {
+  sfxVol = Math.min(1, Math.max(0, volume));
+  if (sfx && ctx) sfx.gain.setValueAtTime(sfxVol, ctx.currentTime);
 }
 export function setFileMusicVolume(volume: number): void {
   fileMusicVol = Math.min(1, Math.max(0, volume));

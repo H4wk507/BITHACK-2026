@@ -18,10 +18,10 @@ Zima, humor, pixel art w izometrii.
 | Kto | Ile | Urządzenie | Sterowanie |
 |---|---|---|---|
 | **Elfy** | 3–4 | telefon (najwygodniej poziomo) | wirtualny joystick w 8 kierunkach (ruch po mapie) + przycisk AKCJA; w kopalni minigierka dotykowa; wieczorem ekran z przyciskami |
-| **Lud** | 0–∞ | telefon | tylko przyciski: wybór pogody na następny dzień |
+| **Widzowie** | 0–∞ | telefon | tylko przyciski: wybór pogody na następny dzień |
 | **Ekran gry** | 1 | laptop + TV/rzutnik | klawisze prowadzącego (`S` start, `P` pauza, `M` dźwięk), w lobby klik w gracza na liście = wyrzuć; reszta automatyczna |
 
-Dołączenie: kod QR na ekranie gry, nick, kolor. Działa z dowolnej sieci (tunel). Kto dołączy, gdy miejsca elfów są zajęte, zostaje Ludem.
+Dołączenie: kod QR na ekranie gry, nick, kolor. Działa z dowolnej sieci (tunel). Kto dołączy, gdy miejsca elfów są zajęte, zostaje widzem.
 Sterowanie telefonem i wygląd: §12.
 
 ## 4. Mapa
@@ -37,7 +37,7 @@ Sterowanie telefonem i wygląd: §12.
 ```
 DZIEŃ (90 s) ─▶ WIECZÓR (15 s) ─▶ WERDYKT (4 s) ─▶ następny dzień … ×4 ─▶ WIGILIA
                      │
-                     └─ Lud wybiera pogodę na jutro
+                     └─ widzowie wybierają pogodę na jutro
 ```
 
 ### 5.1 Dzień: praca
@@ -88,7 +88,7 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 - Nikt nie ma większości: nic się nie dzieje.
 - Dzień poniżej normy: wieczór trwa 5 s i pokazuje tylko wynik dnia (bez głosowania), potem Wigilia z Listą niegrzecznych.
 - TV pokazuje tylko, kto już zagłosował (bez treści głosów), a potem werdykt.
-- W tym samym czasie **Lud** wybiera na telefonach pogodę na jutro (2 karty, §7.1).
+- W tym samym czasie **widzowie** wybierają na telefonach pogodę na jutro (2 karty, §7.1).
 
 ### 5.4 Wigilia: wynik
 
@@ -122,8 +122,8 @@ Każda minigierka ma minimalny czas (1,5 s), poniżej którego serwer nie da wę
 
 ### 7.1 Pogoda (na cały dzień)
 
-Dzień 1 zawsze spokojny. Od dnia 2 obowiązuje pogoda wybrana poprzedniego wieczoru: Lud głosuje na jedną z 2 losowych kart
-(można zmieniać zdanie do końca wieczoru; wygrywa większość, remis = losowo spośród remisujących). Bez Ludu albo bez głosów: losowo,
+Dzień 1 zawsze spokojny. Od dnia 2 obowiązuje pogoda wybrana poprzedniego wieczoru: widzowie głosują na jedną z 2 losowych kart
+(można zmieniać zdanie do końca wieczoru; wygrywa większość, remis = losowo spośród remisujących). Bez widzów albo bez głosów: losowo,
 bez powtórzenia dzisiejszej pogody. Kart nie ma w ostatni wieczór i po niewykonanej normie. Pogodę ogłasza radio na TV.
 
 | Pogoda | Efekt | Na TV |
@@ -161,22 +161,22 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 ### Ekran gry (TV)
 | Faza | Co widać |
 |---|---|
-| Lobby | mapa, kod QR, lista graczy i Ludu (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
-| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami NORMA i PONAD NORMĘ**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
-| Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy Ludu |
+| Lobby | mapa, kod QR, lista graczy i widzów (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
+| Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z kreskami NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
+| Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy widzów |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
 | Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
 
 ### Telefon elfa
 | Faza | Ekran |
 |---|---|
-| Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO LUD) |
+| Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO WIDZ) |
 | Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DOMKU”, „UKRADNIJ 0/3”) |
 | Kopalnia | minigierka na cały ekran |
 | Wieczór | „Kogo wydajesz?” lista + NIKOGO |
 | Werdykt / Wigilia | karta z wynikiem; ankieta |
 
-### Telefon Ludu
+### Telefon widza
 Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec: wynik.
 
 ## 10. Przypadki brzegowe
@@ -184,7 +184,7 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 | Sytuacja | Zasada |
 |---|---|
 | elf się rozłącza | elf stoi na mapie; po powrocie (to samo urządzenie) przejmuje go; w głosowaniu liczy się do „wszystkich elfów” tylko podłączony |
-| ktoś dołącza w trakcie | zostaje Ludem do końca partii |
+| ktoś dołącza w trakcie | zostaje widzem do końca partii |
 | prowadzący chce usunąć gracza | tylko w lobby: klik w gracza na liście na TV albo „wyrzuć” w `/admin`; telefon dostaje komunikat i wraca do ekranu profilu (może dołączyć znowu). W trakcie partii się nie da (zepsułoby głosowanie i worki) |
 | restart serwera z nowym kodem | TV i telefony po powrocie połączenia same się przeładowują, telefon wraca do swojego elfa |
 | remis w głosowaniu | brak większości = nic |

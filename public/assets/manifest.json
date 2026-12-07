@@ -369,6 +369,27 @@
       "frames": 4,
       "fps": 4
     },
+    "icon.budzik": {
+      "file": "icons/budzik.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.zebatka": {
+      "file": "icons/zebatka.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
+    "icon.kokarda": {
+      "file": "icons/kokarda.png",
+      "anchor": [
+        8,
+        7
+      ]
+    },
     "icon.zaspa": {
       "file": "icons/zaspa.png",
       "anchor": [

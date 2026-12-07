@@ -7,24 +7,23 @@ import { $, createClient } from '../common/net.ts';
 import { iconEl, setIconText } from '../common/icons.ts';
 import { applyTexts } from '../common/teksty.ts';
 import { t, T } from '../../shared/teksty.ts';
-import type { IconId } from '../../shared/icons.ts';
+import { splitIcons, stripIcons, type IconId } from '../../shared/icons.ts';
 import { loadAssets, type Assets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 import * as sound from './sound.ts';
+import { initSettings } from './settings.ts';
 
 // Muzyka w tle: pętla z pliku .wav z regulatorem głośności. Gra ją sound.ts (Web Audio): plik pobierany dopiero
 // po pierwszym geście, przez fetch w całości (bez strumieniowania <audio>, które przerywa żądania), a M ją wycisza.
+// Głośność (suwak „Muzyka” w USTAWIENIACH) ustawia potem settings.ts – z zapamiętanej wartości.
 function initMusic(): void {
   sound.setFileMusic('assets/music/bg_tba.wav', 0.5);
-  const volSlider = document.getElementById('musicVolume') as HTMLInputElement | null;
-  const volVal = document.getElementById('musicVolumeVal');
-  if (volSlider && volVal) {
-    volSlider.addEventListener('input', () => {
-      sound.setFileMusicVolume(volSlider.valueAsNumber / 100);
-      volVal.textContent = `${volSlider.value}%`;
-    });
-  }
+}
+
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`));
 }
 
 const canvas = $<HTMLCanvasElement>('c');
@@ -35,7 +34,7 @@ let renderer: Renderer | null = null;
 let assets: Assets | null = null;
 let pendingMap: HostServerMessage & { t: 'world' } | null = null;
 let showDebug = false;
-const sigs = { hud: '', panel: '', side: '', toasts: '' };
+const sigs = { hud: '', head: '', panel: '', side: '', toasts: '' };
 
 const client = createClient<HostServerMessage>({
   who: 'host',
@@ -44,8 +43,8 @@ const client = createClient<HostServerMessage>({
   onStatus: (s) => { if (s !== 'open') flash(t('ekran.polaczenie.brak')); else $('banner').style.display = 'none'; },
   onMessage(msg) {
     switch (msg.t) {
-      case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); syncKick(state); sound.onState(state); break;
+      case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); settings.sync(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -71,9 +70,17 @@ const fmt = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${
 
 // ------------------------------------------------------------------ HUD
 function renderHud(hud: Hud, s: HostState): void {
-  setIconText($('hPhase'), s.phase.title);
-  setIconText($('hSub'), hud.subtitle);
-  $('hProg').textContent = hud.progress ?? '';
+  // Tekst ramki dnia przebudowujemy tylko przy zmianie (stan przychodzi 20×/s, ikony nie migają).
+  const head = JSON.stringify([s.phase.title, hud.subtitle, hud.progress ?? '']);
+  if (head !== sigs.head) {
+    sigs.head = head;
+    setIconText($('hPhase'), s.phase.title);
+    // Pogoda w ramce dnia: same ikony (np. śnieżynka mrozu), słowo w podpowiedzi – ramka zostaje wąska, cel dnia szeroki.
+    const sub = $('hSub');
+    sub.replaceChildren(...splitIcons(hud.subtitle).flatMap((p) => (typeof p === 'string' ? [] : [iconEl(p.icon)])));
+    sub.title = stripIcons(hud.subtitle).trim();
+    $('hProg').textContent = hud.progress ?? '';
+  }
   $('pause').style.display = s.phase.paused ? 'block' : 'none';
   const sig = JSON.stringify(hud.meters);
   if (sig === sigs.hud) return;
@@ -87,8 +94,8 @@ function tickClock(): void {
   if (!state) return;
   const ms = state.phase.remainingMs === null ? null : Math.max(0, state.phase.remainingMs - (state.phase.paused ? 0 : performance.now() - stateAt));
   $('hTime').textContent = ms === null ? '' : fmt(ms);
-  $('hTimeBox').hidden = ms === null; // faza bez limitu czasu (poczekalnia, Wigilia): bez pustej kolumny czasu
-  $('hTime').classList.toggle('hurry', ms !== null && ms < 10_000);
+  $('hTimeBox').hidden = ms === null; // faza bez limitu czasu (poczekalnia, Wigilia): bez ramki czasu
+  $('hTimeBox').classList.toggle('hurry', ms !== null && ms < 10_000); // ostatnie 10 s: budzik dzwoni, czas miga
 }
 setInterval(tickClock, 200);
 
@@ -129,29 +136,8 @@ function panelWithTable(h: HTMLElement, p: Panel, t: PanelTable): HTMLElement[] 
 const TOAST_MAX = 3;
 const TOAST_ICON: Record<Toast['tone'], IconId> = { info: 'radio', warn: 'uwaga', good: 'ok' };
 const toastEls = new Map<number, HTMLElement>();
-/** Najwęższy komunikat przy krawędzi planszy (w em czcionki komunikatu): niżej tekst łamałby się na zbyt wiele linii. */
-const TOAST_MIN_EM = 14; // przy mniejszym foncie (--fs-sm) komunikat szerszy: mniej linii, sięga dalej w poziomie
-let boardDims: { w: number; h: number } | null = null;
 /** Odstęp nad komunikatem (token --gap z host.html, 12 → 16 px) – liczony z CSS, żeby układ w JS zgadzał się z wyglądem. */
 const toastGap = (el: HTMLElement): number => parseFloat(getComputedStyle(el).marginTop) || 0;
-
-/**
- * Lewy wierzchołek rombu planszy w pikselach CSS (względem okna). Kopia wzoru `layout()` z render.ts
- * (TILE_W 32, HEADROOM 70, HUD_CSS_PX 96, kafel wyśrodkowany w `at(x, y)`) – e2e `ekran.spec.ts` sprawdza
- * na pikselach canvasa, że komunikaty nie wchodzą na planszę dalej, niż muszą, więc rozjazd wzorów wyjdzie w teście.
- */
-function boardLeftCorner(): { x: number; y: number } | null {
-  if (!boardDims) return null;
-  const { w, h } = boardDims;
-  const r = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cw = Math.round(r.width * dpr), top = 96 * dpr, ch = Math.round(r.height * dpr) - top;
-  const k = Math.max(1, Math.floor(Math.min((cw * 0.96) / (((w + h) * 32) / 2), (ch * 0.96) / (((w + h) * 32) / 4 + 70))));
-  const tw = 32 * k, th = tw / 2;
-  const ox = Math.round(cw / 2 - ((w - h) * tw) / 4);
-  const oy = Math.round(top + (ch - ((w + h) * th) / 2 - 70 * k) / 2 + 70 * k + th / 2);
-  return { x: r.left + (ox - (h * tw) / 2) / dpr, y: r.top + (oy + ((h - 1) * th) / 2) / dpr };
-}
 
 function renderToasts(list: Toast[]): void {
   const sig = list.map((t) => t.id).join(',');
@@ -167,7 +153,7 @@ function renderToasts(list: Toast[]): void {
     d.dataset.id = String(t.id);
     const ico = document.createElement('span'); ico.className = 'ico'; ico.append(iconEl(TOAST_ICON[t.tone]));
     const txt = document.createElement('span'); txt.className = 'txt'; setIconText(txt, t.text);
-    d.append(ico, txt);
+    d.append(txt, ico); // ikona typu po prawej: po lewej jest wstęga z kokardą
     // Starszy komunikat, który wrócił do limitu, wstawiamy przed nowszymi (najnowszy zawsze na dole).
     const newer = shown.slice(i + 1).map((x) => toastEls.get(x.id)).find((el) => el !== undefined);
     $('toasts').insertBefore(d, newer ?? null);
@@ -189,14 +175,13 @@ function layoutToasts(): void {
   const toasts = $('toasts');
   const tLeft = toasts.getBoundingClientRect().left;
   const hLeft = hint && hint.style.display !== 'none' ? hint.getBoundingClientRect().left : Infinity;
-  toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(860px, calc(100% - 2 * var(--safe-x)), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
+  toasts.style.maxWidth = Number.isFinite(hLeft) ? `min(calc(100% - 2 * var(--safe-x)), ${Math.max(200, Math.floor(hLeft - tLeft - 12))}px)` : '';
   const live = [...$('toasts').querySelectorAll<HTMLElement>('.toast:not(.out)')];
   for (const el of live) el.classList.remove('over');
   const center = $('center');
-  // Przy panelu fazy na środku liczy się miejsce pod panelem: komunikat zostaje szeroki i niski (bez schodków).
-  // Panel w rogu (poczekalnia) stoi nad planszą po prawej – komunikaty układają się jak bez panelu.
+  // Komunikat tak szeroki jak tekst (zawija się dopiero, gdy nie mieści się przed podpowiedzią dźwięku).
+  // Przy panelu fazy na środku liczy się miejsce pod panelem; panel w rogu (poczekalnia) – jak bez panelu.
   const mid = center.style.display === 'block' && !center.classList.contains('corner');
-  hugBoard(mid ? [] : live, live);
   const box = $('toasts').getBoundingClientRect();
   const above = mid ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
   let room = box.bottom - above - 12;
@@ -210,30 +195,6 @@ function layoutToasts(): void {
   }
 }
 
-/**
- * „Schodki” wzdłuż lewej dolnej krawędzi planszy (iso 2:1): każdy komunikat jest najwyżej tak szeroki, jak wolne miejsce
- * na lewo od krawędzi na wysokości jego górnego brzegu (najnowszy na dole najszerszy, starsze wyżej węższe), ale nie
- * węższy niż TOAST_MIN_EM – plansza 14×14 zostawia w rogu za mało miejsca na 3 duże komunikaty, więc resztę zasłonięcia
- * łagodzi półprzezroczyste tło. Dwa przebiegi: szerokość zmienia łamanie tekstu, więc i wysokość.
- */
-function hugBoard(live: HTMLElement[], all: HTMLElement[]): void {
-  for (const el of all) el.style.maxWidth = '';
-  const corner = boardLeftCorner();
-  if (!corner || live.length === 0) return;
-  const left = $('toasts').getBoundingClientRect().left; // nie el: w trakcie wjazdu element jest przesunięty
-  for (let pass = 0; pass < 2; pass++) {
-    let bottom = $('toasts').getBoundingClientRect().bottom;
-    for (let i = live.length - 1; i >= 0; i--) {
-      const el = live[i];
-      if (!el) continue;
-      const topY = bottom - el.offsetHeight;
-      const free = corner.x + 2 * Math.max(0, topY - corner.y) - left - 12;
-      const min = TOAST_MIN_EM * parseFloat(getComputedStyle(el).fontSize);
-      el.style.maxWidth = `${Math.floor(Math.max(min, free))}px`;
-      bottom = topY - toastGap(el);
-    }
-  }
-}
 window.addEventListener('resize', layoutToasts);
 // Gest / M zmieniają podpowiedź dźwięku (sound.ts słucha w fazie przechwytywania, więc tu jest już nowa).
 window.addEventListener('pointerdown', layoutToasts);
@@ -383,10 +344,11 @@ setupKick();
 // ------------------------------------------------------------------ klawisze prowadzącego
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (k === 's') client.send({ t: 'host_cmd', cmd: 'next' });
+  // Enter = S (start / nowa partia), chyba że Enter wciska przycisk z fokusem (np. „Wyrzucić?”).
+  if (k === 's' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) client.send({ t: 'host_cmd', cmd: 'next' });
   else if (k === 'p') client.send({ t: 'host_cmd', cmd: state?.phase.paused ? 'resume' : 'pause' });
   else if (k === 'd') { showDebug = !showDebug; $('debug').style.display = showDebug ? 'block' : 'none'; renderer?.setDebug(showDebug); }
-  else if (k === 'f') { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`)); }
+  else if (k === 'f') toggleFullscreen();
   else if (k === 'm') sound.toggleMute();
   else if (k === 'k') client.send({ t: 'host_cmd', cmd: 'kick_disconnected' });
   else if (k === 'r' && confirm(t('ekran.klawisze.resetPytanie'))) client.send({ t: 'host_cmd', cmd: 'reset' });
@@ -447,3 +409,8 @@ loadAssets((level, msg) => client.log(level, msg))
 
 client.log('info', 'ekran gry załadowany', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
 initMusic();
+const settings = initSettings({
+  setMatch: (setting, value) => client.send({ t: 'host_cmd', cmd: 'set', setting, value }),
+  addBot: () => client.send({ t: 'host_cmd', cmd: 'add_bot' }),
+  toggleFullscreen,
+});

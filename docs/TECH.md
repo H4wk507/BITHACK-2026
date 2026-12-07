@@ -96,7 +96,7 @@ Ruch (joystick), poślizg, zniknięcie stacji i koniec fazy przerywają minigier
 ## 4. Kontrakty
 
 **Faza** (`PhaseDef`, szablon `phases/_template.ts`): `id`, `title`, `allowMove`, `allowAction`, `durationMs(g)`, `next(g)`,
-opcjonalnie `enter`, `tick(g, dtMs)`, `exit`, `choose(g, p, id)`, `phone(g, p)` (ekran elfa), `ludPhone(g, p)` (ekran Ludu),
+opcjonalnie `enter`, `tick(g, dtMs)`, `exit`, `choose(g, p, id)`, `phone(g, p)` (ekran elfa), `ludPhone(g, p)` (ekran widza),
 `phoneInfo(g, p)` (druga linia nagłówka telefonu), `hud(g)` (paski na TV), `panel(g)` (panel na środku TV).
 
 **Stacja** (`StationDef`, szablon `stations/_template.ts`): `type`, `label(g, p, obj)` (podpis AKCJI albo `null`), `action(g, p, obj)`,
@@ -123,7 +123,7 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 | Efekty pogody na TV | `HostState.weatherFx` → `client/host/weatherfx.ts` |
 | Joystick w 8 kierunkach | `client/phone/screens/stick.ts` (sektory → kierunki serwera), `dpad.ts` (dotyk, powtarzanie) |
 | Dźwięk i muzyka | `client/host/sound.ts` (efekty z różnicy kolejnych `HostState`) |
-| Lud wybiera pogodę | `phases/wieczor.ts` → `ludPhone()` + `choose()` z `p.role === 'lud'` |
+| Widzowie wybierają pogodę | `phases/wieczor.ts` → `ludPhone()` + `choose()` z `p.role === 'lud'` |
 | Grafiki i podpisy budynków | `public/assets/` + `manifest.json` (`label`) |
 
 ## 6. Zasady techniczne

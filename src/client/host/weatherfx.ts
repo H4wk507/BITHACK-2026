@@ -7,6 +7,7 @@
 // w klatce tylko drawImage i stała liczba prostokątów (tablice o stałej długości, nic nie rośnie).
 // prefers-reduced-motion: bez spadających cząstek i bez narastania – zostają nieruchome warstwy.
 import type { HostState } from '../../shared/protocol.ts';
+import { boardMotion } from './motion.ts';
 
 type Fx = HostState['weatherFx'];
 
@@ -50,7 +51,7 @@ export function createWeatherFx(): WeatherFx {
   const fctx = frost.getContext('2d')!;
   const cracks = document.createElement('canvas');
   const cctx = cracks.getContext('2d')!;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = boardMotion; // system „ogranicz ruch” albo USTAWIENIA → animacje planszy wyłączone
   let W = 1, H = 1, dpr = 1;
   let flakes: Flake[] = [];
   let drops: Drop[] = [];

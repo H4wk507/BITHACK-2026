@@ -40,6 +40,8 @@ export const BALANCE = {
   // --- przebieg
   days: 4,
   daySec: 90,
+  daysChoices: [3, 4, 5] as const,        // ustawienie partii w poczekalni (USTAWIENIA na TV): liczba dni
+  daySecChoices: [60, 90, 120] as const,  // ustawienie partii w poczekalni: długość dnia w sekundach
   eveningSec: 15,
   eveningFailSec: 5,        // wieczór po niewykonanym planie: tylko panel z wynikiem, bez głosowania
   verdictSec: 4,

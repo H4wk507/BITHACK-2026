@@ -480,6 +480,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
 const ICON_INK: Record<string, string> = {
   K: '#140D06', P: '#F3E6C8', A: '#FFB000', R: '#C8372D', r: '#7A1F19', S: '#E8F0F7', s: '#C9D6E3', I: '#A9D3F0', W: '#3E7DB8',
   B: '#8F8170', G: '#6B6F78', g: '#2E8B57', d: '#1F5E3B', D: '#5A3A22', w: '#8B5A2B', l: '#B07A45', F: '#FF7A1A', Y: '#FFD34D', C: '#2B2B2B', H: '#FFFFFF',
+  L: '#E8584A', // jasna czerwień (blask na kokardzie)
 };
 function asciiIcon(rows: string[]): Img {
   const img = new Img(16, 16);
@@ -533,20 +534,18 @@ const UI_ICONS: Record<string, string[]> = {
     '.............gg.', '............ggg.', '...........ggg..', '..........ggg...', '.gg......ggg....', '.ggg....ggg.....',
     '..ggg..ggg......', '...ggggggd......', '....ggggd.......', '.....ggd........',
   ],
-  radio: [ // 📻 (radio Partii)
-    '',
-    '...........G....', '..........G.....', '.........G......', '.wwwwwwwwwwwwww.', '.wDDDDDDDwPPPPw.', '.wDBDBDBDwPRPPw.', '.wDDDDDDDwPPPPw.',
-    '.wDBDBDBDwwwwww.', '.wDDDDDDDwYwwYw.', '.wDBDBDBDwYwwYw.', '.wDDDDDDDwwwwww.', '.wwwwwwwwwwwwww.', '.DD..........DD.',
+  radio: [ // 📻 (radio Partii): drewniane retro z zaokrągloną górą, jasna maskownica, złota skala
+    '', '.....wwwwww.....', '...wwllllllww...', '..wllPPPPPPllw..', '..wlPPBPPBPPlw..', '.wlPPPBPPBPPPlw.', '.wlPBPBPPBPBPlw.',
+    '.wlPBPBPPBPBPlw.', '.wlPPPPPPPPPPlw.', '.wllllllllllllw.', '.wlYlAAAAAAlYlw.', '.wllllllllllllw.', '.wwwwwwwwwwwwww.', '..DD........DD..',
   ],
   wycisz: [ // 🔇
     '', '', '',
     '......P.........', '.....PP.........', '....PPP.RR...RR.', '.PPPPPP..RR.RR..', '.PPPPPP...RRR...', '.PPPPPP...RRR...',
     '.PPPPPP..RR.RR..', '....PPP.RR...RR.', '.....PP.........', '......P.........',
   ],
-  gwiazda: [ // ⭐
-    '',
-    '.......YY.......', '.......YY.......', '......YYYA......', '......YYYA......', '.YYYYYYYYAAAAAA.', '..YYYYYYYYAAAA..', '...YYYYYYYAAA...',
-    '....YYYYYYAA....', '....YYYYYAAA....', '...YYYYYAAAAA...', '...YYYY..AAAA...', '..YYYY....AAAA..', '..YYY......AAA..', '..YY........AA..',
+  gwiazda: [ // ⭐ czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy)
+    '', '.......Y........', '.......Y........', '......YAY..Y....', '......YAY.......', '.....YAHAY......', '...YYAHHHAYY....',
+    '.YYAAHHHHHAAYY..', '...YYAHHHAYY....', '.....YAHAY......', '......YAY.......', '...Y..YAY.......', '.......Y........', '.......Y........',
   ],
   zaspa: [ // ❄ (zaspa na drodze)
     '',
@@ -568,9 +567,10 @@ const UI_ICONS: Record<string, string[]> = {
     '......SSSS......', '....SSHHSSSS....', '..SSSSHSSSSSSS..', '..ISSSSSSSSSSW..', '..IIISSSSSSWWW..', '..IIIIISSWWWWW..', '..IIIIIIWWWWWW..',
     '..IIHIIIWWWWWW..', '..IHIIIIWWWWWW..', '..IIIIIIWWWWWW..', '..IIIIIIWWWWWW..', '....IIIIWWWW....', '......IIWW......',
   ],
-  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): wygięty żelazny grot z dwoma szpicami (jasny wierzch, ciemny spód), trzonek z usłojeniem
-    '', '', '.....SSSSSS.....', '...SSHHHHHHSS...', '..SsGGGGGGGGsS..', '.SG....wD....GS.', '.s.....wD.....s.',
-    '.G....wD......G.', '......lD........', '.....wD.........', '.....wD.........', '....lD..........', '....wD..........', '...wD...........', '...DD...........',
+  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): krępy, grot-półksiężyc w prawym górnym rogu przebity grubym trzonkiem, iskry spod szpica
+    '................', '................', '................', '....GGGSSS.D....', '...GGGssssHH....', '........sssH....',
+    '........DsssS...', '.......Dw.ssS...', '......Dl...sS...', '.....Dw....sG...', '....Dl.....GG..A', '...Dw......GG...',
+    '..Dl.......G..Y.', '.Dw.............', '.l..........H...', '.............Y..',
   ],
   pogoda_mroz: [ // ❄ / 🥶 (karta pogody: mróz)
     '', '',
@@ -586,6 +586,23 @@ const UI_ICONS: Record<string, string[]> = {
     '',
     '.......WW.......', '......WWWW......', '......WWWW......', '.....WWWWWW.....', '.....WWWWWW.....', '....WWWWWWWW....', '...WWIWWWWWWW...',
     '...WIIWWWWWWW...', '..WWIWWWWWWWWW..', '..WWIWWWWWWWWW..', '..WWWWWWWWWWWW..', '...WWWWWWWWWW...', '....WWWWWWWW....', '......WWWW......',
+  ],
+  budzik: [ // ⏰ czerwony budzik z dwoma złotymi dzwonkami i nóżkami, tarcza z czarnymi wskazówkami (ramka czasu w HUD-zie ekranu gry);
+    // obudowa 12 px szerokości (kolumny 2–13), wyższa niż szersza
+    '...YY......YY...', '..YYY.KKKK.YYY..', '..YY...KK...YY..', '....RRRRRRRR....', '...RPPPPPPPPR...', '..RPPPPKPPPPPR..',
+    '..RPPPPKPPPPPR..', '..RPPPPKPPPPPR..', '..RPPPPKKKPPPR..', '..RPPPPPPPPPPR..', '..RPPPPPPPPPPR..', '...RPPPPPPPPR...',
+    '...rRPPPPPPRr...', '....rrRRRRrr....', '...GG......GG...',
+  ],
+  zebatka: [ // ⚙ dwie zazębione zębatki: duża złota (lewy dół) i mała czerwona (prawa góra), jak kokardki (nagłówek USTAWIENIA w pasku bocznym)
+    '', '..........L.L...', '.........LLLRR..', '........LLL.RRr.', '.....YYY.L...r..', '..YY.YYYLRR.rrr.', '..YYYYYAARRrrr..',
+    '...YYYAAAAr.r...', '.YYYY...AAFF....', '.YYYA...AFFF....', '.YYAA...FFFF....', '...AAAAFFF......', '..AAAAFFFFF.....',
+    '..AA.FFF.FF.....', '.....FFF........',
+  ],
+  kokarda: [ // 🎀 czerwona kokarda z otwartymi pętlami (dziurki = kontur) i złotym węzłem, na środku linii pod logo NORMA
+    // i nagłówkami panelu; węzeł w wierszach 5–8 (linia przechodzi przez jego środek)
+    '', '', '',
+    '.RRRRR....RRRRR.', '.RLLLRR..RRrrrR.', '.RL..rRYYRr..rR.', '.RL..rYAAYr..rR.', '.RLLrrYAAYrrrrR.', '.RRRRRRYYRRRRRR.',
+    '..rrrrRRRRrrrr..', '.....RRr.RRr....', '....RRr...RRr...', '...RRr.....RRr..', '...rr.......rr..',
   ],
 };
 for (const [id, rows] of Object.entries(UI_ICONS)) sprites[`icons/${id}.png`] = asciiIcon(rows);
