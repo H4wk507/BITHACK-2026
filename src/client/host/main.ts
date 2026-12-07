@@ -86,7 +86,7 @@ function tickClock(): void {
   if (!state) return;
   const ms = state.phase.remainingMs === null ? null : Math.max(0, state.phase.remainingMs - (state.phase.paused ? 0 : performance.now() - stateAt));
   $('hTime').textContent = ms === null ? '' : fmt(ms);
-  $('hTimeBox').style.display = ms === null ? 'none' : ''; // faza bez limitu czasu (poczekalnia, Wigilia): bez pustej ramki
+  $('hTimeBox').hidden = ms === null; // faza bez limitu czasu (poczekalnia, Wigilia): bez pustej kolumny czasu
   $('hTime').classList.toggle('hurry', ms !== null && ms < 10_000);
 }
 setInterval(tickClock, 200);

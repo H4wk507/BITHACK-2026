@@ -36,7 +36,7 @@
     --track-h:clamp(16px, round(1.25vw, 4px), 32px);
     --mark-over:var(--sp-1);                                   /* kreska wystaje nad / pod pasek (poza jego ramką) */
     --mark-h:calc(var(--fs-xs) - 2px + 2 * var(--bw));          /* podpis kreski (same wersaliki): linia tekstu + ramka = 20 → 28 px */
-    --row-val:var(--fs-lg);
+    --row-val:max(var(--fs-lg), calc(var(--fs-xs) + var(--fs-sm) - 4px)); /* wartość albo nazwa miernika (CEL DNIA) + nagroda pod nią; resztę bierze górne wnętrze ramki */
     --row-band:var(--mark-h);
     --row-bar:var(--track-h);
   }
@@ -147,9 +147,15 @@
   /* Bez mierników (poczekalnia, wieczór) nie ma podpisów kresek: pas znika, ramki fazy i czasu są niższe – ale nadal równe. */
   #hud:not(:has(.meter)) .hbox { grid-template-rows:var(--row-val) var(--sp-1) 0 0 var(--row-bar); }
   /* Bez podtytułu (poczekalnia: sam napis POCZEKALNIA) ramka obejmuje tylko wartość – bez pustego pasa na dole. */
-  #hud .hbox:has(> #hSub:empty) { grid-template-rows:var(--row-val); }
+  #hud .hbox:has(#hSub:empty):has(#hTimeBox[hidden]) { grid-template-rows:var(--row-val); }
+  /* Jedna ramka po lewej: faza (DZIEŃ, dzień i pogoda) | czas – dwie kolumny na wspólnych wierszach siatki (subgrid),
+     więc wartości i podpisy obu kolumn leżą na tych samych liniach co w miernikach. */
+  .hbox { grid-auto-flow:column; grid-template-columns:auto; grid-auto-columns:auto; column-gap:var(--gap); }
+  .hcol { grid-row:1 / -1; display:grid; grid-template-rows:subgrid; }
+  #hTimeBox { padding-left:var(--gap); border-left:var(--bw) solid var(--edge); }
+  #hTimeBox[hidden] { display:none; } /* faza bez limitu czasu (poczekalnia, Wigilia): sama faza */
   #hSub:empty { display:none; }
-  .r-val { grid-row:1; } .r-bar { grid-row:5; }
+  .r-val { grid-row:1; align-self:end; } .r-bar { grid-row:5; } /* wartość na dole wiersza: ta sama linia bazowa co liczby mierników */
   #hPhase { font-size:var(--fs-lg); line-height:1; color:var(--amber); letter-spacing:2px; text-shadow:2px 2px 0 #000; white-space:nowrap; }
   /* Podpis pod wartością (dzień i pogoda, „czas”) na osi pasków mierników. */
   #hSub, .hbox .cap { font-size:var(--fs-xs); line-height:var(--row-bar); color:var(--dim); font-weight:bold; white-space:nowrap; }
@@ -166,6 +172,8 @@
   .meter .lbl { grid-row:1; height:var(--row-val); display:flex; justify-content:space-between; align-items:last baseline; gap:var(--gap); min-width:0; }
   .meter .lbl .name { font-size:var(--fs-xs); line-height:calc(var(--fs-xs) + 2px); font-weight:bold; color:var(--dim); letter-spacing:1px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .meter .lbl .sub { display:block; color:var(--ink); letter-spacing:0; overflow:hidden; text-overflow:ellipsis; }
+  /* Większe pismo tam, gdzie jest treść: nagroda za górną kreskę i nazwa miernika bez nagrody (CIEPŁO). */
+  .meter .lbl .sub, .meter:not(:has(.sub)) .lbl .name { font-size:var(--fs-sm); line-height:calc(var(--fs-sm) + 2px); }
   .meter .lbl .val { flex:none; font-size:var(--fs-lg); line-height:1; color:var(--ink); text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
   /* Pasek z klocków: czarny obrys, wypełnienie w jednym kolorze z jasną górną krawędzią, przerwy co 5% (20 klocków). */
   .track { grid-row:5; height:var(--track-h); background:var(--well); border:var(--bw) solid var(--k); position:relative;
@@ -262,8 +270,10 @@
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="hud">
-      <div class="box hbox" id="hPhaseBox"><div id="hPhase" class="r-val">…</div><div id="hSub" class="r-bar"></div></div>
-      <div class="box hbox" id="hTimeBox" style="display:none"><div id="hTime" class="r-val"></div><div class="cap r-bar" data-t="ekran.hud.czas">czas</div></div>
+      <div class="box hbox" id="hPhaseBox">
+        <div class="hcol"><div id="hPhase" class="r-val">…</div><div id="hSub" class="r-bar"></div></div>
+        <div class="hcol" id="hTimeBox" hidden><div id="hTime" class="r-val"></div><div class="cap r-bar" data-t="ekran.hud.czas">czas</div></div>
+      </div>
       <div id="meters"></div>
     </div>
     <div id="center"><div class="box" id="centerBox"></div></div>
