@@ -1,7 +1,7 @@
 # Poczekalnia „plansza na żywo”
 
 Data: 2026-12-07
-Status: przyjęta
+Status: przyjęta; zasady w rogu pod przyciskiem „JAK GRAĆ” (można schować) – zob. `2026-12-07-jak-grac-po-kliknieciu.md`
 Autor: @jaqbp
 Dotyczy: src/server/game/phases/lobby.ts, src/client/host/*, public/host.html, HostState (`lud`, `lobby`)
 
