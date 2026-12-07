@@ -1,6 +1,6 @@
 # NORMA
 
-Gra imprezowa w przeglądarce: elfy razem wykonują plan prezentów, ale każdy po cichu podkrada je do własnej daczy.
+Gra imprezowa w przeglądarce: elfy razem wykonują normę prezentów, ale każdy po cichu podkrada je do własnego domku.
 
 **BIT Festiwal 2026** · temat **„Wszystko ma swoją cenę”** · wspólny ekran (TV/rzutnik) + telefony jako piloty, nic do instalowania.
 
@@ -11,18 +11,19 @@ Gra imprezowa w przeglądarce: elfy razem wykonują plan prezentów, ale każdy 
 - **Dołączenie:** ekran gry na TV, gracze skanują kod QR telefonem, wybierają nick i kolor. 3–4 osoby grają elfami,
   pozostali to publiczność (w grze: Lud), która wybiera pogodę na kolejny dzień.
 - **Dzień (90 s):** kopiesz węgiel w kopalni, palisz w kotłowni, pakowalnia robi prezenty, a ty niesiesz je
-  na wspólny **stos** (plan dnia) albo po cichu do **swojej daczy** (twoje punkty).
+  na wspólny **stos** (norma dnia) albo po cichu do **swojego domku** (twoje punkty).
+  Z pustymi rękami możesz też podkraść prezent ze stosu (AKCJA 3× szybko).
 - **Kopanie = minigierka na telefonie.** Dostajesz węgiel i punkty, ale patrzysz w telefon, a nie na TV,
   więc nie widzisz, kto kradnie. Kradzież widać tylko wzrokiem, gra nie pokazuje dowodów.
 - **Wieczór:** głosowanie na telefonach, **kogo wydajesz** (albo nikogo). Wydany traci cały worek,
   a głos na niewinnego kosztuje 1 punkt.
-- **Wigilia (po 4 dniach):** ranking z ujawnieniem worków. Jeśli którykolwiek dzień nie dobił do planu,
+- **Wigilia (po 4 dniach):** ranking z ujawnieniem worków. Jeśli którykolwiek dzień nie dobił do normy,
   przegrywają wszyscy.
 
-Każdy wybór ma cenę: kopanie kosztuje uwagę, kradzież ryzyko i wspólny plan, nadwyżka na stosie daje ulepszenie
+Każdy wybór ma cenę: kopanie kosztuje uwagę, kradzież ryzyko i wspólną normę, nadwyżka na stosie daje ulepszenie
 dla wszystkich (także złodziei) zamiast punktów dla ciebie.
 
-![Kradzież: jeden elf kopie (kilof nad głową), drugi niesie prezent do swojej daczy](docs/media/kradziez.gif)
+![Kradzież: jeden elf kopie (kilof nad głową), drugi niesie prezent do swojego domku](docs/media/kradziez.gif)
 
 ![Minigierki w kopalni: lampy, szyb, wagonik](docs/media/minigierki.gif)
 

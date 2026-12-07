@@ -144,7 +144,7 @@ const SYNTH: Record<Cue, (t: number) => void> = {
   kopanie: (t) => { noise(t, 0.04, 0.5, 4000, 3000, 2); tone(1900, t, 0.12, 'triangle', 0.35, 1300); tone(2850, t + 0.01, 0.08, 'square', 0.1); },
   // pasek HUD-u w górę (stos, ciepło): „bloop”
   stos: (t) => { tone(330, t, 0.1, 'square', 0.25, 660); tone(N(7), t + 0.09, 0.1, 'square', 0.2); },
-  // stos przekroczył najwyższą kreskę celu („ponad normę”): fanfara – pasaż w górę i trzymany akord
+  // stos doszedł do kreski „ponad normę” (serwer: marks[].reached): fanfara – pasaż w górę i trzymany akord
   ponadNorme: (t) => {
     [0, 4, 7, 12, 16].forEach((s, i) => tone(N(s), t + i * 0.07, 0.12, 'square', 0.25));
     for (const s of [12, 16, 19]) tone(N(s), t + 0.4, 0.55, 'square', 0.18);
@@ -282,9 +282,8 @@ export function onState(s: HostState): void {
     s.hud.meters.forEach((m, i) => {
       const o = p.hud.meters[i];
       if (!o || o.label !== m.label) return;
-      // Najwyższa kreska celu (ponad normę: ULEPSZENIE / PREMIA) przekroczona = fanfara zamiast zwykłego „bloop”.
-      const top = m.marks.length >= 2 ? Math.max(...m.marks.map((k) => k.at)) : Infinity;
-      if (o.value < top && m.value >= top) play('ponadNorme');
+      // Serwer oznaczył kreskę jako osiągniętą („ponad normę”, raz na dzień) = fanfara zamiast zwykłego „bloop”.
+      if (m.marks.some((k, j) => k.reached === true && o.marks[j]?.reached !== true)) play('ponadNorme');
       else if (m.value - o.value >= METER_JUMP * m.max) play('stos');
     });
   }

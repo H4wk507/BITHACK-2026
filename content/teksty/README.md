@@ -6,7 +6,7 @@ a nie w kodzie.
 | Plik | Co w nim jest |
 |---|---|
 | `fazy.json` | poczekalnia (zasady gry), dzień, wieczór (głosowanie), werdykt, Wigilia |
-| `stacje.json` | kopalnia, kotłownia, pakowalnia, stos, dacza, zaspa: podpisy i komunikaty |
+| `stacje.json` | kopalnia, kotłownia, pakowalnia, stos, domek (klucz `dacza`), zaspa: podpisy i komunikaty |
 | `pogoda.json` | pogoda i utrudnienia |
 | `gra.json` | ogólne komunikaty gry (dołączanie, kolory, błędy dla gracza) |
 | `telefon.json` | ekrany telefonu i strona dołączania |

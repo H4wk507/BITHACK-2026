@@ -46,6 +46,10 @@ export interface GameEvents {
   gift_picked: { pid: string; pile: number };
   /** Prezent na Stosie Mikołaja (cel dnia). */
   gift_stacked: { pid: string; stack: number };
+  /** Prezent ukradziony ze Stosu (AKCJA ×3 z pustymi rękami); na TV bez śladu – widać tylko elfa z prezentem. */
+  gift_stolen: { pid: string; stack: number };
+  /** Stos pierwszy raz tego dnia doszedł do górnej kreski („ponad normę”). */
+  upper_reached: { stack: number; upper: number };
   /** Prezent schowany do własnej daczy (worek = punkty). */
   gift_stashed: { pid: string; sack: number };
   // --- NORMA: dzień, ulepszenia, wieczór

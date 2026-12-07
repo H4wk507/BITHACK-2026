@@ -38,6 +38,7 @@ export const dzien = {
     const [plan, upper] = dayGoal(g, g.round);
     g.vars.dayPlan = plan;
     g.vars.dayUpper = upper;
+    g.vars.dayUpperReached = false;
     for (const p of g.elves()) p.vars.stashedToday = 0;
     g.toast(t('fazy.dzien.komunikatStart', { dzien: g.round, dni: g.balance.days, plan }), 'info');
   },
@@ -59,7 +60,8 @@ export const dzien = {
     // Nazwy ulepszeń są w jednym miejscu: fazy.wieczor.ulepszenia (wieczór je ogłasza).
     const reward = last ? t('fazy.dzien.hud.nagrodaPremia') : next ? tDynamic(`fazy.wieczor.ulepszenia.${next}`, {}, next) : null;
     return {
-      subtitle: t('fazy.dzien.hud.podtytul', { dzien: g.round, dni: g.balance.days }),
+      subtitle: '',
+      progress: t('fazy.dzien.hud.postep', { dzien: g.round, dni: g.balance.days }),
       meters: [
         {
           label: reward ? t('fazy.dzien.hud.celDniaZNagroda', { nagroda: reward }) : t('fazy.dzien.hud.celDnia'),
@@ -68,7 +70,8 @@ export const dzien = {
           text: `${stack}/${dayPlan}`,
           marks: [
             { at: dayPlan, label: t('fazy.dzien.hud.kreskaPlan') },
-            { at: dayUpper, label: last ? t('fazy.dzien.hud.kreskaPremia') : t('fazy.dzien.hud.kreskaUlepszenie') },
+            // Nagroda (ulepszenie / Premia) jest w nazwie miernika; kreska nazywa się zawsze „PONAD NORMĘ”.
+            { at: dayUpper, label: t('fazy.dzien.hud.kreskaPonadNorme'), reached: g.vars.dayUpperReached },
           ],
           tone: stack >= dayPlan ? 'good' : 'neutral',
         },

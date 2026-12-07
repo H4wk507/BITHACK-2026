@@ -148,20 +148,21 @@
   #hud:not(:has(.meter)) .hbox { grid-template-rows:var(--row-val) var(--sp-1) 0 0 var(--row-bar); }
   /* Bez podtytułu (poczekalnia: sam napis POCZEKALNIA) ramka obejmuje tylko wartość – bez pustego pasa na dole. */
   #hud .hbox:has(#hSub:empty):has(#hTimeBox[hidden]) { grid-template-rows:var(--row-val); }
-  /* Jedna ramka po lewej: faza (DZIEŃ, dzień i pogoda) | czas – dwie kolumny na wspólnych wierszach siatki (subgrid),
-     więc wartości i podpisy obu kolumn leżą na tych samych liniach co w miernikach. */
-  .hbox { grid-auto-flow:column; grid-template-columns:auto; grid-auto-columns:auto; column-gap:var(--gap); }
-  .hcol { grid-row:1 / -1; display:grid; grid-template-rows:subgrid; }
-  #hTimeBox { padding-left:var(--gap); border-left:var(--bw) solid var(--edge); }
-  #hTimeBox[hidden] { display:none; } /* faza bez limitu czasu (poczekalnia, Wigilia): sama faza */
+  /* Jedna ramka po lewej: w wierszu wartości „DZIEŃ 1/4”, w wierszu pasków (oś pasków mierników) „czas: 1:55”. */
+  .hrow { display:flex; align-items:baseline; gap:var(--gap); white-space:nowrap; }
+  .hrow.r-bar { align-items:center; }
+  #hProg { font-size:var(--fs-lg); line-height:1; color:var(--ink); text-shadow:2px 2px 0 #000; font-variant-numeric:tabular-nums; }
+  #hProg:empty { display:none; }
+  #hTimeBox { display:inline-flex; align-items:center; gap:var(--sp-2); }
+  #hTimeBox[hidden] { display:none; } /* faza bez limitu czasu (poczekalnia, Wigilia): bez czasu */
   #hSub:empty { display:none; }
   .r-val { grid-row:1; align-self:end; } .r-bar { grid-row:5; } /* wartość na dole wiersza: ta sama linia bazowa co liczby mierników */
   #hPhase { font-size:var(--fs-lg); line-height:1; color:var(--amber); letter-spacing:2px; text-shadow:2px 2px 0 #000; white-space:nowrap; }
   /* Podpis pod wartością (dzień i pogoda, „czas”) na osi pasków mierników. */
   #hSub, .hbox .cap { font-size:var(--fs-xs); line-height:var(--row-bar); color:var(--dim); font-weight:bold; white-space:nowrap; }
   #hSub .px-ico { vertical-align:-.15em; }
-  .hbox .cap { text-align:center; text-transform:uppercase; letter-spacing:1px; }
-  #hTime { font-size:var(--fs-lg); line-height:1; min-width:3.2ch; text-align:center; text-shadow:3px 3px 0 #000; font-variant-numeric:tabular-nums; }
+  .hbox .cap { letter-spacing:1px; }
+  #hTime { font-size:var(--fs-md); line-height:1; min-width:3.2ch; text-shadow:2px 2px 0 #000; font-variant-numeric:tabular-nums; }
   #hTime.hurry { color:#ff7b72; animation:blink 1s steps(1) infinite; }
   @keyframes blink { 50% { color:var(--red); } }
   /* HUD z 3 m (E1): duża liczba celu, grube kreski z podpisami nad paskiem, kolor ciepła wg wartości. Zwarty – nie zasłania planszy. */
@@ -268,8 +269,8 @@
     <canvas id="c"></canvas>
     <div id="hud">
       <div class="box hbox" id="hPhaseBox">
-        <div class="hcol"><div id="hPhase" class="r-val">…</div><div id="hSub" class="r-bar"></div></div>
-        <div class="hcol" id="hTimeBox" hidden><div id="hTime" class="r-val"></div><div class="cap r-bar" data-t="ekran.hud.czas">czas</div></div>
+        <div class="hrow r-val"><span id="hPhase">…</span><span id="hProg"></span></div>
+        <div class="hrow r-bar"><span id="hSub"></span><span id="hTimeBox" hidden><span class="cap" data-t="ekran.hud.czas">czas:</span><b id="hTime"></b></span></div>
       </div>
       <div id="meters"></div>
     </div>

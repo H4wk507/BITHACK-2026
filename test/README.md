@@ -20,7 +20,7 @@ psułem logikę (np. `>=` → `>`, usunięcie linii) i sprawdzałem, czy który�
 albo ścieżki, do których gra nie dochodzi (np. `minigameDone` w fazie bez AKCJI: zmiana fazy i tak przerywa minigierkę).
 
 **Ogólnie:**
-- **Testy stacji i faz są dobre.** Werdykt, Wigilia, kopalnia, zaspa, stos, dacza, pakowalnia i pogoda sprawdzają to,
+- **Testy stacji i faz są dobre.** Werdykt, Wigilia, kopalnia, zaspa, stos, domek (`dacza`), pakowalnia i pogoda sprawdzają to,
   co widzi gracz: worki, punkty, podpisy AKCJI, nakładki na TV, zdarzenia. Mają udawany zegar i seed.
 - **Rdzeń był testowany przypadkiem.** Błędy, które przechodziły niezauważone: TV nie widzi, co elf niesie; nowa partia
   zostawia worki z poprzedniej; pauza zjada czas fazy; stacje „tykają” w nocy (ciepło spadałoby w werdykcie);
@@ -53,7 +53,7 @@ albo ścieżki, do których gra nie dochodzi (np. `minigameDone` w fazie bez AKC
 | `test/rdzen-gra.test.ts` (19 testów) | kontrakt `game.ts`: wynik ≥ 0, komplet elfów, elf ↔ Lud, usuwanie rozłączonych, obrót i uderzenie na TV, AKCJA w stronę patrzenia, teleport, prędkość a minigierka, co widzi TV, kolejność `exit → cancel → enter → phase`, koniec fazy co do takt, pauza (3 przypadki), takt stacji tylko w fazach z AKCJĄ, dziennik pozycji i bezczynność, czysta nowa partia, reset, komunikaty na TV |
 | `test/rdzen-util.test.ts` | `plural` (12–14, 22–24), izolacja błędów w szynie zdarzeń, `rng` (powtarzalność, permutacje) |
 | `test/stacja-pakowalnia-takt.test.ts` | taśma przy taktach niedzielących odstępu, odstęp po pełnej kupce |
-| dopisane: `faza-werdykt`, `faza-wigilia`, `pogoda`, `mapa`, `protocol` | widoki werdyktu (telefon, Lud, TV), głos na siebie, blokada ruchu; remis „WYGRAŁEŚ!”, boty bez ankiety; lód pod elfem; zamurowana dacza; granice komend admina |
+| dopisane: `faza-werdykt`, `faza-wigilia`, `pogoda`, `mapa`, `protocol` | widoki werdyktu (telefon, Lud, TV), głos na siebie, blokada ruchu; remis „WYGRAŁEŚ!”, boty bez ankiety; lód pod elfem; zamurowany domek; granice komend admina |
 | `test/wzorzec.ts` | złoty wzorzec na czas refaktoru (niżej) |
 | `test/mutacje.ts` | testy mutacyjne dowolnego pliku (niżej) |
 
@@ -80,7 +80,7 @@ fragmencie (`--linie`).
 5. `tools/verify.sh` (smoke + e2e w przeglądarce).
 
 Wzorzec widzi tylko to, co robią boty: pełną pętlę NORMY (dzień → wieczór z głosowaniem i pogodą → werdykt → … →
-Wigilia), kopalnię, kotłownię, pakowalnię, stos, dacze i utrudnienia. Czego boty nie robią (np. ankieta, Lud,
+Wigilia), kopalnię, kotłownię, pakowalnię, stos, domki i utrudnienia. Czego boty nie robią (np. ankieta, Lud,
 pauza, rozłączenia, sieć), tego pilnują testy jednostkowe i `rdzen-hub.test.ts`.
 
 ## Jak pisać testy, które coś testują

@@ -773,7 +773,9 @@ export class Game {
 
   hostState(stats: HostState['stats']): HostState {
     const ph = this.currentPhase();
-    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? t('gra.ekran.podtytulDzien', { dzien: this.round, dni: this.balance.days }) : t('gra.ekran.podtytulCzekamy'), meters: [] };
+    const hud: Hud = ph.hud?.(this) ?? (this.round
+      ? { subtitle: '', progress: t('gra.ekran.postepDnia', { dzien: this.round, dni: this.balance.days }), meters: [] }
+      : { subtitle: t('gra.ekran.podtytulCzekamy'), meters: [] });
     const panel: Panel | null = ph.panel?.(this) ?? null;
     const overlays: ObjectOverlay[] = [];
     for (const o of this.map.objects) {

@@ -512,10 +512,11 @@ async function hostWithInjected(page: Page, errors: string[]): Promise<Inject> {
 }
 
 const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
-  subtitle: `DZIEŃ ${last ? 4 : 2}/4`,
+  subtitle: '',
+  progress: `${last ? 4 : 2}/4`,
   meters: [
     { label: last ? 'CEL DNIA · ponad normę: Premia Mikołaja' : 'CEL DNIA · ponad normę: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
-      marks: [{ at: 12, label: 'NORMA' }, { at: 15, label: last ? 'PREMIA' : 'ULEPSZENIE' }], tone: stack >= 12 ? 'good' : 'neutral' },
+      marks: [{ at: 12, label: 'NORMA' }, { at: 15, label: 'PONAD NORMĘ' }], tone: stack >= 12 ? 'good' : 'neutral' },
     { label: 'CIEPŁO', value: heat, max: 100, text: `${heat}/100`, marks: [], tone: heat > 0 ? 'warm' : 'cold' },
   ],
 });
@@ -524,7 +525,7 @@ const rgb = (s: string): number[] => (s.match(/\d+/g) ?? []).slice(0, 3).map(Num
 
 const bg = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, kolor ciepła wg wartości', async ({ page, request }, testInfo) => {
+test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, kreski NORMA / PONAD NORMĘ, kolor ciepła wg wartości', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
   const inject = await hostWithInjected(page, errors);
@@ -540,7 +541,12 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   await expect(sub).toHaveText('ponad normę: Drugi wagonik');
   expect(await sub.evaluate((el) => el.scrollWidth <= el.clientWidth), 'podpis nagrody ucięty').toBe(true);
   const labels = goal.locator('.mark .mlbl');
-  await expect(labels).toHaveText(['NORMA', 'ULEPSZENIE']);
+  await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
+  // Postęp „2/4” obok nazwy fazy, w tym samym wierszu (czas pod spodem sprawdza test „HUD i komunikaty” w prawdziwym dniu).
+  await expect(page.locator('#hProg')).toHaveText('2/4');
+  const ph = await box(page.locator('#hPhase')), pr = await box(page.locator('#hProg'));
+  expect(Math.abs(ph.y + ph.height - (pr.y + pr.height)), '1/4 w jednym wierszu z DZIEŃ').toBeLessThanOrEqual(2);
+  expect(pr.x, '1/4 obok DZIEŃ').toBeGreaterThan(ph.x + ph.width);
   for (const l of await labels.all()) {
     await expect(l).toBeVisible();
     expect(await fontPx(l), 'podpis kreski czytelny').toBeGreaterThanOrEqual(14);
@@ -578,9 +584,11 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   expect(hud.y + hud.height, 'HUD zasłania planszę').toBeLessThanOrEqual(stage.height * 0.22);
   await shot(page, testInfo, 'ekran-hud-dzien');
 
-  // Ostatni dzień: plan wyrobiony (ikona ok), górna kreska = PREMIA; zimno = niebieski pasek.
+  // Ostatni dzień: norma wyrobiona (ikona ok), ponad normę = Premia (w nazwie miernika); zimno = niebieski pasek.
   inject.hud = dayHud(13, 5, true);
-  await expect(labels).toHaveText(['NORMA', 'PREMIA']);
+  await expect(page.locator('#hProg')).toHaveText('4/4');
+  await expect(sub).toHaveText('ponad normę: Premia Mikołaja');
+  await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
   await expect(labels.first().locator('.px-ico--ok'), 'wyrobiona kreska: pikselowy ptaszek').toBeVisible();
   await expect(labels.nth(1).locator('.px-ico')).toHaveCount(0);
   await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
@@ -602,7 +610,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     await admin(request, { cmd: 'reset' });
     await page.setViewportSize(vp);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const hud: Hud = { ...dayHud(9, 70, false), subtitle: 'DZIEŃ 2/4 · [[pogoda_mroz]] mróz' };
+    const hud: Hud = { ...dayHud(9, 70, false), subtitle: '[[pogoda_mroz]] mróz' };
     const toasts: Toast[] = [
       { id: 9401, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg', tone: 'info' },
       { id: 9402, text: 'Uwaga! Lód na jeziorze pęka', tone: 'warn' },
@@ -628,6 +636,8 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     await expect(page.locator('#meters .meter .val').first()).toHaveText('9/12');
     await expect(liveToasts(page)).toHaveCount(3);
     await expect(page.locator('#hTimeBox')).toBeVisible();
+    await expect(page.locator('#hPhase')).toHaveText('DZIEŃ');
+    await expect(page.locator('#hTimeBox'), 'czas pod „DZIEŃ 2/4”: „czas: 1:29”').toHaveText(/^czas:\s*\d:\d\d$/);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
 
@@ -657,7 +667,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
       expect(Math.max(...ys) - Math.min(...ys), `${what}: ${rows.map((r) => `${r.who} @${r.y.toFixed(1)}`).join(' | ')}`).toBeLessThanOrEqual(tol);
     };
     // Wiersz wartości: nazwa fazy, czas, liczby mierników i podpisy obok nich (nagroda w drugiej linii, „CIEPŁO”).
-    const values = await baselines('#hPhase, #hTime, #meters .val, #meters .name .sub, #meters .meter:not(:has(.sub)) .name');
+    const values = await baselines('#hPhase, #hProg, #meters .val, #meters .name .sub, #meters .meter:not(:has(.sub)) .name');
     expect(values.length).toBe(6);
     sameLine(values, 'wartości i podpisy HUD-u na jednej linii bazowej', 2);
     // Wiersz pasków: oba paski na jednej osi, podpisy pod wartością (dzień i pogoda, „czas”) na tej samej osi.
@@ -683,7 +693,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     for (const m of below) expect(Math.abs(m.y - (tr.y + tr.height) - 8), 'zepchnięty podpis 8 px pod paskiem').toBeLessThanOrEqual(1);
 
     // Skala: rozmiary pisma HUD-u i komunikatów to wielokrotności 4 px; wnętrza ramek też.
-    const sizes = await page.locator('#hPhase, #hSub, #hTime, #hTimeBox .cap, #meters .name, #meters .val, #meters .mlbl, #toasts .toast')
+    const sizes = await page.locator('#hPhase, #hProg, #hSub, #hTime, #hTimeBox .cap, #meters .name, #meters .val, #meters .mlbl, #toasts .toast')
       .evaluateAll((els) => els.map((el) => ({ who: el.id || el.className, fs: parseFloat(getComputedStyle(el).fontSize) })));
     for (const s of sizes) expect(s.fs % 4, `${s.who}: ${s.fs}px poza siatką 4 px`).toBe(0);
     const pads = await page.locator('#hud > .box:visible, #meters .meter, #toasts .toast:not(.out)').evaluateAll((els) => els.map((el) => {
@@ -914,11 +924,11 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
     s.hud.meters = [{ label: 'STOS', value: stack, max: 10, text: `${stack}/10`, marks: [], tone: 'good' }];
     stack = Math.min(10, stack + 1);
   });
-  // Stos przekracza najwyższą kreskę celu („ponad normę”) = fanfara.
+  // Serwer oznacza kreskę „ponad normę” jako osiągniętą = fanfara.
   let goal = 6;
   await expectCue('ponadNorme', (s) => {
     s.weatherFx = 'blizzard';
-    s.hud.meters = [{ label: 'CEL DNIA', value: goal, max: 10, text: `${goal}/10`, marks: [{ at: 5, label: 'NORMA' }, { at: 8, label: 'ULEPSZENIE' }], tone: 'good' }];
+    s.hud.meters = [{ label: 'CEL DNIA', value: goal, max: 10, text: `${goal}/10`, marks: [{ at: 5, label: 'NORMA' }, { at: 8, label: 'PONAD NORMĘ', reached: goal >= 8 }], tone: 'good' }];
     goal = Math.min(10, goal + 1);
   });
   await expectCue('werdykt', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'werdykt', title: 'WERDYKT' }; });

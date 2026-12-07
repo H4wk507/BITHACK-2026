@@ -26,13 +26,12 @@
       "gift": "prezent"
     },
     "hud": {
-      "podtytul": "DZIEŃ {dzien}/{dni}",
+      "postep": "{dzien}/{dni}",
       "celDnia": "CEL DNIA",
       "celDniaZNagroda": "CEL DNIA · ponad normę: {nagroda}",
       "nagrodaPremia": "Premia Mikołaja",
       "kreskaPlan": "NORMA",
-      "kreskaPremia": "PREMIA",
-      "kreskaUlepszenie": "ULEPSZENIE",
+      "kreskaPonadNorme": "PONAD NORMĘ",
       "cieplo": "CIEPŁO"
     }
   },

@@ -209,7 +209,7 @@ test('hub: ruch z telefonu przesuwa elfa na ekranie gry; ściana = „bump”', 
   assert.deepEqual(st.state.players.map((v) => [v.nick, v.x, v.y, v.facing]).find((v) => v[0] === 'Ola'), ['Ola', 1, 0, 'right']);
 }));
 
-test('hub: AKCJA bez skutku (stos z pustymi rękami) = „bump” z powodem na telefonie', withServer(async (s) => {
+test('hub: AKCJA bez skutku (pusty stos, puste ręce – nie ma czego ukraść) = „bump” z powodem na telefonie', withServer(async (s) => {
   const ph = await s.phone('tokenhub01', { nick: 'Ola', color: 'red' });
   await s.phone('tokenhub02', { nick: 'Kola', color: 'blue' });
   assert.equal(s.hub.command({ cmd: 'start' }).ok, true);
@@ -219,7 +219,7 @@ test('hub: AKCJA bez skutku (stos z pustymi rękami) = „bump” z powodem na t
   standBy(s.game, p.token, stos.id);
   ph.mark();
   ph.send({ t: 'action' });
-  assert.equal((await ph.next('bump')).reason, 'puste ręce');
+  assert.equal((await ph.next('bump')).reason, 'stos pusty – nie ma czego ukraść');
 }));
 
 test('hub: minigierka przez telefon – start, ukończenie, węgiel w rękach na kolejnym ekranie', withServer(async (s) => {
