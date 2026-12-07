@@ -1894,16 +1894,19 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await expect(page.locator('#lud .new')).toHaveText('+ Staś');
   await expect(liveToasts(page).last()).toContainText('Staś dołącza do Ludu');
 
-  // Zasady w małym okienku w prawym górnym rogu: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
+  // Zasady w okienku pod ramką POCZEKALNIA, tej samej szerokości: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
   const center = page.locator('#center');
   await expect(center).toHaveClass(/\bcorner\b/);
   await expect(center.locator('h2')).toHaveText('JAK GRAĆ');
   await expect(center.locator('.line')).toHaveCount(3);
   await expect(center.locator('.line .px-ico')).toHaveCount(3); // każda zasada z ikoną, bez surowych [[id]]
   await expect(center).not.toContainText('[[');
-  const cb = await box(center), stage = await box(page.locator('#stage'));
+  const cb = await box(center), stage = await box(page.locator('#stage')), pb = await box(page.locator('#hPhaseBox'));
   expect(cb.width, 'okienko zasad wąskie').toBeLessThan(stage.width / 2);
-  expect(cb.x + cb.width / 2, 'okienko zasad po prawej').toBeGreaterThan(stage.x + stage.width / 2);
+  expect(Math.abs(cb.x - pb.x), 'okienko zasad równo z lewym brzegiem ramki POCZEKALNIA').toBeLessThanOrEqual(1);
+  expect(Math.abs(cb.width - pb.width), 'okienko zasad tej samej szerokości co ramka POCZEKALNIA').toBeLessThanOrEqual(1);
+  expect(cb.y, 'okienko zasad pod ramką POCZEKALNIA').toBeGreaterThan(pb.y + pb.height);
+  expect(cb.y - (pb.y + pb.height), 'tuż pod nią').toBeLessThanOrEqual(32);
   await page.waitForTimeout(600); // koniec wjazdu komunikatów
   for (const hb of await Promise.all((await page.locator('#hud > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
   for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, cb), 'komunikat na zasadach').toBe(false);

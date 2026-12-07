@@ -188,8 +188,11 @@
 
   /* ---------------------------------------------------------------- panel fazy (wieczór, werdykt, Wigilia) */
   #center { position:absolute; left:50%; top:54%; transform:translate(-50%, -50%); width:max-content; min-width:min(760px, 86%); max-width:92%; display:none; pointer-events:none; } /* rośnie do szerokości tabeli (Wigilia), nie wylewa jej poza ramkę */
-  /* Poczekalnia: panel z zasadami jako małe okienko w prawym górnym rogu – plansza z rozgrzewką zostaje widoczna. */
-  #center.corner { left:auto; right:var(--safe-x); top:var(--safe-y); transform:none; width:min(400px, 44%); min-width:0; }
+  /* Poczekalnia: lewa kolumna – ramka POCZEKALNIA, a pod nią okienko „JAK GRAĆ” tej samej szerokości (--lobby-col);
+     plansza z rozgrzewką zostaje widoczna. Górny brzeg okienka (top) ustawia main.ts: dół ramki fazy + --gap. */
+  #stage { --lobby-col:min(480px, 30vw); } /* vw, nie %: ramka fazy (w #hud) i okienko (w #stage) liczą od tego samego */
+  #stage.lobby #hPhaseBox { width:var(--lobby-col); }
+  #center.corner { left:var(--safe-x); right:auto; transform:none; width:var(--lobby-col); min-width:0; max-width:none; }
   #center.corner .box { padding:12px 16px; border-width:3px; box-shadow:var(--frame), var(--shadow); }
   #center.corner h2 { font-size:22px; margin-bottom:8px; text-shadow:2px 2px 0 #000; }
   #center.corner h2::after { display:none; }
