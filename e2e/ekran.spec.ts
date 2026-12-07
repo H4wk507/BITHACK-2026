@@ -541,6 +541,7 @@ async function checkGoalBar(goal: Locator, want: { cells: number; lit: number; m
       cells: [...root.querySelectorAll('.gbar .cell')].map(r), lit: root.querySelectorAll('.gbar .cell.on').length,
       meds: [...root.querySelectorAll('.gbar .med')].map(r), labels: [...root.querySelectorAll('.mlbls .mlbl')].map(r),
       bar: r(bar), last: r(bar?.lastElementChild), val: r(root.querySelector('.val')), name: r(root.querySelector('.name')),
+      lines: { seg: parseFloat(getComputedStyle(root.querySelector('.gbar .seg') ?? root).borderTopWidth), med: parseFloat(getComputedStyle(root.querySelector('.gbar .med') ?? root).borderTopWidth) },
     };
   });
   expect(g.cells.length, 'klocek na każdy prezent').toBe(want.cells);
@@ -550,6 +551,12 @@ async function checkGoalBar(goal: Locator, want: { cells: number; lit: number; m
   expect(Number.isInteger(widths[0]), `klocek ${widths[0]}px – całkowita szerokość (ostre przegródki)`).toBe(true);
   expect(new Set(g.cells.map((c) => c.t.toFixed(1))).size, 'klocki w jednej linii').toBe(1);
   g.cells.forEach((c, i) => { if (i > 0) expect(c.l, `klocek ${i + 1} za poprzednim`).toBeGreaterThan(g.cells[i - 1]!.r); });
+  // Grube linie: przegródki między klockami i obrysy odcinków oraz medali co najmniej 4 px (czytelne z kanapy).
+  const dividers = g.cells.slice(1).map((c, i) => c.l - g.cells[i]!.r).filter((d) => d < 20); // bez przerw na medal
+  expect(Math.min(...dividers), `przegródki między klockami ${[...new Set(dividers)].join(', ')} px`).toBeGreaterThanOrEqual(4);
+  expect(new Set(dividers.map((d) => d.toFixed(1))).size, 'przegródki równe').toBe(1);
+  expect(g.lines.seg, 'obrys odcinka paska').toBeGreaterThanOrEqual(4);
+  expect(g.lines.med, 'obrys medalu').toBeGreaterThanOrEqual(4);
   expect(g.meds.length).toBe(want.marks.length);
   want.marks.forEach((at, i) => {
     const m = g.meds[i]!, before = g.cells[at - 1], after = g.cells[at];
@@ -658,7 +665,7 @@ test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, pasek po prez
   await expect(page.locator('#hProg')).toHaveText('4/4');
   await expect(sub).toHaveText('ponad normę: Premia Mikołaja');
   await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
-  await expect(medals.first().locator('.px-ico--ok'), 'wyrobiona norma: medal z pikselowym ptaszkiem').toBeVisible();
+  await expect(medals.first().locator('.px-ico--ptaszek'), 'wyrobiona norma: medal z grubym kremowym ptaszkiem').toBeVisible();
   await expect(medals.first()).toHaveClass(/\bhit\b/);
   await expect(labels.first()).toHaveClass(/\bhit\b/);
   await expect(medals.nth(1), 'ponad normę jeszcze nie: liczba').toHaveText('15');

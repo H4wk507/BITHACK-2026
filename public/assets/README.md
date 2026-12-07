@@ -102,6 +102,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `prezent` | czerwony prezent ze złotą wstążką (przy liczbie celu dnia w HUD-zie, np. „9/12”) | 🎁 |
 | `budzik` | czerwony budzik z dwoma złotymi dzwonkami (ramka czasu w HUD-zie; w ostatnich 10 s dnia się trzęsie) | ⏰ |
 | `zebatka` | dwie zazębione zębatki: duża złota i mała czerwona (nagłówek USTAWIENIA w pasku bocznym ekranu gry) | ⚙ |
+| `ptaszek` | gruby kremowy ptaszek z cieniem (medal NORMA na pasku celu dnia, gdy norma wykonana) | ✓ |
 | `kokarda` | czerwona kokarda z otwartymi pętlami i złotym węzłem (środek linii pod logo NORMA i pod nagłówkami panelu na ekranie gry); węzeł w wierszach 5–8 | 🎀 |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
 | `awaria` | pęknięte koło zębate | ⚙ |
