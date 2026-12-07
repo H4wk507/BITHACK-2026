@@ -52,9 +52,9 @@ test('strażnik emoji wykrywa kolorowe emoji i „tekstowe” symbole, a przepus
   assert.deepEqual(findEmoji('x.ts', 'ok\n  `[[kilof]] 3 ⛏`'), ['x.ts:2: ⛏ (U+26CF)']);
 });
 
-test('brak emoji w src/**/*.ts, public/*.html i public/assets/ui/*.css (zamiast nich ikony [[id]] / .px-ico)', () => {
+test('brak emoji w src/**/*.ts, public/*.html, public/assets/ui/*.css i content/teksty/*.json (zamiast nich ikony [[id]] / .px-ico)', () => {
   const files = [...filesIn('src', /\.ts$/), ...filesIn('public', /\.html$/).filter((f) => !f.includes(`${path.sep}build${path.sep}`)),
-    ...filesIn(path.join('public', 'assets', 'ui'), /\.css$/)];
+    ...filesIn(path.join('public', 'assets', 'ui'), /\.css$/), ...filesIn(path.join('content', 'teksty'), /\.json$/)];
   assert.ok(files.length > 20, 'skan widzi pliki');
   const found = files.flatMap((f) => findEmoji(f, fs.readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], `emoji w kodzie – zamień na ikonę pikselową ([[id]] / .px-ico--<id>) albo zwykły tekst:\n${found.join('\n')}`);

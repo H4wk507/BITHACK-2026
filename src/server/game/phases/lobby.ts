@@ -1,37 +1,30 @@
 // LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
 // Panel na TV: zasady w 3 zdaniach (GAME.md), licznik elfów i Ludu. Listy graczy tu nie ma: pokazuje ją pasek boczny TV,
 // a niski panel nie zasłania planszy w trakcie rozgrzewki.
-import { plural } from '../util.ts';
+import { t, tl } from '../../../shared/teksty.ts';
 import type { PhaseDef } from '../types.ts';
-
-/** Zasady gry w 3 zdaniach (GAME.md: „W jednym zdaniu” i „Główna pętla gry”). */
-const RULES = [
-  '1. W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS – poniżej PLANU przegrywają wszyscy.',
-  '2. Prezent możesz po cichu schować do swojej DACZY – to twoje punkty, ale inni patrzą.',
-  '3. Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro.',
-] as const;
 
 export const lobby: PhaseDef = {
   id: 'lobby',
-  title: 'POCZEKALNIA',
+  title: t('fazy.lobby.tytul'),
   allowMove: true,
   allowAction: false,
   durationMs: () => null,
   next: () => 'dzien',
-  phone: (g, p) => g.defaultDpad(p, 'Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).'),
+  phone: (g, p) => g.defaultDpad(p, t('fazy.lobby.telefon')),
   panel(g) {
     const n = g.elves().length;
     const lud = g.spectators().length;
     const can = n >= g.balance.lobbyMinElves;
     return {
-      title: 'POCZEKALNIA',
+      title: t('fazy.lobby.tytul'),
       lines: [
-        ...RULES,
-        'Zeskanujcie kod i wybierzcie kolor. Możecie już chodzić po mapie.',
-        can ? 'Naciśnij S, żeby zacząć.' : `Potrzeba co najmniej ${g.balance.lobbyMinElves} elfów (teraz: ${n}).`,
+        ...tl('fazy.lobby.zasady'),
+        t('fazy.lobby.dolaczcie'),
+        can ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min: g.balance.lobbyMinElves, n }),
       ],
       rows: [],
-      footer: `Elfy: ${n}/${g.maxElves()} · Lud: ${plural(lud, 'osoba', 'osoby', 'osób')}`,
+      footer: t('fazy.lobby.stopka', { n, max: g.maxElves(), lud }),
     };
   },
 };
