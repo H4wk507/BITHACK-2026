@@ -30,7 +30,7 @@ export const lobby: PhaseDef = {
   phone: (g, p) => g.defaultDpad(p, t('fazy.lobby.telefon')),
   hud(g) {
     announceJoins(g); // pierwsza poczekalnia gry nie przechodzi przez enter
-    return { subtitle: t('fazy.lobby.podtytul'), meters: [] };
+    return { subtitle: '', meters: [] }; // sam tytuł POCZEKALNIA, bez podtytułu
   },
   panel: () => ({ title: t('fazy.lobby.jakGrac'), lines: tl('fazy.lobby.zasady'), rows: [], footer: '' }),
   lobby(g) {
