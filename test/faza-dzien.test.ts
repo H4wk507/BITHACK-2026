@@ -60,7 +60,7 @@ test('dzień: HUD – podtytuł, pasek celu z kreskami PLAN i ULEPSZENIE, ciepł
   assert.ok(goal && heat);
   assert.equal(goal.value, 4);
   assert.equal(goal.max, 15);
-  assert.equal(goal.text, '4/10');
+  assert.equal(goal.text, '4/10 [[prezent]]', 'liczba celu z ikoną prezentu po prawej');
   assert.deepEqual(goal.marks, [{ at: 10, label: 'NORMA' }, { at: 15, label: 'PONAD NORMĘ', reached: false }]);
   assert.equal(heat.label, 'CIEPŁO');
   assert.equal(heat.value, s.g.vars.heat);

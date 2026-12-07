@@ -161,22 +161,22 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 ### Ekran gry (TV)
 | Faza | Co widać |
 |---|---|
-| Lobby | mapa, kod QR, lista graczy i Ludu (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
-| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami NORMA i PONAD NORMĘ**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
-| Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy Ludu |
+| Lobby | mapa, kod QR, lista graczy i widzów (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
+| Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z kreskami NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
+| Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy widzów |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
 | Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
 
 ### Telefon elfa
 | Faza | Ekran |
 |---|---|
-| Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO LUD) |
+| Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO WIDZ) |
 | Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DOMKU”, „UKRADNIJ 0/3”) |
 | Kopalnia | minigierka na cały ekran |
 | Wieczór | „Kogo wydajesz?” lista + NIKOGO |
 | Werdykt / Wigilia | karta z wynikiem; ankieta |
 
-### Telefon Ludu
+### Telefon widza
 Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec: wynik.
 
 ## 10. Przypadki brzegowe

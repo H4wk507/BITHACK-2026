@@ -587,6 +587,12 @@ const UI_ICONS: Record<string, string[]> = {
     '.......WW.......', '......WWWW......', '......WWWW......', '.....WWWWWW.....', '.....WWWWWW.....', '....WWWWWWWW....', '...WWIWWWWWWW...',
     '...WIIWWWWWWW...', '..WWIWWWWWWWWW..', '..WWIWWWWWWWWW..', '..WWWWWWWWWWWW..', '...WWWWWWWWWW...', '....WWWWWWWW....', '......WWWW......',
   ],
+  budzik: [ // ⏰ czerwony budzik z dwoma złotymi dzwonkami i nóżkami, tarcza z czarnymi wskazówkami (ramka czasu w HUD-zie ekranu gry);
+    // obudowa 12 px szerokości (kolumny 2–13), wyższa niż szersza
+    '...YY......YY...', '..YYY.KKKK.YYY..', '..YY...KK...YY..', '....RRRRRRRR....', '...RPPPPPPPPR...', '..RPPPPKPPPPPR..',
+    '..RPPPPKPPPPPR..', '..RPPPPKPPPPPR..', '..RPPPPKKKPPPR..', '..RPPPPPPPPPPR..', '..RPPPPPPPPPPR..', '...RPPPPPPPPR...',
+    '...rRPPPPPPRr...', '....rrRRRRrr....', '...GG......GG...',
+  ],
   kokarda: [ // 🎀 czerwona kokarda z otwartymi pętlami (dziurki = kontur) i złotym węzłem, na środku linii pod logo NORMA
     // i nagłówkami panelu; węzeł w wierszach 5–8 (linia przechodzi przez jego środek)
     '', '', '',

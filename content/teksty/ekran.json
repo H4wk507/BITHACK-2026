@@ -1,7 +1,6 @@
 {
   "tytulKarty": "NORMA",
   "hud": {
-    "czas": "czas:",
     "pauza": "PAUZA"
   },
   "polaczenie": {
@@ -13,13 +12,12 @@
     "dolacz": "DOŁĄCZ NA TELEFONIE",
     "dolaczJak": "Zeskanuj kod, wpisz nick, wybierz kolor.",
     "elfy": "ELFY",
-    "lud": "LUD",
+    "lud": "WIDZOWIE",
     "wolneMiejsce": "wolne miejsce",
     "nowy": "NOWY!",
     "ludNowy": "+ {nick}",
     "ludWiecej": "i jeszcze {n}",
     "ludPusto": "nikt jeszcze nie ogląda",
-    "start": "START",
     "losowaMapa": "losowa mapa (test)",
     "panelAdmina": "Panel admina:",
     "muzyka": "Muzyka"

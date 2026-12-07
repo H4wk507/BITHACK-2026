@@ -514,17 +514,15 @@ const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
   subtitle: '',
   progress: `${last ? 4 : 2}/4`,
   meters: [
-    { label: last ? 'CEL DNIA · ponad normę: Premia Mikołaja' : 'CEL DNIA · ponad normę: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
+    { label: last ? 'CEL DNIA · ponad normę: Premia Mikołaja' : 'CEL DNIA · ponad normę: Drugi wagonik', value: stack, max: 15, text: `${stack}/12 [[prezent]]`,
       marks: [{ at: 12, label: 'NORMA' }, { at: 15, label: 'PONAD NORMĘ' }], tone: stack >= 12 ? 'good' : 'neutral' },
     { label: 'CIEPŁO', value: heat, max: 100, text: `${heat}/100`, marks: [], tone: heat > 0 ? 'warm' : 'cold' },
   ],
 });
 
-const rgb = (s: string): number[] => (s.match(/\d+/g) ?? []).slice(0, 3).map(Number);
-
 const bg = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, kreski NORMA / PONAD NORMĘ, kolor ciepła wg wartości', async ({ page, request }, testInfo) => {
+test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA / PONAD NORMĘ równo na kreskach, pierścień ciepła bez liczb', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
   const inject = await hostWithInjected(page, errors);
@@ -535,10 +533,29 @@ test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, k
   const heat = page.locator('#meters .meter').nth(1);
   await expect(goal.locator('.val')).toHaveText('9/12');
   await expect(page.locator('#center')).toBeHidden();
+  // Prezent po prawej od liczby celu.
+  const gift = goal.locator('.val .px-ico--prezent');
+  await expect(gift).toBeVisible();
+  const vb = await box(goal.locator('.val')), gb0 = await box(gift);
+  expect(Math.abs(gb0.x + gb0.width - (vb.x + vb.width)), 'prezent na końcu, po prawej od „9/12”').toBeLessThanOrEqual(2);
+  const numRight = await goal.locator('.val').evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el.firstChild ?? el);
+    return r.getBoundingClientRect().right;
+  });
+  expect(gb0.x, 'prezent za liczbą, nie przed nią').toBeGreaterThanOrEqual(numRight - 1);
   // Nagroda za górną kreskę w drugiej linii podpisu – w całości, nie ucięta.
   const sub = goal.locator('.name .sub');
   await expect(sub).toHaveText('ponad normę: Drugi wagonik');
   expect(await sub.evaluate((el) => el.scrollWidth <= el.clientWidth), 'podpis nagrody ucięty').toBe(true);
+  expect(await fontPx(goal.locator('.name')), '„CEL DNIA” większy niż nagroda pod nim').toBeGreaterThan(await fontPx(sub));
+  // „CEL DNIA” 1,5 × tekst komunikatu (--fs-sm), zaokrąglone do siatki 4 px; prezent większy niż cyfry ułamka.
+  const vw = page.viewportSize()?.width ?? 1280;
+  const fsSm = Math.min(40, Math.max(20, Math.round((vw * 1.667) / 100 / 4) * 4));
+  expect(await fontPx(goal.locator('.name')), '„CEL DNIA” 1,5 × większy').toBe(Math.round((fsSm * 1.5) / 4) * 4);
+  expect(gb0.height, 'prezent większy niż cyfry „9/12”').toBeGreaterThan(await fontPx(goal.locator('.val')));
+  expect(gb0.height % 16, 'prezent w skali całkowitej').toBe(0);
+  expect(gb0.height, 'prezent co najmniej 48 px (×3)').toBeGreaterThanOrEqual(48);
   const labels = goal.locator('.mark .mlbl');
   await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
   // Postęp „2/4” obok nazwy fazy, w tym samym wierszu (czas pod spodem sprawdza test „HUD i komunikaty” w prawdziwym dniu).
@@ -551,7 +568,12 @@ test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, k
     expect(await fontPx(l), 'podpis kreski czytelny').toBeGreaterThanOrEqual(14);
   }
   expect(await fontPx(goal.locator('.val')), 'liczba celu duża').toBeGreaterThanOrEqual(28);
-  expect(await fontPx(heat.locator('.val')), 'liczba ciepła duża').toBeGreaterThanOrEqual(28);
+  // Ciepło: sam pierścień z napisem CIEPŁO pod spodem – bez paska z kreskami i bez liczb.
+  await expect(heat.locator('.track')).toHaveCount(0);
+  await expect(heat.locator('.val')).toHaveCount(0);
+  await expect(heat.locator('.name')).toHaveText('CIEPŁO');
+  const ringBox = await box(heat.locator('canvas.ring')), heatName = await box(heat.locator('.name'));
+  expect(heatName.y, 'napis CIEPŁO pod pierścieniem').toBeGreaterThanOrEqual(ringBox.y + ringBox.height - 1);
 
   // Podpisy nie nachodzą na siebie i nie wychodzą poza ramkę paska.
   const checkLabels = async (): Promise<void> => {
@@ -567,23 +589,34 @@ test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, k
     }
   };
   await checkLabels();
-  // Kreska PLAN stoi na 12/15 szerokości paska.
+  // Kreska NORMA stoi na 12/15 szerokości paska; oba podpisy kończą się równo na swoich kreskach.
   const tb = await box(goal.locator('.track'));
   const pb = await box(goal.locator('.mark').first());
   expect(Math.abs(pb.x + pb.width / 2 - (tb.x + tb.width * 0.8))).toBeLessThanOrEqual(4);
+  const ends = await goal.locator('.mark').evaluateAll((els) => els.map((m) => {
+    const r = m.getBoundingClientRect(), l = m.querySelector('.mlbl')?.getBoundingClientRect();
+    return l ? l.right - (r.left + r.width / 2) : NaN;
+  }));
+  expect(ends.length).toBe(2);
+  expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 99)), `podpisy kresek wyrównane tak samo do kresek: ${ends.join(', ')}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(ends[0] ?? 99), 'podpis kończy się na kresce').toBeLessThanOrEqual(6);
 
-  // Gorąco = czerwony pasek.
-  const [hr, , hb] = rgb(await bg(heat.locator('.fill')));
-  expect(hr ?? 0, 'ciepło 85% czerwone').toBeGreaterThan(200);
-  expect(hb ?? 255, 'ciepło 85% czerwone').toBeLessThan(120);
+  // Kolor pierścienia: piksel po prawej stronie (¼ obrotu od góry) – gorąco = czerwony, w środku płomień.
+  const ringPx = (x: number, y: number): Promise<number[]> => heat.locator('canvas.ring').evaluate((cv, [px, py]) => {
+    const d = (cv as HTMLCanvasElement).getContext('2d')?.getImageData(px ?? 0, py ?? 0, 1, 1).data;
+    return d ? [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0] : [];
+  }, [x, y]);
+  const [hr, , hb] = await ringPx(28, 16);
+  expect(hr ?? 0, 'ciepło 85%: pierścień czerwony').toBeGreaterThan(200);
+  expect(hb ?? 255, 'ciepło 85%: pierścień czerwony').toBeLessThan(120);
 
-  // Zwarty HUD: nie zabiera więcej niż ~1/5 wysokości planszy.
+  // Zwarty HUD: nie zabiera więcej niż 24% wysokości planszy (decyzja 2026-12-07-wiekszy-cel-dnia: większy „CEL DNIA” i prezent).
   const hud = await box(page.locator('#hud'));
   const stage = await box(page.locator('#stage'));
-  expect(hud.y + hud.height, 'HUD zasłania planszę').toBeLessThanOrEqual(stage.height * 0.22);
+  expect(hud.y + hud.height, 'HUD zasłania planszę').toBeLessThanOrEqual(stage.height * 0.24);
   await shot(page, testInfo, 'ekran-hud-dzien');
 
-  // Ostatni dzień: norma wyrobiona (ikona ok), ponad normę = Premia (w nazwie miernika); zimno = niebieski pasek.
+  // Ostatni dzień: norma wyrobiona (ikona ok), ponad normę = Premia (w nazwie miernika); zimno = pusty pierścień ze śnieżynką.
   inject.hud = dayHud(13, 5, true);
   await expect(page.locator('#hProg')).toHaveText('4/4');
   await expect(sub).toHaveText('ponad normę: Premia Mikołaja');
@@ -591,9 +624,11 @@ test('HUD czytelny z 3 m: DZIEŃ 2/4 i czas w jednej ramce, duże liczby celu, k
   await expect(labels.first().locator('.px-ico--ok'), 'wyrobiona kreska: pikselowy ptaszek').toBeVisible();
   await expect(labels.nth(1).locator('.px-ico')).toHaveCount(0);
   await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
-  await page.waitForTimeout(400); // przejście koloru paska
-  const [cr, , cb] = rgb(await bg(heat.locator('.fill')));
-  expect(cb ?? 0, 'zimno = niebieski pasek').toBeGreaterThan(cr ?? 255);
+  await expect(heat.locator('canvas.ring')).toHaveAttribute('data-fill', '5');
+  const [cr, , cb] = await ringPx(18, 16);
+  expect(cb ?? 0, 'zimno = śnieżynka w środku pierścienia').toBeGreaterThan(cr ?? 255);
+  const [er, eg, eb] = await ringPx(28, 16);
+  expect(Math.max(er ?? 255, eg ?? 255, eb ?? 255), 'zimno: pierścień prawie pusty (ciemny)').toBeLessThan(80);
   await checkLabels();
   await shot(page, testInfo, 'ekran-hud-ostatni-dzien');
 
@@ -637,21 +672,32 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     await expect(liveToasts(page)).toHaveCount(3);
     await expect(page.locator('#hTimeBox')).toBeVisible();
     await expect(page.locator('#hPhase')).toHaveText('DZIEŃ');
-    await expect(page.locator('#hTimeBox'), 'czas pod „DZIEŃ 2/4”: „czas: 1:29”').toHaveText(/^czas:\s*\d:\d\d$/);
+    await expect(page.locator('#hTimeBox'), 'sam czas z budzikiem, bez napisu „czas”').toHaveText(/^\d:\d\d$/);
+    await expect(page.locator('#hTimeBox .px-ico--budzik')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
 
-    // Ramki: faza z czasem (jedna ramka po lewej), cel, ciepło – wspólna górna krawędź i wysokość.
-    const frames = await Promise.all((await page.locator('#hud > .box:visible, #meters .meter').all()).map(box));
-    expect(frames.length, 'ramki HUD-u').toBe(3);
-    const tb0 = await box(page.locator('#hTimeBox')), pb0 = await box(page.locator('#hPhaseBox'));
-    expect(tb0.x >= pb0.x && tb0.x + tb0.width <= pb0.x + pb0.width, 'czas w ramce fazy').toBe(true);
-    expect(pb0.x, 'ramka fazy i czasu po lewej').toBeLessThan(frames[1]!.x);
+    // Ramki: po lewej dwie osobne – „DZIEŃ 2/4” nad budzikiem z czasem (równe), razem tak wysokie jak cel i ciepło obok.
+    const frames = await Promise.all((await page.locator('#meters .meter').all()).map(box));
+    expect(frames.length, 'mierniki: cel i ciepło').toBe(2);
     const f0 = frames[0]!;
     frames.forEach((f, i) => {
-      expect(Math.abs(f.y - f0.y), `ramka ${i}: górna krawędź`).toBeLessThanOrEqual(1);
-      expect(Math.abs(f.height - f0.height), `ramka ${i}: wysokość`).toBeLessThanOrEqual(1);
+      expect(Math.abs(f.y - f0.y), `miernik ${i}: górna krawędź`).toBeLessThanOrEqual(1);
+      expect(Math.abs(f.height - f0.height), `miernik ${i}: wysokość`).toBeLessThanOrEqual(1);
     });
+    const pb0 = await box(page.locator('#hPhaseBox')), tb0 = await box(page.locator('#hTimeBox'));
+    expect(tb0.y, 'czas pod dniem').toBeGreaterThan(pb0.y + pb0.height);
+    expect(Math.abs(tb0.x - pb0.x) + Math.abs(tb0.width - pb0.width), 'ramki dnia i czasu tej samej szerokości, jedna pod drugą').toBeLessThanOrEqual(1);
+    expect(Math.abs(tb0.height - pb0.height), 'ramki dnia i czasu tej samej wysokości').toBeLessThanOrEqual(1);
+    expect(pb0.x + pb0.width, 'dzień i czas po lewej').toBeLessThan(f0.x);
+    expect(Math.abs(pb0.y - f0.y), 'lewa kolumna: góra równo z miernikami').toBeLessThanOrEqual(1);
+    expect(Math.abs(tb0.y + tb0.height - (f0.y + f0.height)), 'lewa kolumna: dół równo z miernikami').toBeLessThanOrEqual(1);
+    await expect(page.locator('#hSub .px-ico--pogoda_mroz'), 'pogoda w ramce dnia').toBeVisible();
+    // Budzik z czasem na środku swojej ramki (w poziomie i w pionie).
+    const clk = await box(page.locator('#hTimeBox .px-ico--budzik')), tm = await box(page.locator('#hTime'));
+    const midX = (Math.min(clk.x, tm.x) + Math.max(clk.x + clk.width, tm.x + tm.width)) / 2;
+    expect(Math.abs(midX - (tb0.x + tb0.width / 2)), 'budzik i czas na środku ramki w poziomie').toBeLessThanOrEqual(3);
+    expect(Math.abs(clk.y + clk.height / 2 - (tb0.y + tb0.height / 2)), 'budzik na środku ramki w pionie').toBeLessThanOrEqual(3);
 
     // Linie bazowe: zerowy znacznik inline-block na końcu ostatniej linii tekstu stoi na jej linii bazowej.
     const baselines = (sel: string): Promise<{ who: string; y: number }[]> => page.locator(sel).evaluateAll((els) => els.map((el) => {
@@ -666,20 +712,18 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
       const ys = rows.map((r) => r.y);
       expect(Math.max(...ys) - Math.min(...ys), `${what}: ${rows.map((r) => `${r.who} @${r.y.toFixed(1)}`).join(' | ')}`).toBeLessThanOrEqual(tol);
     };
-    // Wiersz wartości: nazwa fazy, czas, liczby mierników i podpisy obok nich (nagroda w drugiej linii, „CIEPŁO”).
-    const values = await baselines('#hPhase, #hProg, #meters .val, #meters .name .sub, #meters .meter:not(:has(.sub)) .name');
-    expect(values.length).toBe(6);
-    sameLine(values, 'wartości i podpisy HUD-u na jednej linii bazowej', 2);
-    // Wiersz pasków: oba paski na jednej osi, podpisy pod wartością (dzień i pogoda, „czas”) na tej samej osi.
+    // „DZIEŃ” i „2/4” na jednej linii bazowej; liczba celu i nagroda pod „CEL DNIA” – też.
+    sameLine(await baselines('#hPhase, #hProg'), '„DZIEŃ 2/4” w jednym wierszu', 2);
+    sameLine(await baselines('#meters .val, #meters .name .sub'), 'liczba celu i nagroda na jednej linii bazowej', 2);
     const tracks = await Promise.all((await page.locator('#meters .track').all()).map(box));
-    expect(tracks.length).toBe(2);
-    expect(Math.abs(tracks[0]!.y - tracks[1]!.y), 'paski celu i ciepła na jednej linii').toBeLessThanOrEqual(1);
-    expect(Math.abs(tracks[0]!.height - tracks[1]!.height), 'paski tej samej grubości').toBeLessThanOrEqual(1);
-    sameLine(await baselines('#hSub, #hTimeBox .cap'), 'podpisy pod wartością na jednej linii bazowej', 2);
-    await expect(page.locator('#hSub .px-ico--pogoda_mroz'), 'pogoda w ramce fazy').toBeVisible();
-    for (const sel of ['#hSub', '#hTimeBox .cap']) {
-      const c = await box(page.locator(sel));
-      expect(Math.abs(c.y + c.height / 2 - (tracks[0]!.y + tracks[0]!.height / 2)), `${sel}: na osi pasków`).toBeLessThanOrEqual(2);
+    expect(tracks.length, 'pasek tylko w celu dnia (ciepło to pierścień)').toBe(1);
+    // Pierścień i ikony w skali całkowitej (ostre piksele): pierścień 32 px × n, ikony 16 px × n.
+    const ring = await box(page.locator('#meters canvas.ring'));
+    expect(ring.width % 32, `pierścień ${ring.width}px`).toBe(0);
+    expect(ring.height, 'pierścień okrągły').toBe(ring.width);
+    for (const sel of ['#hTimeBox .px-ico--budzik', '#meters .val .px-ico--prezent', '#hSub .px-ico']) {
+      const ib = await box(page.locator(sel));
+      expect(ib.width % 16, `${sel}: ${ib.width}px poza skalą 16 px`).toBe(0);
     }
     // Podpisy kresek: nad paskiem w jednym rzędzie, 8 px od paska (na czubku kreski); zepchnięty (za ciasno,
     // np. ULEPSZENIE tuż za PLANEM na wąskim ekranie) – tak samo 8 px pod paskiem.
@@ -693,10 +737,10 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     for (const m of below) expect(Math.abs(m.y - (tr.y + tr.height) - 8), 'zepchnięty podpis 8 px pod paskiem').toBeLessThanOrEqual(1);
 
     // Skala: rozmiary pisma HUD-u i komunikatów to wielokrotności 4 px; wnętrza ramek też.
-    const sizes = await page.locator('#hPhase, #hProg, #hSub, #hTime, #hTimeBox .cap, #meters .name, #meters .val, #meters .mlbl, #toasts .toast')
+    const sizes = await page.locator('#hPhase, #hProg, #hSub, #hTime, #meters .name, #meters .name .sub, #meters .val, #meters .mlbl, #toasts .toast')
       .evaluateAll((els) => els.map((el) => ({ who: el.id || el.className, fs: parseFloat(getComputedStyle(el).fontSize) })));
     for (const s of sizes) expect(s.fs % 4, `${s.who}: ${s.fs}px poza siatką 4 px`).toBe(0);
-    const pads = await page.locator('#hud > .box:visible, #meters .meter, #toasts .toast:not(.out)').evaluateAll((els) => els.map((el) => {
+    const pads = await page.locator('#hLeft > .box:visible, #meters .meter, #toasts .toast:not(.out)').evaluateAll((els) => els.map((el) => {
       const c = getComputedStyle(el);
       return { who: el.id || el.className, t: parseFloat(c.paddingTop), b: parseFloat(c.paddingBottom), r: parseFloat(c.paddingRight) };
     }));
@@ -1005,7 +1049,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
   // Poczekalnia nie ma limitu czasu: w ramce fazy nie ma kolumny czasu (zamiast pustego miejsca).
-  await expect(page.locator('#hud > .box:visible'), 'w HUD-zie tylko ramka fazy').toHaveCount(1);
+  await expect(page.locator('#hLeft > .box:visible'), 'w HUD-zie tylko ramka fazy').toHaveCount(1);
   await expect(page.locator('#hTimeBox')).toBeHidden();
 
   const rects = (): Promise<LabelRect[]> => page.evaluate(() => [...(window as unknown as { __normaLabels: LabelRect[] }).__normaLabels]);
@@ -1058,7 +1102,7 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
   expect(await page.locator('#meters .val').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain(fonts.head);
 
   // Ramki „okienek”: zero zaokrągleń, ramka ≥ 3 px, cienie twarde (rozmycie 0).
-  const frames = ['#hud > .box:visible', '#meters .meter', '#meters .track', '#meters .mlbl', '#centerBox', '#qr', '#soundHint'];
+  const frames = ['#hLeft > .box:visible', '#meters .meter', '#meters .track', '#meters .mlbl', '#centerBox', '#qr', '#soundHint'];
   for (const sel of frames) {
     for (const el of await page.locator(sel).all()) {
       const st = await el.evaluate((e) => {
@@ -1960,7 +2004,14 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   const bot2 = (await adminState(request)).game.players[1];
   await expect(liveToasts(page).last()).toContainText(`${bot2?.nick ?? '?'} wchodzi do gry!`);
   await expect(page.locator('#start')).toHaveClass(/\bready\b/);
-  await expect(page.locator('#startHint')).toHaveText('Naciśnij S, żeby zacząć.');
+  await expect(page.locator('#startHint')).toHaveText('Aby rozpocząć, kliknij S lub Enter.');
+  await expect(page.locator('#start kbd'), 'ramka startu bez kwadracika z literą').toHaveCount(0);
+  // Ramka startu nad sekcją ELFY: widoczna bez przewijania panelu (legenda klawiszy na dole jest przy 720p pod krawędzią).
+  const sb = await box(page.locator('#start'));
+  expect(sb.y + sb.height, 'ramka startu nad sekcją ELFY').toBeLessThanOrEqual((await box(page.locator('aside .sec').first())).y);
+  expect(sb.y + sb.height, 'ramka startu na ekranie bez przewijania').toBeLessThanOrEqual(720);
+  expect(await page.locator('aside').evaluate((el) => el.scrollTop), 'panel nieprzewinięty').toBe(0);
+  await shot(page, testInfo, 'ekran-start-gotowy');
 
   // Osoba z Ludu dołącza telefonem: imię na liście Ludu (wyróżnione) i komunikat radia.
   const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
@@ -1984,19 +2035,19 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   expect(cb.width, 'okienko zasad wąskie').toBeLessThan(stage.width / 2);
   expect(cb.x + cb.width / 2, 'okienko zasad po prawej').toBeGreaterThan(stage.x + stage.width / 2);
   await page.waitForTimeout(600); // koniec wjazdu komunikatów
-  for (const hb of await Promise.all((await page.locator('#hud > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
+  for (const hb of await Promise.all((await page.locator('#hLeft > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
   for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, cb), 'komunikat na zasadach').toBe(false);
   // Oba ogłoszenia widoczne naraz (panel w rogu nie zabiera miejsca pod HUD-em).
   await expect(liveToasts(page).filter({ hasText: 'wchodzi do gry!' }).last()).toBeVisible();
-  await expect(liveToasts(page).filter({ hasText: 'Staś dołącza do Ludu' })).toBeVisible();
+  await expect(liveToasts(page).filter({ hasText: 'Staś dołącza do widzów' })).toBeVisible();
   await shot(page, testInfo, 'ekran-poczekalnia-na-zywo');
 
   // Po kilku sekundach wyróżnienie znika (lista nie „krzyczy” bez końca).
   await expect(rows.nth(1)).not.toHaveClass(/\bnew\b/, { timeout: 12_000 });
   await expect(page.locator('#lud .new')).toHaveCount(0);
 
-  // Start: zasady znikają z rogu, START i wolne miejsca też, Lud zostaje na liście.
-  await admin(request, { cmd: 'start' });
+  // Start klawiszem Enter: zasady znikają z rogu, START i wolne miejsca też, widzowie zostają na liście.
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
   await expect(page.locator('#start')).toBeHidden();
   await expect(page.locator('#players .free')).toHaveCount(0);

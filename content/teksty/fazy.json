@@ -29,6 +29,7 @@
       "postep": "{dzien}/{dni}",
       "celDnia": "CEL DNIA",
       "celDniaZNagroda": "CEL DNIA · ponad normę: {nagroda}",
+      "stanCelu": "{stos}/{norma} [[prezent]]",
       "nagrodaPremia": "Premia Mikołaja",
       "kreskaPlan": "NORMA",
       "kreskaPonadNorme": "PONAD NORMĘ",
