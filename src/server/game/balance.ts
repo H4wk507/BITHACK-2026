@@ -84,6 +84,8 @@ export const BALANCE = {
   hazardWindowSec: [20, 70] as const, // losowy moment w dniu
   zaspaTiles: [1, 2] as const,
   zaspaDigs: 3,                       // AKCJA ×3 (kilku elfów może kopać razem)
+  stealTaps: 3,                       // kradzież ze stosu: AKCJA ×3 z pustymi rękami przy stosie
+  stealTapWindowMs: 1500,             // … każda najwyżej tyle ms po poprzedniej, inaczej liczenie od nowa
   awariaSec: 15,
   zawalSec: 10,
   slizgawicaTiles: 3,

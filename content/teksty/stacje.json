@@ -14,7 +14,8 @@
     "plakietkaZamarznieta": "ZAMARZNIĘTA"
   },
   "stos": {
-    "przyciskNaStos": "NA STOS"
+    "przyciskNaStos": "NA STOS",
+    "przyciskUkradnij": "UKRADNIJ {n}/{max}"
   },
   "dacza": {
     "przyciskDoDaczy": "DO DOMKU"

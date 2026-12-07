@@ -27,6 +27,10 @@ export interface PlayerVars {
   przodownikBonus: number;
   /** Wigilia: punkty z Premii Mikołaja dopisane temu elfowi (0 = brak; do tabeli wyników). */
   premiaBonus: number;
+  /** Kradzież ze stosu: ile AKCJI z rzędu przy stosie z pustymi rękami (balance.stealTaps = kradzież). */
+  stealTaps: number;
+  /** Czas (g.now) ostatniej takiej AKCJI; przerwa dłuższa niż balance.stealTapWindowMs zeruje licznik. */
+  stealTapAt: number;
 }
 
 export function defaultPlayerVars(): PlayerVars {
@@ -41,6 +45,8 @@ export function defaultPlayerVars(): PlayerVars {
     lastMinigame: null,
     przodownikBonus: 0,
     premiaBonus: 0,
+    stealTaps: 0,
+    stealTapAt: 0,
   };
 }
 
@@ -85,6 +91,8 @@ export interface GameVars {
   dayPlan: number;
   /** Górna kreska dnia (ULEPSZENIE / Premia w dniu 4); ustawia „dzien”, czyta „wieczor”. */
   dayUpper: number;
+  /** Stos doszedł dziś do górnej kreski („ponad normę”); raz na dzień – kradzież go nie cofa (fanfara na TV gra raz). */
+  dayUpperReached: boolean;
   /** Odkopywanie zaspy: id zaspy → id elfa przy każdej AKCJI (długość = liczba AKCJI, licznik wspólny dla zaspy). */
   zaspaDigs: Record<string, string[]>;
   /** Pola jeziora pęknięte przez odwilż ([x, y]); zamarzają z powrotem na starcie następnego dnia (weather.ts). */
@@ -113,6 +121,7 @@ export function defaultGameVars(): GameVars {
     dayResult: null,
     dayPlan: 0,
     dayUpper: 0,
+    dayUpperReached: false,
     zaspaDigs: {},
     crackedIce: [],
   };

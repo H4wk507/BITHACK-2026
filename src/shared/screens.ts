@@ -86,15 +86,17 @@ export const HudMeterSchema = z.object({
   max: z.number().positive(),
   /** Tekst po prawej, np. „12/15”. */
   text: z.string(),
-  /** Kreski na pasku (np. plan = 12, ulepszenie = 15). */
-  marks: z.array(z.object({ at: z.number(), label: z.string() })).default([]),
+  /** Kreski na pasku (np. norma = 12, ponad normę = 15). `reached` = stos doszedł do niej dziś (TV gra fanfarę przy zmianie). */
+  marks: z.array(z.object({ at: z.number(), label: z.string(), reached: z.boolean().optional() })).default([]),
   tone: z.enum(['good', 'warm', 'cold', 'neutral']).default('neutral'),
 });
 export type HudMeter = z.infer<typeof HudMeterSchema>;
 
 export const HudSchema = z.object({
-  /** Druga linia pod nazwą fazy, np. „dzień 2/4 · [[pogoda_mroz]] mróz” (tokeny ikon: src/shared/icons.ts). */
+  /** Druga linia pod nazwą fazy, np. „[[pogoda_mroz]] mróz” (tokeny ikon: src/shared/icons.ts); pusta = brak. */
   subtitle: z.string(),
+  /** Postęp partii obok nazwy fazy, np. „1/4” (dzień z dni); brak = sama nazwa. */
+  progress: z.string().optional(),
   meters: z.array(HudMeterSchema).max(4),
 });
 export type Hud = z.infer<typeof HudSchema>;

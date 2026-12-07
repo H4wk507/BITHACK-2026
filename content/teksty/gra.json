@@ -26,7 +26,7 @@
     "nieMoznaWybrac": "Nie można tego wybrać."
   },
   "ekran": {
-    "podtytulDzien": "dzień {dzien}/{dni}",
+    "postepDnia": "{dzien}/{dni}",
     "podtytulCzekamy": "czekamy na graczy",
     "startPartiaJuzTrwa": "partia już trwa",
     "mapaTylkoWLobby": "mapę zmienia się tylko w poczekalni",

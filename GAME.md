@@ -7,20 +7,21 @@
 
 ## W jednym zdaniu
 
-Elfy razem zrzucają prezenty na stos, żeby wykonać dzienny plan Mikołaja, ale każdy po cichu chowa prezenty
-do własnej daczy, a przeszkadza mu to, że inni patrzą (i że za dużo kradzieży = wszyscy przegrywają).
+Elfy razem zrzucają prezenty na stos, żeby wykonać dzienną normę Mikołaja, ale każdy po cichu chowa prezenty
+do własnego domku, a przeszkadza mu to, że inni patrzą (i że za dużo kradzieży = wszyscy przegrywają).
 
 - Tytuł roboczy: **NORMA**
 - Temat hackathonu: „Wszystko ma swoją cenę” – nasza interpretacja: każda decyzja ma koszt. Kopanie węgla (bonus)
-  kosztuje uwagę, bo patrzysz w telefon, a nie na wspólny ekran; kradzież kosztuje ryzyko i plan; nadwyżka na stosie
+  kosztuje uwagę, bo patrzysz w telefon, a nie na wspólny ekran; kradzież kosztuje ryzyko i normę; nadwyżka na stosie
   to ulepszenie dla wszystkich zamiast punktów dla siebie; oskarżenie niewinnego kosztuje ciebie.
 - Gatunek: kooperacyjno-rywalizacyjna gra imprezowa (party game, jak Jackbox) z ruchem po mapie, 3–4 graczy + publiczność.
 
 ## Główna pętla gry
 
 1. **Dzień (90 s):** chodzisz elfem po mapie; w kopalni grasz minigierkę na telefonie → węgiel → kotłownia (ciepło)
-   → pakowalnia sama robi prezenty → niesiesz prezent na **stos** (plan) albo do **swojej daczy** (punkty).
-2. **Cel dnia:** pasek z kreskami **PLAN** (poniżej = wszyscy przegrywają) i **ULEPSZENIE** (nadwyżka = lepsza fabryka jutro).
+   → pakowalnia sama robi prezenty → niesiesz prezent na **stos** (norma) albo do **swojego domku** (punkty);
+   z pustymi rękami możesz też podkraść prezent ze stosu (AKCJA ×3).
+2. **Cel dnia:** pasek z kreskami **NORMA** (poniżej = wszyscy przegrywają) i **PONAD NORMĘ** (nadwyżka = lepsza fabryka jutro).
 3. **Wieczór (15 s):** głosujesz na telefonie, kogo wydać (albo nikogo); Lud wybiera pogodę na jutro.
 4. Powtórz 4 dni → **Wigilia**: wynik.
 
@@ -42,16 +43,16 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 
 ## Wygrana, przegrana, wynik
 
-- Wygrana: po 4 dniach z wykonanym planem wygrywa najwięcej punktów.
-- Przegrana: którykolwiek dzień poniżej planu = **Lista niegrzecznych**, przegrywają wszyscy.
-- Po przegranej / wygranej: ekran z wynikiem i ujawnieniem worków, ankieta na telefonach, `S` = nowa partia (nowa mapa).
-- Wynik / punkty: prezenty w daczy (worek) + **Przodownik Pracy +5** (najwięcej węgla) + **Premia +2** (ostatni dzień do górnej kreski);
+- Wygrana: po 4 dniach z wykonaną normą wygrywa najwięcej punktów.
+- Przegrana: którykolwiek dzień poniżej normy = **Lista niegrzecznych**, przegrywają wszyscy.
+- Po przegranej / wygranej: ekran z wynikiem i ujawnieniem worków, ankieta na telefonach, `S` = nowa partia (domyślnie ta sama mapa wzorcowa; nowa mapa co partię z polem „losowa mapa (test)” w poczekalni).
+- Wynik / punkty: prezenty w domku (worek) + **Przodownik Pracy +5** (najwięcej węgla) + **Premia +2** (ostatni dzień ponad normę);
   wydany na wieczornym głosowaniu traci worek, głos na niewinnego −1.
 
 ## Ekrany
 
 - [ ] Ekran startowy / lobby (kod QR, lista graczy i Ludu, 3 zdania zasad, „S = start”)
-- [ ] Gra + HUD – HUD pokazuje: dzień X/4, timer, pasek celu z kreskami PLAN i ULEPSZENIE, ciepło, pogodę, komunikaty
+- [ ] Gra + HUD – HUD pokazuje: dzień X/4, timer, pasek celu z kreskami NORMA i PONAD NORMĘ, ciepło, pogodę, komunikaty
 - [ ] Pauza
 - [ ] Wieczór (głosy x/n, karty pogody), werdykt
 - [ ] Wigilia (tabela punktów, ujawnienie worków) / Lista niegrzecznych
@@ -73,8 +74,8 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 ### Musi być (MVP – grywalne od początku do końca na ~6. godzinę)
 
 - [ ] Ruch po mapie z telefonów, kod QR, dowolna sieć (jest)
-- [ ] Kopalnia z 3 minigierkami na telefonie, kotłownia z ciepłem, automatyczna pakowalnia, stos, dacze
-- [ ] Cel dnia z dwiema kreskami, porażka poniżej planu, kolejka ulepszeń
+- [ ] Kopalnia z 3 minigierkami na telefonie, kotłownia z ciepłem, automatyczna pakowalnia, stos, domki
+- [ ] Cel dnia z dwiema kreskami, porażka poniżej normy, kolejka ulepszeń
 - [ ] Wieczorne głosowanie (większość, kary), Wigilia z punktami
 - [ ] 4 dni, ekran końca, restart
 
@@ -89,7 +90,7 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 ### NIE robimy
 
 - poszlaki i podpowiedzi na ekranie gry (kradzież widać tylko wzrokiem)
-- dym z komina daczy, mgła
+- dym z komina domku, mgła
 - nerwy / stres, wyprawy, tajni zdrajcy
 - zapis gry, konta, ranking online
 - aplikacja na telefon (tylko przeglądarka), Godot

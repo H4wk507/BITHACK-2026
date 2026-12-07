@@ -22,7 +22,7 @@ Obecne pliki to proste placeholdery z `tools/make-placeholders.ts`. Podmieniacie
 | `ground.snow_a`, `ground.snow_b`, `ground.road`, `ground.ice`, `ground.rock` | `tiles/*.png` | 32×16 | 16,8 (środek rombu) |
 | `tree` | `objects/tree.png` | 32×48 | 16,44 |
 | `kopalnia`, `kotlownia`, `pakowalnia`, `magazyn` (stos) – 2×2 pola | `objects/<nazwa>.png` | 64×72 | 32,56 (środek podstawy) |
-| `dacza` (dach w magencie = kolor właściciela) | `objects/dacza.png` | 32×40 | 16,32 |
+| `dacza` (domek elfa; dach w magencie = kolor właściciela) | `objects/dacza.png` | 32×40 | 16,32 |
 | `zaspa` | `objects/zaspa.png` | 32×24 | 16,16 |
 | `elf` (magenta = kolor gracza) | `chars/elf.png` | 16×24 | 8,23 |
 | `item.coal`, `item.gift` (nad głową) | `items/*.png` | 8×8 | 4,8 |

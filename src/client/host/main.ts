@@ -73,6 +73,7 @@ const fmt = (ms: number): string => { const s = Math.ceil(ms / 1000); return `${
 function renderHud(hud: Hud, s: HostState): void {
   setIconText($('hPhase'), s.phase.title);
   setIconText($('hSub'), hud.subtitle);
+  $('hProg').textContent = hud.progress ?? '';
   $('pause').style.display = s.phase.paused ? 'block' : 'none';
   const sig = JSON.stringify(hud.meters);
   if (sig === sigs.hud) return;

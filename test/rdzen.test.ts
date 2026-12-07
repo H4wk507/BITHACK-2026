@@ -236,7 +236,7 @@ test('R6: start partii = dzień 1 z celem dnia; TV pokazuje numer dnia także wi
   s.g.skip();
   assert.equal(s.g.phase.id, 'wieczor');
   const stats = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
-  assert.match(s.g.hostState(stats).hud.subtitle, /dzień 1\/4/);
+  assert.equal(s.g.hostState(stats).hud.progress, '1/4');
 });
 
 test('R6: zero przykładu – tylko fazy i stacje NORMY, mapa i grafiki bez skrzynek, bez minigierki „klik”', () => {

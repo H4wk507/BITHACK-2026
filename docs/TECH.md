@@ -112,9 +112,9 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 
 | Element gry | Gdzie w kodzie |
 |---|---|
-| Kopalnia (minigierka), Kotłownia (ciepło), Pakowalnia (automat), Stos, Dacza, Zaspa | `stations/*.ts` |
+| Kopalnia (minigierka), Kotłownia (ciepło), Pakowalnia (automat), Stos (też kradzież ze stosu), Domek (w kodzie: `dacza`), Zaspa | `stations/*.ts` |
 | Dzień, Wieczór, Werdykt, Wigilia | `phases/*.ts` |
-| Cel dnia z kreskami | `phases/dzien.ts` → `hud()` (`marks: [{at: plan}, {at: górna}]`), ocena w `phases/wieczor.ts` |
+| Cel dnia z kreskami NORMA i PONAD NORMĘ | `phases/dzien.ts` → `hud()` (`marks: [{at: plan}, {at: górna}]`), ocena w `phases/wieczor.ts` |
 | Ciepło, stos, kupka, ulepszenia, pogoda | `GameVars` w `vars.ts` |
 | Worek, wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |
 | Minigierki lampy / szyb / wagonik / skała | `client/phone/minigames/*.ts` |

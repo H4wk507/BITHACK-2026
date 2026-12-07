@@ -5,12 +5,12 @@ Specyfikacja techniczna: [`TECH.md`](TECH.md) · plan pracy: [`PLAN-PRACY.md`](P
 
 ## 1. Jednym zdaniem
 
-Elfy codziennie zrzucają prezenty na wspólny stos, żeby wykonać plan Mikołaja, ale każdy może po cichu chować prezenty
-do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo kopią węgiel.
+Elfy codziennie zrzucają prezenty na wspólny stos, żeby wykonać normę Mikołaja, ale każdy może po cichu chować prezenty
+do własnego domku, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo kopią węgiel.
 
 ## 2. Świat i ton
 
-Biegun Północny, fabryka prezentów Mikołaja. Mikołaj wyznacza dzienny plan, gracze to elfy.
+Biegun Północny, fabryka prezentów Mikołaja. Mikołaj wyznacza dzienną normę, gracze to elfy.
 Zima, humor, pixel art w izometrii.
 
 ## 3. Gracze i sterowanie
@@ -26,8 +26,9 @@ Sterowanie telefonem i wygląd: §12.
 
 ## 4. Mapa
 
-- Siatka izometryczna 14×14, **losowana w każdej partii** (seed widoczny w panelu admina).
-- Budynki: **Kopalnia**, **Kotłownia**, **Pakowalnia**, **Stos Mikołaja** i **dacza** każdego elfa (przy krawędziach mapy, w kolorze właściciela).
+- Siatka izometryczna 14×14. Domyślnie każda partia gra na stałej mapie wzorcowej (`content/pokaz.json`);
+  pole „losowa mapa (test)” w poczekalni na TV (albo `MAP=losowa`) losuje nową mapę na każdą partię (seed widoczny w panelu admina).
+- Budynki: **Kopalnia**, **Kotłownia**, **Pakowalnia**, **Stos Mikołaja** i **domek** każdego elfa (w kodzie: `dacza`; przy krawędziach mapy, w kolorze właściciela).
 - Przeszkody: drzewa, skały, zamarznięte jezioro. Drogi łączą budynki.
 - Gwarancja: z każdego miejsca startu da się dojść do każdego budynku.
 
@@ -47,20 +48,23 @@ DZIEŃ (90 s) ─▶ WIECZÓR (15 s) ─▶ WERDYKT (4 s) ─▶ następny dzie�
 | **Kotłownia** | AKCJA z węglem | ciepło +20 (maks. 100). Ciepło cały czas spada. |
 | **Pakowalnia** | nic, działa sama | dopóki ciepło > 0, co 4 s wyrzuca prezent na kupkę obok (maks. 6). AKCJA przy pakowalni = podnieś prezent. Ciepło = 0: pakowalnia stoi. |
 | **Stos Mikołaja** | AKCJA z prezentem | +1 do celu dnia |
-| **Twoja dacza** | AKCJA z prezentem | +1 do **twojego worka** (punkty). Cudza dacza nic nie przyjmuje. |
+| **Stos Mikołaja** (kradzież) | z pustymi rękami, stos ≥ 1: AKCJA 3× w ciągu 1,5 s (przycisk „UKRADNIJ 0/3” → „1/3” → „2/3”) | trzecie naciśnięcie: prezent ze stosu do rąk (stos −1); niesiesz go jak każdy inny, np. do swojego domku |
+| **Twój domek** | AKCJA z prezentem | +1 do **twojego worka** (punkty). Cudzy domek nic nie przyjmuje. |
 
 - W rękach można nieść **jedną rzecz** (węgiel albo prezent), widać ją nad głową elfa.
-- **Kradzież widać tylko wzrokiem:** ktoś musi zobaczyć na TV, jak idziesz z prezentem do swojej daczy. Gra nie pokazuje żadnych dowodów.
+- **Kradzież widać tylko wzrokiem:** ktoś musi zobaczyć na TV, jak idziesz z prezentem do swojego domku albo podkradasz ze stosu. Gra nie pokazuje żadnych dowodów
+  (kradzież ze stosu nie ma komunikatu, dźwięku ani znacznika na TV).
 - Koniec dnia: rzeczy w rękach przepadają („zabiera Mikołaj”), kupka przy pakowalni zostaje na jutro.
 
 ### 5.2 Cel dnia: jeden pasek, dwie kreski
 
 Pasek na TV pokazuje prezenty na stosie i dwie kreski:
 
-- **PLAN:** jeśli na koniec dnia stos jest niżej, **przegrywają wszyscy** (koniec gry).
-- **ULEPSZENIE:** jeśli stos dojdzie do tej kreski, od jutra fabryka działa lepiej. Różnica to **nadwyżka**, którą najbardziej kusi ukraść.
+- **NORMA:** jeśli na koniec dnia stos jest niżej, **przegrywają wszyscy** (koniec gry).
+- **PONAD NORMĘ:** jeśli stos dojdzie do tej kreski, od jutra fabryka działa lepiej (ulepszenie; w ostatnim dniu Premia Mikołaja).
+  Nagrodę pokazuje napis nad paskiem, np. „CEL DNIA · ponad normę: lepszy piec”. Różnica to **nadwyżka**, którą najbardziej kusi ukraść.
 
-| Dzień | Plan (4 elfy) | Górna kreska | Nagroda za górną kreskę |
+| Dzień | Norma (4 elfy) | Ponad normę | Nagroda za „ponad normę” |
 |---|---|---|---|
 | 1 | 10 | 15 | następne ulepszenie z kolejki |
 | 2 | 12 | 16 | następne ulepszenie z kolejki |
@@ -72,8 +76,8 @@ Pasek na TV pokazuje prezenty na stosie i dwie kreski:
 2. **szybsza taśma**: pakowalnia co 3 s zamiast 4,
 3. **nowy kilof**: minigierki o stopień łatwiejsze (minimum poziom 1, §6).
 
-Przy 3 elfach: plan i kreski × 0,95 (zaokrąglone w górę): 10/15, 12/16, 13/18, 15/19; przy 2 elfach × 0,8: 8/12, 10/13, 11/15, 12/16.
-(Strojenie B6 symulacją botów, `npm run sim -- 200` z pogodą i utrudnieniami: plan wykonany w ok. 60% partii, górna kreska ok. 2× na partię.
+Przy 3 elfach: obie kreski × 0,95 (zaokrąglone w górę): 10/15, 12/16, 13/18, 15/19; przy 2 elfach × 0,8: 8/12, 10/13, 11/15, 12/16.
+(Strojenie B6 symulacją botów, `npm run sim -- 200` z pogodą i utrudnieniami: norma wykonana w ok. 60% partii, „ponad normę” ok. 2× na partię.
 Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów robi niewiele mniej. Liczby: `balance.ts`, `goals` i `goalScale`.)
 
 ### 5.3 Wieczór: kogo wydajesz?
@@ -82,7 +86,7 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 - **Wydanie wymaga większości wszystkich elfów** (3 elfy: 2 głosy, 4 elfy: 3 głosy).
 - Wydany **oddaje cały worek** (przepada). Każdy, kto głosował na kogoś, kto **dziś nic nie schował**, traci 1 punkt z worka.
 - Nikt nie ma większości: nic się nie dzieje.
-- Dzień poniżej planu: wieczór trwa 5 s i pokazuje tylko wynik dnia (bez głosowania), potem Wigilia z Listą niegrzecznych.
+- Dzień poniżej normy: wieczór trwa 5 s i pokazuje tylko wynik dnia (bez głosowania), potem Wigilia z Listą niegrzecznych.
 - TV pokazuje tylko, kto już zagłosował (bez treści głosów), a potem werdykt.
 - W tym samym czasie **Lud** wybiera na telefonach pogodę na jutro (2 karty, §7.1).
 
@@ -90,11 +94,11 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 
 | Składnik | Punkty |
 |---|---|
-| worek (prezenty w daczy) | 1 za prezent |
+| worek (prezenty w domku) | 1 za prezent |
 | **Złoty Kilof** (najwięcej wykopanego węgla w całej grze; remis: wszyscy z remisu) | +5 |
-| **Premia Mikołaja** (dzień 4 do górnej kreski) | +2 dla każdego |
+| **Premia Mikołaja** (dzień 4 ponad normę) | +2 dla każdego |
 
-Wygrywa najwięcej punktów. Jeśli którykolwiek dzień nie wykonał planu: **Lista niegrzecznych**, przegrywają wszyscy.
+Wygrywa najwięcej punktów. Jeśli któregokolwiek dnia norma nie została wykonana: **Lista niegrzecznych**, przegrywają wszyscy.
 Ekran końca **ujawnia worki** (kto ile schował), a telefony pokazują krótką ankietę (3 oceny 1–5).
 
 ## 6. Minigierki w kopalni
@@ -120,7 +124,7 @@ Każda minigierka ma minimalny czas (1,5 s), poniżej którego serwer nie da wę
 
 Dzień 1 zawsze spokojny. Od dnia 2 obowiązuje pogoda wybrana poprzedniego wieczoru: Lud głosuje na jedną z 2 losowych kart
 (można zmieniać zdanie do końca wieczoru; wygrywa większość, remis = losowo spośród remisujących). Bez Ludu albo bez głosów: losowo,
-bez powtórzenia dzisiejszej pogody. Kart nie ma w ostatni wieczór i po niewykonanym planie. Pogodę ogłasza radio na TV.
+bez powtórzenia dzisiejszej pogody. Kart nie ma w ostatni wieczór i po niewykonanej normie. Pogodę ogłasza radio na TV.
 
 | Pogoda | Efekt | Na TV |
 |---|---|---|
@@ -148,7 +152,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 |---|---|
 | kopiesz węgiel (Złoty Kilof +5) | nie widzisz, kto kradnie, a wszyscy widzą, że nie patrzysz |
 | pilnujesz innych | nie pracujesz, ciepło spada |
-| kradniesz | ryzyko wydania; za dużo = plan pada i przegrywają wszyscy |
+| kradniesz | ryzyko wydania; za dużo = norma pada i przegrywają wszyscy |
 | zostawiasz nadwyżkę na stosie | ulepszenie dla wszystkich (także złodziei) zamiast punktów dla siebie |
 | oskarżasz | jeśli to niewinny, tracisz ty |
 
@@ -158,8 +162,8 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 | Faza | Co widać |
 |---|---|
 | Lobby | mapa, kod QR, lista graczy i Ludu (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
-| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami PLAN i ULEPSZENIE**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
-| Wieczór | wynik dnia (stos / plan / ulepszenie), „Głosy: 3/4”, karty pogody i głosy Ludu |
+| Dzień | HUD: `DZIEŃ 2/4`, timer, **pasek celu z kreskami NORMA i PONAD NORMĘ**, pasek ciepła, ikona pogody; na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
+| Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy Ludu |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
 | Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
 
@@ -167,7 +171,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 | Faza | Ekran |
 |---|---|
 | Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO LUD) |
-| Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DACZY”) |
+| Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DOMKU”, „UKRADNIJ 0/3”) |
 | Kopalnia | minigierka na cały ekran |
 | Wieczór | „Kogo wydajesz?” lista + NIKOGO |
 | Werdykt / Wigilia | karta z wynikiem; ankieta |
@@ -184,7 +188,7 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 | prowadzący chce usunąć gracza | tylko w lobby: klik w gracza na liście na TV albo „wyrzuć” w `/admin`; telefon dostaje komunikat i wraca do ekranu profilu (może dołączyć znowu). W trakcie partii się nie da (zepsułoby głosowanie i worki) |
 | restart serwera z nowym kodem | TV i telefony po powrocie połączenia same się przeładowują, telefon wraca do swojego elfa |
 | remis w głosowaniu | brak większości = nic |
-| 2 elfy | gra działa (do testów), plan × 0,8, większość = 2 |
+| 2 elfy | gra działa (do testów), norma × 0,8, większość = 2 |
 | koniec dnia z rzeczą w rękach | rzecz przepada |
 | minigierka w trakcie końca dnia | przerwana, bez węgla |
 
@@ -192,13 +196,14 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 
 | Parametr | Wartość |
 |---|---|
-| dni / długość dnia / wieczór / werdykt | 4 / 90 s / 15 s (po niewykonanym planie 5 s) / 4 s |
+| dni / długość dnia / wieczór / werdykt | 4 / 90 s / 15 s (po niewykonanej normie 5 s) / 4 s |
 | ciepło: start / maks. / spadek / za węgiel | 70 / 100 / 1,0 na s / +20 |
 | pakowalnia: co ile / kupka maks. | 4 s (taśma: 3 s) / 6 |
 | ruch: odstęp między krokami | 70 ms (zamieć: ×1,4) |
 | minigierka: minimalny czas / poziom wg dnia | 1,5 s / 1, 1, 2, 2 (kilof −1, min. 1) |
 | pogoda: mróz / zamieć / odwilż | ciepło ×1,5 / ruch ×1,4 / ciepło ×0,6 + 3–5 pól przerębla |
 | utrudnienia na dzień / okno | 0, 1, 2, 2 / 20–70 s; zaspa 1–2 pola, AKCJA ×3; awaria 15 s; zawał 10 s; ślizgawica 3 pola, poślizg 2 pola |
+| kradzież ze stosu: naciśnięcia AKCJI / okno | 3 / 1,5 s (`stealTaps`, `stealTapWindowMs`) |
 | Złoty Kilof / Premia / kara za zły głos | +5 / +2 / −1 |
 
 ## 12. Telefon, wygląd i dźwięk

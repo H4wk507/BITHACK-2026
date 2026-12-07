@@ -75,3 +75,78 @@ test('stos: sprite na TV rośnie w 4 etapach razem ze stosem', () => {
   assert.equal(stackTo(three), 'stos_3');
   assert.equal(stackTo(three + 20), 'stos_3', 'ostatni etap to sufit');
 });
+
+// --- kradzież ze stosu (decyzja docs/decisions/design/2026-12-07-kradziez-ze-stosu.md)
+
+test('kradzież: z pustymi rękami AKCJA ×3 przy stosie zdejmuje prezent do rąk; telefon liczy 0/3 → 2/3; TV bez komunikatu', () => {
+  const s = scenario(2);
+  const id = placeStos(s.g);
+  const stolen: GameEvents['gift_stolen'][] = [];
+  s.g.bus.on('gift_stolen', (e: GameEvents['gift_stolen']) => stolen.push(e));
+  s.g.vars.stack = 5;
+  s.at(0, id);
+  const toastsBefore = s.g.hostState(STATS).toasts.length;
+
+  assert.equal(s.g.actionLabel(s.p(0)), 'UKRADNIJ 0/3');
+  s.act(0); s.clock.t += 400;
+  assert.equal(s.g.actionLabel(s.p(0)), 'UKRADNIJ 1/3');
+  s.act(0); s.clock.t += 400;
+  assert.equal(s.g.actionLabel(s.p(0)), 'UKRADNIJ 2/3');
+  assert.equal(s.p(0).carry, null, 'dwa kliknięcia to jeszcze nie kradzież');
+  assert.equal(s.g.vars.stack, 5);
+  s.act(0);
+  assert.equal(s.p(0).carry, 'gift', 'prezent w rękach złodzieja');
+  assert.equal(s.g.vars.stack, 4, 'stos o jeden mniejszy');
+  assert.deepEqual(stolen, [{ pid: s.p(0).id, stack: 4 }]);
+  assert.equal(s.p(0).stats['giftsStolen'], 1);
+  assert.equal(s.g.actionLabel(s.p(0)), 'NA STOS', 'z prezentem w rękach: zwykłe NA STOS');
+  assert.equal(s.g.hostState(STATS).toasts.length, toastsBefore, 'kradzież widać tylko wzrokiem: bez komunikatu');
+});
+
+test('kradzież: za wolne klikanie liczy od nowa; pusty stos i węgiel w rękach = nic', () => {
+  const s = scenario(2);
+  const id = placeStos(s.g);
+  s.g.vars.stack = 2;
+  s.at(0, id);
+  s.act(0); s.clock.t += 400;
+  s.act(0); s.clock.t += s.g.balance.stealTapWindowMs + 100;
+  assert.equal(s.g.actionLabel(s.p(0)), 'UKRADNIJ 0/3', 'przerwa zeruje licznik');
+  s.act(0);
+  assert.equal(s.p(0).carry, null);
+  assert.equal(s.g.vars.stack, 2, 'po przerwie trzecie kliknięcie nie kradnie');
+
+  s.g.vars.stack = 0;
+  s.clock.t += 5000;
+  assert.equal(s.g.actionLabel(s.p(0)), null, 'pusty stos: nie ma czego ukraść');
+  for (let i = 0; i < 3; i++) s.act(0);
+  assert.equal(s.p(0).carry, null);
+  assert.equal(s.g.vars.stack, 0);
+
+  s.g.vars.stack = 3;
+  s.p(0).carry = 'coal';
+  for (let i = 0; i < 3; i++) s.act(0);
+  assert.equal(s.p(0).carry, 'coal', 'z węglem nie da się ukraść');
+  assert.equal(s.g.vars.stack, 3);
+});
+
+test('ponad normę: stos doszedł do górnej kreski = znacznik na TV i zdarzenie raz na dzień (kradzież go nie cofa)', () => {
+  const s = scenario(2);
+  const id = placeStos(s.g);
+  const reached: GameEvents['upper_reached'][] = [];
+  s.g.bus.on('upper_reached', (e: GameEvents['upper_reached']) => reached.push(e));
+  const upperMark = () => s.g.hostState(STATS).hud.meters[0]?.marks[1];
+  assert.equal(upperMark()?.label, 'PONAD NORMĘ');
+  assert.equal(upperMark()?.reached, false);
+  s.g.vars.stack = s.g.vars.dayUpper - 1;
+  s.at(0, id);
+  s.p(0).carry = 'gift';
+  s.act(0);
+  assert.equal(upperMark()?.reached, true);
+  assert.deepEqual(reached, [{ stack: s.g.vars.dayUpper, upper: s.g.vars.dayUpper }]);
+  // Kradzież zbija stos poniżej kreski, ponowne dołożenie nie ogłasza drugi raz.
+  for (let i = 0; i < 3; i++) s.act(0);
+  assert.equal(s.g.vars.stack, s.g.vars.dayUpper - 1);
+  s.act(0);
+  assert.equal(reached.length, 1, 'raz na dzień');
+  assert.equal(upperMark()?.reached, true);
+});
