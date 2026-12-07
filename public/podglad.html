@@ -17,9 +17,7 @@
   .seg > span { color: var(--dim); }
   .px-btn--sm { min-height: 32px; font-size: 20px; padding: 0 10px; }
   #live { margin-left: auto; color: var(--dim); font-size: 16px; }
-  #live::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--green); border: 2px solid var(--black); vertical-align: 0; animation: blink 2s steps(2) infinite; }
   #live.is-hot { color: var(--amber); }
-  @keyframes blink { 50% { background: var(--bg-3); } }
   #err { margin: 12px 16px 0; padding: 8px 12px; background: var(--red-dark); border: var(--px-bw) solid var(--red); box-shadow: var(--px-shadow); font: 14px/1.4 var(--mono); }
   .bar { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; padding: 12px 16px; }
   .hint { color: var(--dim); font-size: 14px; }
