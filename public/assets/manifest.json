@@ -75,7 +75,7 @@
     "pakowalnia": {
       "file": "objects/pakowalnia.png",
       "anchor": [
-        31,
+        32,
         56
       ],
       "label": "PAKOWALNIA"
@@ -191,7 +191,7 @@
     "pakowalnia_awaria": {
       "file": "objects/pakowalnia_awaria.png",
       "anchor": [
-        31,
+        32,
         56
       ],
       "label": "PAKOWALNIA",

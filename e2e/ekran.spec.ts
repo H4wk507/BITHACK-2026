@@ -525,9 +525,49 @@ async function openSettings(page: Page): Promise<void> {
   if (!(await page.locator('#settings').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('#settings > summary').click();
 }
 
+/**
+ * Pasek celu: klocek = prezent, wszystkie klocki tej samej całkowitej szerokości i w jednej linii, świeci tyle, ile jest prezentów;
+ * każdy medal stoi dokładnie między klockiem progu a następnym (nie zasłania klocków), pasek kończy się równo z liczbą celu,
+ * a podpis progu jest pod swoim medalem (albo dosunięty do końca paska).
+ */
+async function checkGoalBar(goal: Locator, want: { cells: number; lit: number; marks: number[] }): Promise<void> {
+  const g = await goal.evaluate((root) => {
+    const r = (el: Element | null | undefined): { l: number; r: number; t: number; b: number } => {
+      const b = el?.getBoundingClientRect();
+      return { l: b?.left ?? NaN, r: b?.right ?? NaN, t: b?.top ?? NaN, b: b?.bottom ?? NaN };
+    };
+    const bar = root.querySelector('.gbar');
+    return {
+      cells: [...root.querySelectorAll('.gbar .cell')].map(r), lit: root.querySelectorAll('.gbar .cell.on').length,
+      meds: [...root.querySelectorAll('.gbar .med')].map(r), labels: [...root.querySelectorAll('.mlbls .mlbl')].map(r),
+      bar: r(bar), last: r(bar?.lastElementChild), val: r(root.querySelector('.val')), name: r(root.querySelector('.name')),
+    };
+  });
+  expect(g.cells.length, 'klocek na każdy prezent').toBe(want.cells);
+  expect(g.lit, 'świeci tyle klocków, ile prezentów na stosie').toBe(want.lit);
+  const widths = [...new Set(g.cells.map((c) => +(c.r - c.l).toFixed(2)))];
+  expect(widths, 'wszystkie klocki równej szerokości').toHaveLength(1);
+  expect(Number.isInteger(widths[0]), `klocek ${widths[0]}px – całkowita szerokość (ostre przegródki)`).toBe(true);
+  expect(new Set(g.cells.map((c) => c.t.toFixed(1))).size, 'klocki w jednej linii').toBe(1);
+  g.cells.forEach((c, i) => { if (i > 0) expect(c.l, `klocek ${i + 1} za poprzednim`).toBeGreaterThan(g.cells[i - 1]!.r); });
+  expect(g.meds.length).toBe(want.marks.length);
+  want.marks.forEach((at, i) => {
+    const m = g.meds[i]!, before = g.cells[at - 1], after = g.cells[at];
+    if (before) expect(m.l, `medal ${at}: za klockiem nr ${at}`).toBeGreaterThanOrEqual(before.r);
+    if (after) expect(m.r, `medal ${at}: przed klockiem nr ${at + 1}`).toBeLessThanOrEqual(after.l);
+    const lb = g.labels[i]!, mid = (m.l + m.r) / 2, lmid = (lb.l + lb.r) / 2;
+    const underMedal = Math.abs(lmid - mid) <= 2, atEnd = Math.abs(lb.r - g.bar.r) <= 1;
+    expect(underMedal || atEnd, `podpis progu ${at} pod medalem (środek ${lmid.toFixed(0)} vs ${mid.toFixed(0)}) albo przy końcu paska`).toBe(true);
+    expect(lb.t, `podpis progu ${at} pod paskiem`).toBeGreaterThanOrEqual(m.b);
+  });
+  expect(Math.abs(g.last.r - g.val.r), 'pasek kończy się równo z liczbą celu').toBeLessThanOrEqual(1);
+  expect(Math.abs(g.bar.l - g.name.l), 'pasek zaczyna się równo z „CEL DNIA”').toBeLessThanOrEqual(1);
+  expect(g.cells[0]!.l - g.bar.l, 'pierwszy klocek przy początku paska (reszta szerokości w marginesach medali)').toBeLessThanOrEqual(8);
+}
+
 const bg = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA / PONAD NORMĘ równo na kreskach, pierścień ciepła bez liczb', async ({ page, request }, testInfo) => {
+test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, pasek po prezencie z medalami NORMA / PONAD NORMĘ na progach, pierścień ciepła bez liczb', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
   const inject = await hostWithInjected(page, errors);
@@ -561,7 +601,8 @@ test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA 
   expect(gb0.height, 'prezent większy niż cyfry „9/12”').toBeGreaterThan(await fontPx(goal.locator('.val')));
   expect(gb0.height % 16, 'prezent w skali całkowitej').toBe(0);
   expect(gb0.height, 'prezent co najmniej 48 px (×3)').toBeGreaterThanOrEqual(48);
-  const labels = goal.locator('.mark .mlbl');
+  const labels = goal.locator('.mlbls .mlbl');
+  const medals = goal.locator('.gbar .med');
   await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
   // Postęp „2/4” obok nazwy fazy, w tym samym wierszu (czas pod spodem sprawdza test „HUD i komunikaty” w prawdziwym dniu).
   await expect(page.locator('#hProg')).toHaveText('2/4');
@@ -594,17 +635,8 @@ test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA 
     }
   };
   await checkLabels();
-  // Kreska NORMA stoi na 12/15 szerokości paska; oba podpisy kończą się równo na swoich kreskach.
-  const tb = await box(goal.locator('.track'));
-  const pb = await box(goal.locator('.mark').first());
-  expect(Math.abs(pb.x + pb.width / 2 - (tb.x + tb.width * 0.8))).toBeLessThanOrEqual(4);
-  const ends = await goal.locator('.mark').evaluateAll((els) => els.map((m) => {
-    const r = m.getBoundingClientRect(), l = m.querySelector('.mlbl')?.getBoundingClientRect();
-    return l ? l.right - (r.left + r.width / 2) : NaN;
-  }));
-  expect(ends.length).toBe(2);
-  expect(Math.abs((ends[0] ?? 0) - (ends[1] ?? 99)), `podpisy kresek wyrównane tak samo do kresek: ${ends.join(', ')}`).toBeLessThanOrEqual(1);
-  expect(Math.abs(ends[0] ?? 99), 'podpis kończy się na kresce').toBeLessThanOrEqual(6);
+  await expect(medals, 'medale progów z liczbami').toHaveText(['12', '15']);
+  await checkGoalBar(goal, { cells: 15, lit: 9, marks: [12, 15] });
 
   // Kolor pierścienia: piksel po prawej stronie (¼ obrotu od góry) – gorąco = czerwony, w środku płomień.
   const ringPx = (x: number, y: number): Promise<number[]> => heat.locator('canvas.ring').evaluate((cv, [px, py]) => {
@@ -626,9 +658,11 @@ test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA 
   await expect(page.locator('#hProg')).toHaveText('4/4');
   await expect(sub).toHaveText('ponad normę: Premia Mikołaja');
   await expect(labels).toHaveText(['NORMA', 'PONAD NORMĘ']);
-  await expect(labels.first().locator('.px-ico--ok'), 'wyrobiona kreska: pikselowy ptaszek').toBeVisible();
-  await expect(labels.nth(1).locator('.px-ico')).toHaveCount(0);
-  await expect(goal.locator('.mark').first()).toHaveClass(/\bhit\b/);
+  await expect(medals.first().locator('.px-ico--ok'), 'wyrobiona norma: medal z pikselowym ptaszkiem').toBeVisible();
+  await expect(medals.first()).toHaveClass(/\bhit\b/);
+  await expect(labels.first()).toHaveClass(/\bhit\b/);
+  await expect(medals.nth(1), 'ponad normę jeszcze nie: liczba').toHaveText('15');
+  await checkGoalBar(goal, { cells: 15, lit: 13, marks: [12, 15] });
   await expect(heat.locator('canvas.ring')).toHaveAttribute('data-fill', '5');
   const [cr, , cb] = await ringPx(18, 16);
   expect(cb ?? 0, 'zimno = śnieżynka w środku pierścienia').toBeGreaterThan(cr ?? 255);
@@ -636,6 +670,16 @@ test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA 
   expect(Math.max(er ?? 255, eg ?? 255, eb ?? 255), 'zimno: pierścień prawie pusty (ciemny)').toBeLessThan(80);
   await checkLabels();
   await shot(page, testInfo, 'ekran-hud-ostatni-dzien');
+
+  // Ponad normę z nawiązką (17 przy progu 15): oba medale osiągnięte (ptaszek, gwiazda), pasek dłuższy o odcinek jaśniejszego złota.
+  inject.hud = { ...dayHud(17, 60, false), meters: dayHud(17, 60, false).meters.map((m, i) => (i === 0 ? { ...m, max: 17 } : m)) };
+  await expect(goal.locator('.val')).toHaveText('17/12');
+  await expect(medals.nth(1).locator('.px-ico--gwiazda'), 'ponad normę: medal z gwiazdą').toBeVisible();
+  await expect(medals.nth(1)).toHaveClass(/\bgold\b/);
+  await expect(goal.locator('.gbar .seg.over .cell'), 'nad górnym progiem: 2 klocki jaśniejszego złota').toHaveCount(2);
+  await checkGoalBar(goal, { cells: 17, lit: 17, marks: [12, 15] });
+  await checkLabels();
+  await shot(page, testInfo, 'ekran-hud-ponad-norme');
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
@@ -720,29 +764,28 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     // „DZIEŃ” i „2/4” na jednej linii bazowej; liczba celu i nagroda pod „CEL DNIA” – też.
     sameLine(await baselines('#hPhase, #hProg'), '„DZIEŃ 2/4” w jednym wierszu', 2);
     sameLine(await baselines('#meters .val, #meters .name .sub'), 'liczba celu i nagroda na jednej linii bazowej', 2);
-    const tracks = await Promise.all((await page.locator('#meters .track').all()).map(box));
-    expect(tracks.length, 'pasek tylko w celu dnia (ciepło to pierścień)').toBe(1);
+    const bars = await Promise.all((await page.locator('#meters .gbar').all()).map(box));
+    expect(bars.length, 'pasek tylko w celu dnia (ciepło to pierścień)').toBe(1);
+    await expect(page.locator('#meters .track'), 'cel dnia bez starego paska z kreskami').toHaveCount(0);
     // Pierścień i ikony w skali całkowitej (ostre piksele): pierścień 32 px × n, ikony 16 px × n.
     const ring = await box(page.locator('#meters canvas.ring'));
     expect(ring.width % 32, `pierścień ${ring.width}px`).toBe(0);
     expect(ring.height, 'pierścień okrągły').toBe(ring.width);
+    for (const md of await page.locator('#meters .med').all()) expect((await box(md)).width % 16, 'medal progu w skali 16 px').toBe(0);
     for (const sel of ['#hTimeBox .px-ico--budzik', '#meters .val .px-ico--prezent', '#hSub .px-ico']) {
       const ib = await box(page.locator(sel));
       expect(ib.width % 16, `${sel}: ${ib.width}px poza skalą 16 px`).toBe(0);
     }
-    // Podpisy kresek: nad paskiem w jednym rzędzie, 8 px od paska (na czubku kreski); zepchnięty (za ciasno,
-    // np. ULEPSZENIE tuż za PLANEM na wąskim ekranie) – tak samo 8 px pod paskiem.
-    const mark = async (sel: string): Promise<Box[]> => Promise.all((await page.locator(sel).all()).map(box));
-    const above = await mark('#meters .mlbl:not(.low)'), below = await mark('#meters .mlbl.low');
-    expect(above.length + below.length).toBe(2);
-    expect(above.length, 'co najmniej jeden podpis nad paskiem').toBeGreaterThanOrEqual(1);
-    if (vp.width >= 1920) expect(below, 'na dużym ekranie PLAN i ULEPSZENIE mieszczą się nad paskiem').toEqual([]);
-    const tr = tracks[0]!;
-    for (const m of above) expect(Math.abs(tr.y - (m.y + m.height) - 8), 'podpis kreski 8 px nad paskiem').toBeLessThanOrEqual(1);
-    for (const m of below) expect(Math.abs(m.y - (tr.y + tr.height) - 8), 'zepchnięty podpis 8 px pod paskiem').toBeLessThanOrEqual(1);
+    // Pasek celu (klocki równe, medale na progach, koniec równo z liczbą) i podpisy progów 4 px pod paskiem, w jednym rzędzie.
+    await checkGoalBar(page.locator('#meters .meter').first(), { cells: 15, lit: 9, marks: [12, 15] });
+    const gb = bars[0]!;
+    const under = await Promise.all((await page.locator('#meters .mlbl').all()).map(box));
+    expect(under.length).toBe(2);
+    for (const m of under) expect(Math.abs(m.y - (gb.y + gb.height) - 4), 'podpis progu 4 px pod paskiem').toBeLessThanOrEqual(1);
+    expect(overlaps(under[0]!, under[1]!), 'podpisy progów nie na sobie').toBe(false);
 
     // Skala: rozmiary pisma HUD-u i komunikatów to wielokrotności 4 px; wnętrza ramek też.
-    const sizes = await page.locator('#hPhase, #hProg, #hSub, #hTime, #meters .name, #meters .name .sub, #meters .val, #meters .mlbl, #toasts .toast')
+    const sizes = await page.locator('#hPhase, #hProg, #hSub, #hTime, #meters .name, #meters .name .sub, #meters .val, #meters .mlbl, #meters .med, #toasts .toast')
       .evaluateAll((els) => els.map((el) => ({ who: el.id || el.className, fs: parseFloat(getComputedStyle(el).fontSize) })));
     for (const s of sizes) expect(s.fs % 4, `${s.who}: ${s.fs}px poza siatką 4 px`).toBe(0);
     const pads = await page.locator('#hLeft > .box:visible, #meters .meter, #toasts .toast:not(.out)').evaluateAll((els) => els.map((el) => {
@@ -1108,7 +1151,7 @@ test('pikselowy wygląd: font z pixel.css, kwadratowe rogi, grube ramki, twarde 
   expect(await page.locator('#meters .val').first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain(fonts.head);
 
   // Ramki „okienek”: zero zaokrągleń, ramka ≥ 3 px, cienie twarde (rozmycie 0).
-  const frames = ['#hLeft > .box:visible', '#meters .meter', '#meters .track', '#meters .mlbl', '#centerBox', '#qr', '#soundHint'];
+  const frames = ['#hLeft > .box:visible', '#meters .meter', '#meters .track', '#meters .gbar .seg', '#meters .med', '#centerBox', '#qr', '#soundHint'];
   for (const sel of frames) {
     for (const el of await page.locator(sel).all()) {
       const st = await el.evaluate((e) => {
@@ -1416,12 +1459,12 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
   const since = Date.now();
   const errors: string[] = [];
   await admin(request, { cmd: 'reset' });
-  // Manifest podmieniony w locie: kotłownia (PNG 64 px) jako 4 klatki po 16 px, pakowalnia (62 px) jako 4 klatki – źle wyeksportowany pasek.
+  // Manifest podmieniony w locie: kotłownia (PNG 64 px) jako 4 klatki po 16 px, pakowalnia (64 px) jako 3 klatki – źle wyeksportowany pasek.
   await page.route('**/assets/manifest.json*', async (route) => {
     const res = await route.fetch();
     const m = (await res.json()) as { sprites: Record<string, Record<string, unknown>> };
     m.sprites.kotlownia = { ...m.sprites.kotlownia, file: 'objects/kotlownia.png', anchor: [32, 56], frames: 4, fps: 8 };
-    m.sprites.pakowalnia = { ...m.sprites.pakowalnia, frames: 4 };
+    m.sprites.pakowalnia = { ...m.sprites.pakowalnia, frames: 3 };
     await route.fulfill({ response: res, json: m });
   });
   collectErrors(page, 'ekran', errors);
@@ -1447,7 +1490,7 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
   // Pakowalnia ze złym paskiem: rysuje się dalej jako jedna klatka (nie animowana), a log ma czytelny błąd.
   expect(await page.evaluate(() => 'objects/pakowalnia.png' in (window as unknown as { __normaFrames: Record<string, number> }).__normaFrames)).toBe(false);
   await shot(page, testInfo, 'ekran-animacje');
-  await expect.poll(async () => (await serverErrors(request, since)).join('\n')).toMatch(/pakowalnia.*62 px nie dzieli się przez 4 klatek/);
+  await expect.poll(async () => (await serverErrors(request, since)).join('\n')).toMatch(/pakowalnia.*64 px nie dzieli się przez 3 klatek/);
   // Jedyny oczekiwany błąd to ten o pasku pakowalni (trafia też do konsoli przeglądarki).
   expect(errors.filter((e) => !/nie dzieli się/.test(e)), 'błędy w przeglądarce').toEqual([]);
   expect((await serverErrors(request, since)).filter((e) => !/nie dzieli się/.test(e)), 'inne błędy w logu serwera').toEqual([]);
