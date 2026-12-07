@@ -344,8 +344,8 @@ setupKick();
 // ------------------------------------------------------------------ klawisze prowadzącego
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  // Enter = S (start / nowa partia), chyba że Enter wciska przycisk z fokusem (np. „Wyrzucić?”).
-  if (k === 's' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) client.send({ t: 'host_cmd', cmd: 'next' });
+  // Enter = start / nowa partia (jedyny klawisz startu), chyba że Enter wciska przycisk z fokusem (np. „Wyrzucić?”).
+  if (k === 'enter' && !(e.target instanceof HTMLButtonElement)) client.send({ t: 'host_cmd', cmd: 'next' });
   else if (k === 'p') client.send({ t: 'host_cmd', cmd: state?.phase.paused ? 'resume' : 'pause' });
   else if (k === 'd') { showDebug = !showDebug; $('debug').style.display = showDebug ? 'block' : 'none'; renderer?.setDebug(showDebug); }
   else if (k === 'f') toggleFullscreen();

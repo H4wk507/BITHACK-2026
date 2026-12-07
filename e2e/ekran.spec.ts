@@ -1620,23 +1620,32 @@ test('panel boczny: skróty w równej siatce (klawisz + podpis w jednej linii), 
         return { key: kbd.textContent ?? '', k: { x: k.x, y: k.y, w: k.width, h: k.height }, l: { x: l.x, y: l.y, h: l.height },
           lines: range.getClientRects().length, right: el.getBoundingClientRect().right };
       }));
-      expect(items.map((i) => i.key).sort(), tag).toEqual(['D', 'F', 'K', 'M', 'P', 'R', 'S']);
+      expect(items.map((i) => i.key).sort(), tag).toEqual(['D', 'Enter', 'F', 'K', 'M', 'P', 'R']);
+      // Start: szeroki klawisz „Enter” w osobnym wierszu – tej samej wysokości co litery, podpis w jednej linii obok.
+      const enter = items.find((i) => i.key === 'Enter')!;
+      expect(enter.k.w, `${tag}: klawisz Enter szerszy niż litery`).toBeGreaterThan(enter.k.h);
+      expect(enter.lines, `${tag}: podpis Entera w jednej linii`).toBe(1);
+      expect(Math.abs(enter.k.y + enter.k.h / 2 - (enter.l.y + enter.l.h / 2)), `${tag}: podpis na wysokości Entera`).toBeLessThanOrEqual(2);
+      expect(enter.l.x, `${tag}: podpis za klawiszem Enter`).toBeGreaterThan(enter.k.x + enter.k.w);
+      const letters = items.filter((i) => i.key !== 'Enter');
+      expect(new Set(letters.map((i) => i.k.h)).size === 1 && letters[0]?.k.h === enter.k.h, `${tag}: Enter tej samej wysokości co litery`).toBe(true);
       const asideRight = await page.locator('aside').evaluate((el) => el.getBoundingClientRect().left + el.clientLeft + el.clientWidth - parseFloat(getComputedStyle(el).paddingRight));
-      for (const it of items) {
+      for (const it of letters) {
         expect(Math.abs(it.k.w - it.k.h), `${tag}: klawisz ${it.key} kwadratowy`).toBeLessThanOrEqual(0.5);
         expect(Math.abs(it.k.y + it.k.h / 2 - (it.l.y + it.l.h / 2)), `${tag}: ${it.key} – podpis na wysokości klawisza`).toBeLessThanOrEqual(2);
         expect(it.lines, `${tag}: ${it.key} – podpis w jednej linii`).toBe(1);
         expect(it.right, `${tag}: ${it.key} – mieści się w panelu`).toBeLessThanOrEqual(asideRight + 0.5);
       }
-      expect(new Set(items.map((i) => i.k.w)).size, `${tag}: klawisze jednakowej szerokości`).toBe(1);
+      expect(enter.right, `${tag}: Enter – mieści się w panelu`).toBeLessThanOrEqual(asideRight + 0.5);
+      expect(new Set(letters.map((i) => i.k.w)).size, `${tag}: klawisze jednakowej szerokości`).toBe(1);
       // Kolumny: klawisze stoją na co najwyżej dwóch x, w rzędzie najwyżej dwa skróty, podpisy w kolumnie od jednego x.
-      const xs = [...new Set(items.map((i) => Math.round(i.k.x)))];
+      const xs = [...new Set(letters.map((i) => Math.round(i.k.x)))];
       expect(xs.length, `${tag}: klawisze w 1–2 kolumnach (x: ${xs.join(', ')})`).toBeLessThanOrEqual(2);
       const rows = new Map<number, number>();
-      for (const i of items) rows.set(Math.round(i.k.y), (rows.get(Math.round(i.k.y)) ?? 0) + 1);
+      for (const i of letters) rows.set(Math.round(i.k.y), (rows.get(Math.round(i.k.y)) ?? 0) + 1);
       for (const n of rows.values()) expect(n, `${tag}: w rzędzie najwyżej 2 skróty`).toBeLessThanOrEqual(2);
       for (const c of xs) {
-        const lx = new Set(items.filter((i) => Math.round(i.k.x) === c).map((i) => Math.round(i.l.x)));
+        const lx = new Set(letters.filter((i) => Math.round(i.k.x) === c).map((i) => Math.round(i.l.x)));
         expect(lx.size, `${tag}: podpisy w kolumnie ${c} od jednego x`).toBe(1);
       }
 
@@ -2061,7 +2070,7 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   const bot2 = (await adminState(request)).game.players[1];
   await expect(liveToasts(page).last()).toContainText(`${bot2?.nick ?? '?'} wchodzi do gry!`);
   await expect(page.locator('#start')).toHaveClass(/\bready\b/);
-  await expect(page.locator('#startHint')).toHaveText('Aby rozpocząć, kliknij S lub Enter.');
+  await expect(page.locator('#startHint')).toHaveText('Aby rozpocząć, kliknij Enter.');
   await expect(page.locator('#start kbd'), 'ramka startu bez kwadracika z literą').toHaveCount(0);
   // Ramka startu nad sekcją ELFY: widoczna bez przewijania panelu (legenda klawiszy na dole jest przy 720p pod krawędzią).
   const sb = await box(page.locator('#start'));
@@ -2103,6 +2112,10 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await expect(rows.nth(1)).not.toHaveClass(/\bnew\b/, { timeout: 12_000 });
   await expect(page.locator('#lud .new')).toHaveCount(0);
 
+  // Klawisz S już nie startuje (start tylko Enterem).
+  await page.keyboard.press('s');
+  await page.waitForTimeout(500);
+  expect((await adminState(request)).game.phase.id, 'S nie startuje partii').toBe('lobby');
   // Start klawiszem Enter: zasady znikają z rogu, START i wolne miejsca też, widzowie zostają na liście.
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
@@ -2212,7 +2225,7 @@ test('USTAWIENIA: krótszy dzień i bot z poczekalni, ustawienia ekranu zostają
   await shot(page, testInfo, 'ekran-ustawienia');
 
   // Start: dzień trwa minutę, a część PARTIA znika (zmiana tylko w poczekalni).
-  await page.keyboard.press('s');
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
   await expect(page.locator('#hTime')).toHaveText(/^(1:00|0:5\d)$/);
   await expect(page.locator('#setMatch')).toBeHidden();

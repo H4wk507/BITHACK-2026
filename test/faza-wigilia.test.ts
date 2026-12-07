@@ -58,7 +58,8 @@ test('wigilia: tabela na TV – worek, Złoty Kilof, Premia, razem; posortowana'
   assert.match(panel.rows[0]!.label, /1\. G1/);
   assert.equal(panel.rows[0]!.value, `9 · – · +${PREM} · ${9 + PREM} pkt`);
   assert.equal(panel.rows[1]!.value, `1 · +${PRZ} · +${PREM} · ${1 + PRZ + PREM} pkt`);
-  assert.match(panel.footer, /S lub Enter - nowa partia/);
+  assert.match(panel.footer, /Enter - nowa partia/);
+  assert.doesNotMatch(panel.footer, /\bS\b/, 'nowa partia tylko Enterem, bez klawisza S');
 });
 
 test('wigilia: ranking w match_end posortowany, zdarzenie raz, S = lobby', () => {

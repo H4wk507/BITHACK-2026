@@ -6,8 +6,8 @@
       "[[gwiazda]] Prezent możesz po cichu podebrać z pakowalni lub stosu i schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
       "[[radio]] Wieczorem głosujecie, kogo wydać, a widzowie wybierają pogodę na jutro."
     ],
-    "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).",
-    "moznaStart": "Aby rozpocząć, kliknij S lub Enter.",
+    "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz Enter).",
+    "moznaStart": "Aby rozpocząć, kliknij Enter.",
     "zaMaloElfow": "Potrzeba co najmniej {min} elfów (teraz: {n}).",
     "jakGrac": "JAK GRAĆ",
     "komunikatElf": "{nick} wchodzi do gry!",
@@ -23,8 +23,8 @@
     "komunikatStart": "Dzień {dzien}/{dni}. Norma: {plan} prezentów na stos!",
     "telefon": {
       "podpowiedz": "Węgiel → kotłownia, prezent → stos. AKCJA przy budynku.",
-      "infoNiesiesz": "niesiesz: {przedmiot} · worek {worek} · cel {stos}/{plan}",
-      "infoPusteRece": "puste ręce · worek {worek} · cel {stos}/{plan}"
+      "infoNiesiesz": "niesiesz: {przedmiot} · twoje prezenty {worek} · cel {stos}/{plan}",
+      "infoPusteRece": "puste ręce · twoje prezenty {worek} · cel {stos}/{plan}"
     },
     "przedmioty": {
       "coal": "węgiel",
@@ -83,20 +83,20 @@
     "nikt": "Nikt nie został wydany.",
     "telefon": {
       "tytulWydany": "WYDANY!",
-      "tyWydany": "Zostałeś wydany! Oddajesz cały worek: −{n} {n|prezent|prezenty|prezentów}.",
-      "ktosWydany": "{nick} został wydany i oddaje worek.",
-      "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n} z worka.",
-      "zlyGlosPustyWorek": "Zły głos: ten elf dziś nic nie schował. Twój worek był pusty – nic nie tracisz.",
+      "tyWydany": "Zostałeś wydany! Oddajesz wszystkie swoje prezenty: −{n} {n|prezent|prezenty|prezentów}.",
+      "ktosWydany": "{nick} został wydany i oddaje wszystkie swoje prezenty.",
+      "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n} {n|prezent|prezenty|prezentów}.",
+      "zlyGlosPustyWorek": "Zły głos: ten elf dziś nic nie schował. Nie masz schowanych prezentów – nic nie tracisz.",
       "infoLud": "Widz",
-      "infoWydany": "WYDANY · worek {worek}",
-      "info": "Werdykt · worek {worek}"
+      "infoWydany": "WYDANY · twoje prezenty {worek}",
+      "info": "Werdykt · twoje prezenty {worek}"
     },
     "lud": {
       "wydany": "{nick} wydany Mikołajowi!"
     },
     "panel": {
       "tytul": "WERDYKT · DZIEŃ {dzien}/{dni}",
-      "wydany": "Wydany: {nick}. Oddaje cały worek!",
+      "wydany": "Wydany: {nick}. Oddaje wszystkie swoje prezenty!",
       "brakWiekszosci": "Brak większości – nikt nie został wydany.",
       "wierszGlosyNaWydanego": "Głosy na wydanego",
       "wierszNajwiecejGlosow": "Najwięcej głosów",
@@ -116,7 +116,7 @@
     },
     "telefon": {
       "porazkaTytul": "LISTA NIEGRZECZNYCH",
-      "porazkaElf": "Norma niewykonana – przegrywają wszyscy.\nTwój worek: {worek|prezent|prezenty|prezentów}.",
+      "porazkaElf": "Norma niewykonana – przegrywają wszyscy.\nTwoje schowane prezenty: {worek}.",
       "porazkaLud": "Norma niewykonana – elfy przegrywają wszyscy.\nDzięki za grę!",
       "ludWygrywa": "Wygrywa {nick} ({pkt} pkt).\nDzięki za grę!",
       "ludDzieki": "Dzięki za grę!",
@@ -129,18 +129,18 @@
       "porazkaTytul": "NORMA NIEWYKONANA",
       "porazkaLinie": [
         "Tego dnia norma nie została wykonana. Przegrywają wszyscy.",
-        "Worki (kto ile ukradł):"
+        "Prezenty (kto ile ukradł):"
       ],
       "porazkaWorek": "{worek|prezent|prezenty|prezentów}",
       "tytul": "WIGILIA – WYNIKI",
       "linie": [
-        "worek · Złoty Kilof · Premia · razem"
+        "prezenty · Złoty Kilof · Premia · razem"
       ],
       "wierszGracz": "{miejsce}. {nick}",
       "wierszWynik": "{worek} · {kilof} · {premia} · {razem} pkt",
       "bonus": "+{n}",
       "bonusBrak": "–",
-      "stopka": "S lub Enter - nowa partia"
+      "stopka": "Enter - nowa partia"
     }
   }
 }

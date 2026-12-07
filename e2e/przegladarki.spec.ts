@@ -86,8 +86,8 @@ test('ekran gry: poczekalnia z kodem QR, plansza się rysuje, klawisze S i P pro
   expect(await overflow(page), 'ekran gry bez paska przewijania').toEqual({ x: 0, y: 0 });
   await shot(page, testInfo, `przegladarki-${engine}-ekran-poczekalnia`);
 
-  // S = start partii (klawiatura prowadzącego), P = pauza i wznowienie.
-  await page.keyboard.press('s');
+  // Enter = start partii (klawiatura prowadzącego), P = pauza i wznowienie.
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
   await expect(page.locator('#hPhase')).not.toHaveText('POCZEKALNIA');
   await page.keyboard.press('p');

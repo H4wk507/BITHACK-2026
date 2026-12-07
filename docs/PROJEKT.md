@@ -19,7 +19,7 @@ Zima, humor, pixel art w izometrii.
 |---|---|---|---|
 | **Elfy** | 3–4 | telefon (najwygodniej poziomo) | wirtualny joystick w 8 kierunkach (ruch po mapie) + przycisk AKCJA; w kopalni minigierka dotykowa; wieczorem ekran z przyciskami |
 | **Widzowie** | 0–∞ | telefon | tylko przyciski: wybór pogody na następny dzień |
-| **Ekran gry** | 1 | laptop + TV/rzutnik | klawisze prowadzącego (`S` start, `P` pauza, `M` dźwięk), w lobby klik w gracza na liście = wyrzuć; reszta automatyczna |
+| **Ekran gry** | 1 | laptop + TV/rzutnik | klawisze prowadzącego (`Enter` start, `P` pauza, `M` dźwięk), w lobby klik w gracza na liście = wyrzuć; reszta automatyczna |
 
 Dołączenie: kod QR na ekranie gry, nick, kolor. Działa z dowolnej sieci (tunel). Kto dołączy, gdy miejsca elfów są zajęte, zostaje widzem.
 Sterowanie telefonem i wygląd: §12.
@@ -161,7 +161,7 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 ### Ekran gry (TV)
 | Faza | Co widać |
 |---|---|
-| Lobby | mapa, kod QR, lista graczy i widzów (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „S = start” |
+| Lobby | mapa, kod QR, lista graczy i widzów (klik w gracza = „Wyrzucić?”), 3 zdania zasad, „Enter = start” |
 | Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z klockiem na każdy prezent i medalami progów NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
 | Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy widzów |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |

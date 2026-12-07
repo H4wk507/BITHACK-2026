@@ -112,7 +112,7 @@ export const NetStatsSchema = z.object({
 export const LudViewSchema = z.object({ id: z.string(), nick: z.string(), connected: z.boolean() });
 export type LudView = z.infer<typeof LudViewSchema>;
 
-/** Poczekalnia na TV: ile miejsc dla elfów i czy prowadzący może już zacząć (S). */
+/** Poczekalnia na TV: ile miejsc dla elfów i czy prowadzący może już zacząć (Enter). */
 /** `randomMap`: pole „losowa mapa (test)” – zaznaczone / nie; `null` = serwer bez generatora map (pole ukryte). */
 /** `settings`: ustawienia partii z podpisami i dozwolonymi wartościami (TV rysuje je jako przyciski, wybór = host_cmd `set`). */
 export const MatchSettingSchema = z.object({
