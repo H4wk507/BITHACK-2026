@@ -15,9 +15,9 @@ Gra imprezowa w przeglądarce: elfy razem wykonują normę prezentów, ale każd
   Z pustymi rękami możesz też podkraść prezent ze stosu (AKCJA 3× szybko).
 - **Kopanie = minigierka na telefonie.** Dostajesz węgiel i punkty, ale patrzysz w telefon, a nie na TV,
   więc nie widzisz, kto kradnie. Kradzież widać tylko wzrokiem, gra nie pokazuje dowodów.
-- **Wieczór:** głosowanie na telefonach, **kogo wydajesz** (albo nikogo). Wydany traci cały worek,
+- **Wieczór:** głosowanie na telefonach, **kogo wydajesz** (albo nikogo). Wydany traci wszystkie schowane prezenty,
   a głos na niewinnego kosztuje 1 punkt.
-- **Wigilia (po 4 dniach):** ranking z ujawnieniem worków. Jeśli którykolwiek dzień nie dobił do normy,
+- **Wigilia (po 4 dniach):** ranking z ujawnieniem schowanych prezentów. Jeśli którykolwiek dzień nie dobił do normy,
   przegrywają wszyscy.
 
 Każdy wybór ma cenę: kopanie kosztuje uwagę, kradzież ryzyko i wspólną normę, nadwyżka na stosie daje ulepszenie

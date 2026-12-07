@@ -15,7 +15,7 @@ function sack(s: S, i: number, n: number, today = n): void {
 /** Elf i głosuje na elfa j (null = NIKOGO). */
 function vote(s: S, i: number, j: number | null): void { s.p(i).vars.vote = j === null ? null : s.p(j).id; }
 
-test('werdykt: większość (3 z 4) – wydany oddaje cały worek i punkty z niego', () => {
+test('werdykt: większość (3 z 4) – wydany oddaje wszystkie schowane prezenty i punkty z nich', () => {
   const s = scenario(4);
   for (let i = 0; i < 4; i++) sack(s, i, 3, 1);
   vote(s, 0, 3); vote(s, 1, 3); vote(s, 2, 3); vote(s, 3, 0);
@@ -113,7 +113,7 @@ test('werdykt: głos na kogoś, kto dziś nic nie schował = −1 z worka i punk
   assert.ok(!panel?.rows.some((r) => r.value.includes('6')), 'TV nie ujawnia worków');
 });
 
-test('werdykt: kara także przy większości – wydany „czysty” elf traci worek, a głosujący po punkcie', () => {
+test('werdykt: kara także przy większości – wydany „czysty” elf traci schowane prezenty, a głosujący po punkcie', () => {
   const s = scenario(3);
   sack(s, 0, 2, 1); sack(s, 1, 0, 0); sack(s, 2, 5, 0);
   vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
@@ -138,7 +138,7 @@ test('werdykt: zdarzenie verdict i następna faza zależnie od dnia', () => {
   assert.equal(s.g.currentPhase().durationMs(s.g), s.g.balance.verdictSec * 1000);
 });
 
-test('werdykt: TV pokazuje faktyczną stratę za zły głos (pusty worek = 0, nie −1)', () => {
+test('werdykt: TV pokazuje faktyczną stratę za zły głos (brak schowanych prezentów = 0, nie −1)', () => {
   const s = scenario(3);
   sack(s, 0, 2, 1); sack(s, 1, 0, 0); sack(s, 2, 5, 0);
   vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
@@ -153,18 +153,18 @@ test('werdykt: TV pokazuje faktyczną stratę za zły głos (pusty worek = 0, ni
   assert.equal(card.kind, 'card');
   if (card.kind === 'card') {
     assert.doesNotMatch(card.text, /−0/);
-    assert.match(card.text, /worek był pusty/);
+    assert.match(card.text, /Nie masz schowanych prezentów/);
   }
 });
 
-test('werdykt: nagłówek telefonu mówi o werdykcie i worku, a nie „puste ręce · punkty”', () => {
+test('werdykt: nagłówek telefonu mówi o werdykcie i schowanych prezentach, a nie „puste ręce · punkty”', () => {
   const s = scenario(3);
   sack(s, 0, 2, 1); sack(s, 1, 3, 1); sack(s, 2, 5, 0);
   vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
   s.phase('werdykt');
   const info0 = s.g.phoneScreen(s.p(0)).header.info;
   assert.doesNotMatch(info0, /puste ręce/);
-  assert.match(info0, /worek 1/, 'worek po karze');
+  assert.match(info0, /twoje prezenty 1/, 'schowane prezenty po karze');
   assert.match(s.g.phoneScreen(s.p(2)).header.info, /WYDANY/i);
 });
 
@@ -190,7 +190,10 @@ test('werdykt: co widzą telefony elfów, Lud i TV (wydany, pozostali, brak wię
   vote(s, 0, 2); vote(s, 1, 2); vote(s, 2, null);
   s.g.setProfile('tokenlud0', 'Widz', 'red', 'lud');
   s.phase('werdykt');
-  assert.equal(card(s.g.phoneScreen(s.p(2)).body).title, 'WYDANY!');
+  const wydany = card(s.g.phoneScreen(s.p(2)).body);
+  assert.equal(wydany.title, 'WYDANY!');
+  // Liczba raz, z odmianą (było „−5 5 prezentów”).
+  assert.match(wydany.text, /Oddajesz wszystkie swoje prezenty: −5 prezentów\./);
   const other = card(s.g.phoneScreen(s.p(0)).body);
   assert.equal(other.title, 'WERDYKT');
   assert.match(other.text, /G2 został wydany/);
@@ -207,7 +210,7 @@ test('werdykt: co widzą telefony elfów, Lud i TV (wydany, pozostali, brak wię
   t.phase('werdykt');
   const penalized = card(t.g.phoneScreen(t.p(0)).body);
   assert.match(penalized.text, /Nikt nie został wydany\./);
-  assert.match(penalized.text, new RegExp(`Kara: −${t.g.balance.wrongVotePenalty} z worka`));
+  assert.match(penalized.text, new RegExp(`Kara: −${t.g.balance.wrongVotePenalty} prezent\\.`));
   assert.doesNotMatch(card(t.g.phoneScreen(t.p(2)).body).text, /Zły głos/, 'kara tylko u głosującego');
   const tlud = t.g.get('tokenlud0');
   assert.ok(tlud);

@@ -48,12 +48,12 @@ test('wigilia: Premia +2 dla każdego elfa, gdy ostatni dzień do górnej kreski
   assert.deepEqual([off.p(0).score, off.p(1).score], [1, 2]);
 });
 
-test('wigilia: tabela na TV – worek, Złoty Kilof, Premia, razem; posortowana', () => {
+test('wigilia: tabela na TV – prezenty, Złoty Kilof, Premia, razem; posortowana', () => {
   const s = wigilia([{ sack: 1, coal: 5 }, { sack: 9, coal: 0 }], 'upper');
   const panel = s.g.currentPhase().panel?.(s.g);
   assert.ok(panel);
-  assert.ok(panel.lines.some((l) => /worek · Złoty Kilof · Premia.*razem/.test(l)));
-  assert.ok(!panel.lines.some((l) => /ujawnion/i.test(l)), 'bez napisu „Worki ujawnione!”');
+  assert.ok(panel.lines.some((l) => /prezenty · Złoty Kilof · Premia.*razem/.test(l)));
+  assert.ok(!panel.lines.some((l) => /ujawnion/i.test(l)), 'bez napisu o ujawnieniu');
   assert.equal(panel.rows.length, 2);
   assert.match(panel.rows[0]!.label, /1\. G1/);
   assert.equal(panel.rows[0]!.value, `9 · – · +${PREM} · ${9 + PREM} pkt`);

@@ -3,7 +3,7 @@
     "tytul": "POCZEKALNIA",
     "zasady": [
       "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS, jeśli ich liczba jest poniżej NORMY przegrywają wszyscy.",
-      "[[gwiazda]] Prezent możesz po cichu podebrać z pakowalni lub stosu i schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
+      "[[prezent]] Prezent możesz po cichu podebrać z pakowalni lub stosu i schować do swojego DOMKU, to twoje punkty, ale ktoś może cię zobaczyć",
       "[[radio]] Wieczorem głosujecie, kogo wydać, a widzowie wybierają pogodę na jutro."
     ],
     "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz Enter).",
@@ -83,9 +83,9 @@
     "nikt": "Nikt nie został wydany.",
     "telefon": {
       "tytulWydany": "WYDANY!",
-      "tyWydany": "Zostałeś wydany! Oddajesz wszystkie swoje prezenty: −{n} {n|prezent|prezenty|prezentów}.",
+      "tyWydany": "Zostałeś wydany! Oddajesz wszystkie swoje prezenty: −{n|prezent|prezenty|prezentów}.",
       "ktosWydany": "{nick} został wydany i oddaje wszystkie swoje prezenty.",
-      "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n} {n|prezent|prezenty|prezentów}.",
+      "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n|prezent|prezenty|prezentów}.",
       "zlyGlosPustyWorek": "Zły głos: ten elf dziś nic nie schował. Nie masz schowanych prezentów – nic nie tracisz.",
       "infoLud": "Widz",
       "infoWydany": "WYDANY · twoje prezenty {worek}",

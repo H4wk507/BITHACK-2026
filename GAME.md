@@ -45,9 +45,9 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 
 - Wygrana: po 4 dniach z wykonaną normą wygrywa najwięcej punktów.
 - Przegrana: którykolwiek dzień poniżej normy = **Lista niegrzecznych**, przegrywają wszyscy.
-- Po przegranej / wygranej: ekran z wynikiem i ujawnieniem worków, ankieta na telefonach, `S` = nowa partia (domyślnie ta sama mapa wzorcowa; nowa mapa co partię z polem „losowa mapa (test)” w poczekalni).
-- Wynik / punkty: prezenty w domku (worek) + **Przodownik Pracy +5** (najwięcej węgla) + **Premia +2** (ostatni dzień ponad normę);
-  wydany na wieczornym głosowaniu traci worek, głos na niewinnego −1.
+- Po przegranej / wygranej: ekran z wynikiem i ujawnieniem schowanych prezentów, ankieta na telefonach, `S` = nowa partia (domyślnie ta sama mapa wzorcowa; nowa mapa co partię z polem „losowa mapa (test)” w poczekalni).
+- Wynik / punkty: prezenty schowane w domku + **Przodownik Pracy +5** (najwięcej węgla) + **Premia +2** (ostatni dzień ponad normę);
+  wydany na wieczornym głosowaniu traci wszystkie schowane prezenty, głos na niewinnego −1.
 
 ## Ekrany
 
@@ -55,7 +55,7 @@ Ekran gry na TV/laptopie, gracze na telefonach (przeglądarka, kod QR).
 - [ ] Gra + HUD – HUD pokazuje: dzień X/4 (z ikoną pogody) i pod nim budzik z czasem, pasek celu z prezentem (klocek na prezent) i medalami progów NORMA i PONAD NORMĘ, pierścień ciepła, komunikaty
 - [ ] Pauza
 - [ ] Wieczór (głosy x/n, karty pogody), werdykt
-- [ ] Wigilia (tabela punktów, ujawnienie worków) / Lista niegrzecznych
+- [ ] Wigilia (tabela punktów, ujawnienie schowanych prezentów) / Lista niegrzecznych
 - [ ] Telefon: profil, krzyżak + AKCJA, minigierka, głosowanie, wynik, ankieta
 - [ ] Telefon widza: wybór pogody
 

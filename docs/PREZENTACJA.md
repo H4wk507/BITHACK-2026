@@ -32,9 +32,9 @@ zgodność z tematem 10, potencjał rozwoju 5. Plan pod nie: najwięcej czasu na
    - zachęcić jednego ochotnika szeptem, żeby schował prezent do daczy, kiedy inni kopią.
    - Jeśli dzień jest za długi: `/admin` → pomiń fazę albo prędkość ×2.
 3. **Wieczór i werdykt (0:40).** Głosowanie na telefonach, TV pokazuje tylko, kto już głosował; widzowie w tym czasie wybierają pogodę na jutro
-   (od dnia 2 widać ją na TV: szron, śnieżyca albo pękający lód, a radio ogłasza utrudnienia). Werdykt: większość → wydany traci worek,
+   (od dnia 2 widać ją na TV: szron, śnieżyca albo pękający lód, a radio ogłasza utrudnienia). Werdykt: większość → wydany traci schowane prezenty,
    zły głos −1. To jest moment „aha” dla tematu.
-4. **Wigilia (0:20).** Jeśli czasu brak: z `/admin` pominąć fazy do końca i pokazać ekran wyniku z ujawnieniem worków i ankietę na telefonach.
+4. **Wigilia (0:20).** Jeśli czasu brak: z `/admin` pominąć fazy do końca i pokazać ekran wyniku z ujawnieniem schowanych prezentów i ankietę na telefonach.
 
 **Plan B – Wi-Fi albo tunel padnie:** natychmiast przełączyć się na nagranie `docs/media/partia.mp4`
 (lokalnie na laptopie, otwarte w drugiej karcie / odtwarzaczu przed pokazem) i komentować na nim te same punkty.
@@ -65,7 +65,7 @@ Pliki w `docs/media/` (README już ma na nie odnośniki). Nagrywać na mapie z w
 | [x] | `docs/media/kradziez.gif` | elf z prezentem skręca do swojej daczy, podczas gdy inny kopie (kilof nad głową) | slajd tematu, README |
 | [x] | `docs/media/minigierki.gif` | 3 minigierki kopalni po kolei (lampy, szyb, wagonik) | slajd, README |
 | [x] | `docs/media/werdykt.png` | wynik głosowania na TV + telefon głosującego | slajd tematu |
-| [x] | `docs/media/wigilia.png` | ekran końca: ranking i ujawnione worki | slajd, README |
+| [x] | `docs/media/wigilia.png` | ekran końca: ranking i ujawnione schowane prezenty | slajd, README |
 | [x] | `docs/media/teaser.webm`, `teaser.png` | 55 s zwiastun (nagranie bez dźwięku, `npx tsx tools/teaser-video.ts`) + plakat; z dźwiękiem: `/teaser` | przed pokazem, README |
 | [x] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
 | [ ] | `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |

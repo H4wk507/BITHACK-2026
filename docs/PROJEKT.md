@@ -49,7 +49,7 @@ DZIEŃ (90 s) ─▶ WIECZÓR (15 s) ─▶ WERDYKT (4 s) ─▶ następny dzie�
 | **Pakowalnia** | nic, działa sama | dopóki ciepło > 0, co 4 s wyrzuca prezent na kupkę obok (maks. 6). AKCJA przy pakowalni = podnieś prezent. Ciepło = 0: pakowalnia stoi. |
 | **Stos Mikołaja** | AKCJA z prezentem | +1 do celu dnia |
 | **Stos Mikołaja** (kradzież) | z pustymi rękami, stos ≥ 1: AKCJA 3× w ciągu 1,5 s (przycisk „UKRADNIJ 0/3” → „1/3” → „2/3”) | trzecie naciśnięcie: prezent ze stosu do rąk (stos −1); niesiesz go jak każdy inny, np. do swojego domku |
-| **Twój domek** | AKCJA z prezentem | +1 do **twojego worka** (punkty). Cudzy domek nic nie przyjmuje. |
+| **Twój domek** | AKCJA z prezentem | +1 do **twoich schowanych prezentów** (punkty). Cudzy domek nic nie przyjmuje. |
 
 - W rękach można nieść **jedną rzecz** (węgiel albo prezent), widać ją nad głową elfa.
 - **Kradzież widać tylko wzrokiem:** ktoś musi zobaczyć na TV, jak idziesz z prezentem do swojego domku albo podkradasz ze stosu. Gra nie pokazuje żadnych dowodów
@@ -84,7 +84,7 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 
 - Telefon elfa: lista pozostałych elfów + „NIKOGO”. 15 s, można zmienić zdanie do końca.
 - **Wydanie wymaga większości wszystkich elfów** (3 elfy: 2 głosy, 4 elfy: 3 głosy).
-- Wydany **oddaje cały worek** (przepada). Każdy, kto głosował na kogoś, kto **dziś nic nie schował**, traci 1 punkt z worka.
+- Wydany **oddaje wszystkie schowane prezenty** (przepadają). Każdy, kto głosował na kogoś, kto **dziś nic nie schował**, traci 1 schowany prezent (punkt).
 - Nikt nie ma większości: nic się nie dzieje.
 - Dzień poniżej normy: wieczór trwa 5 s i pokazuje tylko wynik dnia (bez głosowania), potem Wigilia z Listą niegrzecznych.
 - TV pokazuje tylko, kto już zagłosował (bez treści głosów), a potem werdykt.
@@ -94,12 +94,12 @@ Wąskim gardłem jest pakowalnia, wspólna dla wszystkich, więc mniej elfów ro
 
 | Składnik | Punkty |
 |---|---|
-| worek (prezenty w domku) | 1 za prezent |
+| prezenty schowane w domku | 1 za prezent |
 | **Złoty Kilof** (najwięcej wykopanego węgla w całej grze; remis: wszyscy z remisu) | +5 |
 | **Premia Mikołaja** (dzień 4 ponad normę) | +2 dla każdego |
 
 Wygrywa najwięcej punktów. Jeśli któregokolwiek dnia norma nie została wykonana: **Lista niegrzecznych**, przegrywają wszyscy.
-Ekran końca **ujawnia worki** (kto ile schował), a telefony pokazują krótką ankietę (3 oceny 1–5).
+Ekran końca **ujawnia schowane prezenty** (kto ile schował), a telefony pokazują krótką ankietę (3 oceny 1–5).
 
 ## 6. Minigierki w kopalni
 
@@ -165,13 +165,13 @@ ogłaszane komunikatem radia na TV (początek i koniec). Wszystko znika z końce
 | Dzień | HUD: po lewej `DZIEŃ 2/4` z ikoną pogody i pod nim budzik z czasem, na środku **pasek celu „9/12 🎁” z klockiem na każdy prezent i medalami progów NORMA i PONAD NORMĘ**, po prawej pierścień ciepła (bez liczb); na mapie elfy z rzeczami nad głową, ikona kilofa nad kopiącymi, kupka prezentów przy pakowalni, rosnący stos, utrudnienia, efekty pogody, komunikaty radia |
 | Wieczór | wynik dnia (stos / norma / ponad normę), „Głosy: 3/4”, karty pogody i głosy widzów |
 | Werdykt | kto wydany albo „nikt”, kto stracił punkt |
-| Wigilia | tabela: worek, Złoty Kilof, Premia, razem + ujawnienie worków; albo „Lista niegrzecznych” |
+| Wigilia | tabela: prezenty, Złoty Kilof, Premia, razem + ujawnienie schowanych prezentów; albo „Lista niegrzecznych” |
 
 ### Telefon elfa
 | Faza | Ekran |
 |---|---|
 | Profil | nick, kolor, DOŁĄCZ (albo DOŁĄCZ JAKO WIDZ) |
-| Lobby / Dzień | nagłówek (faza, czas, ręce, worek, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DOMKU”, „UKRADNIJ 0/3”) |
+| Lobby / Dzień | nagłówek (faza, czas, ręce, twoje prezenty, cel dnia) + joystick + AKCJA z podpisem („KOP”, „DORZUĆ WĘGIEL”, „PODNIEŚ PREZENT”, „NA STOS”, „DO DOMKU”, „UKRADNIJ 0/3”) |
 | Kopalnia | minigierka na cały ekran |
 | Wieczór | „Kogo wydajesz?” lista + NIKOGO |
 | Werdykt / Wigilia | karta z wynikiem; ankieta |
@@ -185,7 +185,7 @@ Lobby i dzień: „Patrz na ekran”. Wieczór: 2 karty pogody do wyboru. Koniec
 |---|---|
 | elf się rozłącza | elf stoi na mapie; po powrocie (to samo urządzenie) przejmuje go; w głosowaniu liczy się do „wszystkich elfów” tylko podłączony |
 | ktoś dołącza w trakcie | zostaje widzem do końca partii |
-| prowadzący chce usunąć gracza | tylko w lobby: klik w gracza na liście na TV albo „wyrzuć” w `/admin`; telefon dostaje komunikat i wraca do ekranu profilu (może dołączyć znowu). W trakcie partii się nie da (zepsułoby głosowanie i worki) |
+| prowadzący chce usunąć gracza | tylko w lobby: klik w gracza na liście na TV albo „wyrzuć” w `/admin`; telefon dostaje komunikat i wraca do ekranu profilu (może dołączyć znowu). W trakcie partii się nie da (zepsułoby głosowanie i schowane prezenty) |
 | restart serwera z nowym kodem | TV i telefony po powrocie połączenia same się przeładowują, telefon wraca do swojego elfa |
 | remis w głosowaniu | brak większości = nic |
 | 2 elfy | gra działa (do testów), norma × 0,8, większość = 2 |
