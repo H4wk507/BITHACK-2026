@@ -1,0 +1,15 @@
+{
+  "lobby": {
+    "tytul": "POCZEKALNIA",
+    "zasady": [
+      "1. W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS – poniżej PLANU przegrywają wszyscy.",
+      "2. Prezent możesz po cichu schować do swojej DACZY – to twoje punkty, ale inni patrzą.",
+      "3. Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro."
+    ],
+    "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).",
+    "dolaczcie": "Zeskanujcie kod i wybierzcie kolor. Możecie już chodzić po mapie.",
+    "moznaStart": "Naciśnij S, żeby zacząć.",
+    "zaMaloElfow": "Potrzeba co najmniej {min} elfów (teraz: {n}).",
+    "stopka": "Elfy: {n}/{max} · Lud: {lud|osoba|osoby|osób}"
+  }
+}

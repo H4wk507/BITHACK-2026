@@ -134,6 +134,8 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 - Rdzeń (`game.ts`, `types.ts`, `hub.ts`, `shared/*`) to obszar `rdzen`; pozostałe obszary dodają pliki stacji, faz i minigierek,
   a zmiany kontraktu proponują człowiekowi (AGENTS.md, zasada 5).
 - Każda zmiana zachowania ma test (AGENTS.md, „Testy”); `npm run rules` i CI to sprawdzają.
+- Teksty dla gracza tylko w `content/teksty/*.json` (opis: `content/teksty/README.md`): w kodzie `t('klucz', { zmienne })` / `tl` / `tDynamic`
+  z `src/shared/teksty.ts`, w HTML `data-t="klucz"` + `applyTexts()`. Zgodność kluczy i zmiennych: `test/rdzen-teksty.test.ts`.
 
 ## 7. Interfejs: styl pikselowy, ikony, przeładowanie
 
