@@ -45,7 +45,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); syncKick(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); placeLobbyColumn(Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -182,6 +182,16 @@ function dismissToast(el: HTMLElement): void {
 }
 
 /** Chowa najstarsze komunikaty, które nie mieszczą się pod HUD-em albo pod panelem fazy. */
+/** Poczekalnia: „JAK GRAĆ” w rogu pod ramką POCZEKALNIA, ta sama szerokość (CSS --lobby-col); poza nią panel wraca na środek. */
+function placeLobbyColumn(on: boolean): void {
+  const center = $('center');
+  center.classList.toggle('corner', on);
+  $('stage').classList.toggle('lobby', on);
+  if (!on) { center.style.top = ''; return; }
+  const top = $('hPhaseBox').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().top;
+  center.style.top = `calc(${Math.round(top)}px + var(--gap))`;
+}
+
 function layoutToasts(): void {
   // Podpowiedź dźwięku (sound.ts, prawy dół planszy): komunikaty kończą się przed nią, a nie pod nią.
   const hint = document.getElementById('soundHint');
@@ -193,11 +203,12 @@ function layoutToasts(): void {
   for (const el of live) el.classList.remove('over');
   const center = $('center');
   // Przy panelu fazy na środku liczy się miejsce pod panelem: komunikat zostaje szeroki i niski (bez schodków).
-  // Panel w rogu (poczekalnia) stoi nad planszą po prawej – komunikaty układają się jak bez panelu.
-  const mid = center.style.display === 'block' && !center.classList.contains('corner');
+  // Panel w rogu (poczekalnia, lewa kolumna pod HUD-em): komunikaty dalej przy krawędzi planszy, ale nie wyżej niż jego dół.
+  const shown = center.style.display === 'block';
+  const mid = shown && !center.classList.contains('corner');
   hugBoard(mid ? [] : live, live);
   const box = $('toasts').getBoundingClientRect();
-  const above = mid ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
+  const above = shown ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
   let room = box.bottom - above - 12;
   let age = 0;
   for (let i = live.length - 1; i >= 0; i--) {
