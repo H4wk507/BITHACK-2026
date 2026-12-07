@@ -2,8 +2,8 @@
   "kopalnia": {
     "przyciskKop": "KOP",
     "przyciskRecePelne": "RĘCE PEŁNE",
-    "przyciskZawal": "ZAWAŁ",
-    "plakietkaZawal": "ZAWAŁ"
+    "przyciskZawal": "NIECZYNNA",
+    "plakietkaZawal": "NIECZYNNA"
   },
   "kotlownia": {
     "przyciskDorzuc": "DORZUĆ WĘGIEL"

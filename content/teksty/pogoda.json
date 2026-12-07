@@ -23,12 +23,12 @@
       "radioKoniec": "Radio: pakowalnia znów pracuje."
     },
     "zawal": {
-      "radioStart": "Radio: {ikona} Zawał w kopalni! Nieczynna {s} s.",
+      "radioStart": "Radio: {ikona} Wybuch w kopalni! Nieczynna {s} s.",
       "radioKoniec": "Radio: kopalnia znów czynna."
     },
     "slizgawica": {
-      "radioStart": "Radio: {ikona} Ślizgawica! Kto na nią wejdzie, jedzie {pola|pole|pola|pól} dalej.",
-      "radioKoniec": "Radio: ślizgawica posypana piaskiem."
+      "radioStart": "Radio: {ikona} Oblodzenie! Nieuważni jadą {pola|pole|pola|pól} dalej.",
+      "radioKoniec": "Radio: lód posypany piaskiem."
     }
   }
 }
