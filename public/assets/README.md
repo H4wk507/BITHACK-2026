@@ -93,11 +93,11 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `uwaga` | żółty trójkąt z wykrzyknikiem | ⚠ |
 | `muzyka` | dwie nuty | 🎵 🎶 |
 | `ok` | zielony „ptaszek” | ✓ ✔ ✅ |
-| `radio` | drewniane radio z anteną (komunikaty radia) | 📻 |
-| `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
+| `radio` | drewniane radio retro z zaokrągloną górą i złotą skalą (komunikaty radia) | 📻 |
+| `kilof` | stalowy kilof z iskrami spod szpica (zasady, plakietka nad elfem w minigierce, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
 | `glosnik` | głośnik z falami dźwięku (dźwięk włączony) | 🔊 |
-| `gwiazda` | złota gwiazda | ⭐ ★ |
+| `gwiazda` | czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy) | ⭐ ★ |
 | `gwiazdka` | świąteczna gwiazdka z fasetkami (logo NORMA); `gwiazdka_migot.png` = pasek 4 klatek 64×16, klasa `.px-ico--gwiazdka-migot` | ⭐ (święta) |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |
 | `awaria` | pęknięte koło zębate | ⚙ |
