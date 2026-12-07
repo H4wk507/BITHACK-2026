@@ -11,24 +11,28 @@
 import type { Game } from './game.ts';
 import { HAZARD_IDS, type HazardId } from './ids.ts';
 import { checkReachability } from './map.ts';
-import { plural, tileKey } from './util.ts';
+import { tileKey } from './util.ts';
+import { t } from '../../shared/teksty.ts';
 import { BLOCKING_GROUND, type MapObject } from '../../shared/map.ts';
 
 const ROAD = '=';
 /** Ślizgawica to przechodni obiekt (blocking: false) – TV rysuje go jak kafel podłoża, elf idzie po nim. */
 const SLIZGAWICA_SPRITE = 'ground.slizgawica';
 
+/** Ikona utrudnienia w komunikacie radia (src/shared/icons.ts). */
+const ICON: Record<HazardId, string> = { zaspa: '[[zaspa]]', awaria: '[[awaria]]', zawal: '[[zawal]]', slizgawica: '[[slizgawica]]' };
+
 const START_TOAST: Record<HazardId, (g: Game) => string> = {
-  zaspa: (g) => `Radio: [[zaspa]] Zaspa na drodze! AKCJA ×${g.balance.zaspaDigs}, żeby odkopać.`,
-  awaria: (g) => `Radio: [[awaria]] Awaria pakowalni! Taśma stoi ${g.balance.awariaSec} s.`,
-  zawal: (g) => `Radio: [[zawal]] Zawał w kopalni! Nieczynna ${g.balance.zawalSec} s.`,
-  slizgawica: (g) => `Radio: [[slizgawica]] Ślizgawica! Kto na nią wejdzie, jedzie ${g.balance.slideTiles} ${plural(g.balance.slideTiles, 'pole', 'pola', 'pól')} dalej.`,
+  zaspa: (g) => t('pogoda.utrudnienia.zaspa.radioStart', { ikona: ICON.zaspa, n: g.balance.zaspaDigs }),
+  awaria: (g) => t('pogoda.utrudnienia.awaria.radioStart', { ikona: ICON.awaria, s: g.balance.awariaSec }),
+  zawal: (g) => t('pogoda.utrudnienia.zawal.radioStart', { ikona: ICON.zawal, s: g.balance.zawalSec }),
+  slizgawica: (g) => t('pogoda.utrudnienia.slizgawica.radioStart', { ikona: ICON.slizgawica, pola: g.balance.slideTiles }),
 };
 const END_TOAST: Record<HazardId, string> = {
-  zaspa: 'Radio: droga odkopana!',
-  awaria: 'Radio: pakowalnia znów pracuje.',
-  zawal: 'Radio: kopalnia znów czynna.',
-  slizgawica: 'Radio: ślizgawica posypana piaskiem.',
+  zaspa: t('pogoda.utrudnienia.zaspa.radioKoniec'),
+  awaria: t('pogoda.utrudnienia.awaria.radioKoniec'),
+  zawal: t('pogoda.utrudnienia.zawal.radioKoniec'),
+  slizgawica: t('pogoda.utrudnienia.slizgawica.radioKoniec'),
 };
 
 const isHazardId = (s: string): s is HazardId => (HAZARD_IDS as readonly string[]).includes(s);

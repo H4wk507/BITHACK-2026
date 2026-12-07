@@ -1,6 +1,7 @@
 // Stacja „pakowalnia” (S3, docs/PROJEKT.md §4–5): działa sama. Dopóki ciepło > 0 i nie ma awarii,
 // co packIntervalMs (z szybszą taśmą: upgradeTasmaIntervalMs) wyrzuca prezent na kupkę (g.vars.pile, maks. pileMax).
 // AKCJA z pustymi rękami = podnieś prezent z kupki.
+import { t } from '../../../shared/teksty.ts';
 import type { StationDef } from '../types.ts';
 import type { Game } from '../game.ts';
 import type { MapObject } from '../../../shared/map.ts';
@@ -12,7 +13,7 @@ const isFirstPakowalnia = (g: Game, obj: MapObject): boolean => g.map.objects.fi
 
 export const pakowalnia = {
   type: 'pakowalnia',
-  label: (g, p) => (!p.carry && g.vars.pile > 0 ? 'PODNIEŚ PREZENT' : null),
+  label: (g, p) => (!p.carry && g.vars.pile > 0 ? t('stacje.pakowalnia.przyciskPodnies') : null),
   action(g, p) {
     if (p.carry) return g.emit('blocked', { pid: p.id, reason: 'ręce zajęte' });
     if (g.vars.pile <= 0) return g.emit('blocked', { pid: p.id, reason: 'brak prezentów' });
@@ -34,7 +35,7 @@ export const pakowalnia = {
     g.emit('gift_spawned', { pile: g.vars.pile });
   },
   overlay(g) {
-    const badge = isBroken(g) ? 'AWARIA' : g.vars.heat <= 0 ? 'ZAMARZNIĘTA' : undefined;
+    const badge = isBroken(g) ? t('stacje.pakowalnia.plakietkaAwaria') : g.vars.heat <= 0 ? t('stacje.pakowalnia.plakietkaZamarznieta') : undefined;
     return { pile: { sprite: 'item.gift', count: g.vars.pile }, ...(badge ? { badge } : {}) };
   },
 } satisfies StationDef;

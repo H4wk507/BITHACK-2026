@@ -3,6 +3,7 @@
 // Puszczony niedokończony kabel wraca. Plansza zawsze ma rozwiązanie (generowana z gotowych ścieżek).
 // Każdy kolor ma też numer (1, 2, 3…) na lampie i gnieździe – czytelne także dla daltonistów.
 // Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-lampy-czytelnosc.md
+import { t } from '../../../shared/teksty.ts';
 import type { MinigameDef } from './types.ts';
 
 /** Poziom 1/2/3: plansza (kolumny × wiersze) i liczba kabli. Playtest na małych telefonach: wąskie plansze 3×N
@@ -110,7 +111,7 @@ const CSS = `
 
 export const lampy: MinigameDef = {
   id: 'lampy',
-  title: 'PODŁĄCZ LAMPY',
+  title: t('minigierki.lampy.tytul'),
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
     const cfg = LEVELS[lvl - 1] ?? LEVELS[0];
@@ -126,7 +127,7 @@ export const lampy: MinigameDef = {
     top.className = 'lp-top';
     const help = document.createElement('div');
     help.className = 'lp-help';
-    help.textContent = 'Połącz kablem lampę z gniazdem o tym samym numerze';
+    help.textContent = t('minigierki.lampy.podpowiedz');
     const prog = document.createElement('div');
     prog.className = 'lp-prog';
     const pips = ends.map(() => { const s = document.createElement('span'); s.className = 'lp-pip'; return s; });
@@ -172,7 +173,7 @@ export const lampy: MinigameDef = {
       pips.forEach((p, k) => p.classList.toggle('on', k < n));
       count.textContent = `${n}/${ends.length}`;
       prog.classList.toggle('win', finished);
-      if (finished) help.textContent = 'ŚWIATŁO! Wszystkie lampy świecą';
+      if (finished) help.textContent = t('minigierki.lampy.sukces');
     };
 
     const owner = (c: Cell): number | null => {

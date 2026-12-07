@@ -1,5 +1,6 @@
 // Zapasowa „Rozbij skałę”: tapnij skałę N razy (6/7/8), rysy rosną z każdym uderzeniem, na końcu skała pęka na pół.
 // Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-06-skala-male-ekrany.md
+import { t } from '../../../shared/teksty.ts';
 import type { MinigameDef } from './types.ts';
 
 const HITS = [6, 7, 8] as const;
@@ -62,7 +63,7 @@ const C = { out: '#000', hi: '#B9BEC6', base: '#8A8F98', mid: '#6E737C', lo: '#4
 
 export const skala: MinigameDef = {
   id: 'skala',
-  title: 'ROZBIJ SKAŁĘ',
+  title: t('minigierki.skala.tytul'),
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
     const need = HITS[lvl - 1] ?? 6;
@@ -76,8 +77,8 @@ export const skala: MinigameDef = {
     const wrap = document.createElement('div');
     wrap.className = 'skl';
     wrap.innerHTML = `<div class="skl-head">
-        <div class="skl-count"><small>UDERZENIA</small><b></b></div>
-        <div class="skl-side"><div class="skl-tip">Tapnij skałę, aż pęknie</div><div class="skl-pips"></div></div>
+        <div class="skl-count"><small>${t('minigierki.skala.licznik')}</small><b></b></div>
+        <div class="skl-side"><div class="skl-tip">${t('minigierki.skala.podpowiedz')}</div><div class="skl-pips"></div></div>
       </div>
       <div class="skl-stage"></div>`;
     root.append(style, wrap);
@@ -225,7 +226,7 @@ export const skala: MinigameDef = {
         svg.classList.add('broken');
         chips(sb.width / 2, sb.height / 2, CHIPS * 3, Math.min(sb.width, sb.height) * 0.5);
         countBox.classList.add('ok');
-        tip.textContent = 'ROZBITA!';
+        tip.textContent = t('minigierki.skala.sukces');
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
         return;
       }

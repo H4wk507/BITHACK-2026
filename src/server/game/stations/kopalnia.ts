@@ -1,6 +1,7 @@
 // Stacja Kopalnia (S2, docs/PROJEKT.md §4–6): AKCJA z pustymi rękami → minigierka na telefonie → węgiel do rąk.
 // Minigierka losowana z balance.mineMinigames (tylko te, które ma już telefon), nie ta sama dwa razy z rzędu.
 // Poziom = dzień (minigameLevelByDay), nowy kilof obniża o stopień, minimum 1. Zawał (mineClosedUntil) zamyka kopalnię.
+import { t } from '../../../shared/teksty.ts';
 import type { Game } from '../game.ts';
 import type { Player, StationDef } from '../types.ts';
 
@@ -25,9 +26,9 @@ function levelFor(g: Game): number {
 export const kopalnia = {
   type: 'kopalnia',
   label(g, p) {
-    if (isClosed(g)) return 'ZAWAŁ';
-    if (p.carry) return 'RĘCE PEŁNE';
-    return 'KOP';
+    if (isClosed(g)) return t('stacje.kopalnia.przyciskZawal');
+    if (p.carry) return t('stacje.kopalnia.przyciskRecePelne');
+    return t('stacje.kopalnia.przyciskKop');
   },
   action(g, p, obj) {
     if (isClosed(g)) { g.emit('blocked', { pid: p.id, reason: 'zawał' }); return; }
@@ -44,6 +45,6 @@ export const kopalnia = {
     g.emit('coal_mined', { pid: p.id, game, level: levelFor(g), total: p.vars.coalMined });
   },
   overlay(g) {
-    return isClosed(g) ? { badge: 'ZAWAŁ' } : null;
+    return isClosed(g) ? { badge: t('stacje.kopalnia.plakietkaZawal') } : null;
   },
 } satisfies StationDef;

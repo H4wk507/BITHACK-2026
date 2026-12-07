@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { COLORS, COLOR_IDS } from '../shared/constants.ts';
+import { t } from '../shared/teksty.ts';
 import {
   parseClientMessage, PLAYER_MESSAGE_TYPES,
   type AdminCmd, type ClientMessage, type CmdResult, type HostServerMessage, type HostState, type PhoneServerMessage, type QrInfo,
@@ -188,7 +189,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       if (res === 'not_joined') {
         // Lud (widz) też dostaje 'not_joined' z ruchu: nie wyrzucamy go do ekranu profilu.
         if (game.get(ws.meta.token)) return;
-        toPhone(ws, { t: 'error', code: 'not_joined', msg: 'Najpierw dołącz do gry.' });
+        toPhone(ws, { t: 'error', code: 'not_joined', msg: t('gra.dolaczanie.najpierwDolacz') });
         toPhone(ws, lobbyMsg(ws.meta.token));
         return;
       }
@@ -200,7 +201,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
     stick(ws, msg) {
       // Ruch ciągły: bez odpowiedzi (wiadomość co ~100 ms); ekran telefonu odświeża pętla taktu.
       const res = game.stick(ws.meta.token ?? '', msg.x, msg.y);
-      if (res === 'not_joined' && !game.get(ws.meta.token)) toPhone(ws, { t: 'error', code: 'not_joined', msg: 'Najpierw dołącz do gry.' });
+      if (res === 'not_joined' && !game.get(ws.meta.token)) toPhone(ws, { t: 'error', code: 'not_joined', msg: t('gra.dolaczanie.najpierwDolacz') });
     },
 
     action(ws) {
@@ -211,7 +212,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
 
     choose(ws, msg) {
       const r = game.choose(ws.meta.token ?? '', msg.id);
-      if (r === 'invalid') toPhone(ws, { t: 'error', code: 'choice', msg: 'Nie można tego wybrać.' });
+      if (r === 'invalid') toPhone(ws, { t: 'error', code: 'choice', msg: t('gra.telefon.nieMoznaWybrac') });
       if (ws.meta.token) pushScreen(ws.meta.token);
     },
 
@@ -259,7 +260,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
       if (msg.cmd === 'next') {
         if (game.phase.id === 'lobby') r = command({ cmd: 'start' });
         else if (game.phase.id === 'wigilia') r = command({ cmd: 'lobby' });
-        else r = { ok: false, error: 'partia trwa (pomiń fazę w /admin)' };
+        else r = { ok: false, error: t('gra.ekran.dalejPartiaTrwa') };
       } else if (msg.cmd === 'kick') {
         r = msg.pid ? command({ cmd: 'kick', pid: msg.pid }) : { ok: false, error: 'kick bez pid' };
       } else r = command({ cmd: msg.cmd });
@@ -298,7 +299,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         return { ok: true };
       case 'kick': {
         // Tylko w lobby: w trakcie partii wyrzucenie zepsułoby głosowanie (werdykt) i worki z prezentami.
-        if (game.phase.id !== 'lobby') return { ok: false, error: 'wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i worki)' };
+        if (game.phase.id !== 'lobby') return { ok: false, error: t('gra.ekran.wyrzucTylkoWLobby') };
         const p = game.byId(c.pid);
         if (!p) return { ok: false, error: 'nie ma gracza' };
         const ws = sockets.get(p.token);
@@ -308,7 +309,7 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         log('info', 'game', `wyrzucono z lobby: ${p.nick}`);
         // Połączenie zostaje otwarte (ws.meta.token bez gracza): telefon dostaje komunikat, a pushLobbyToUnjoined
         // poniżej wysyła mu 'lobby' = powrót do ekranu profilu, skąd może dołączyć ponownie.
-        toPhone(ws, { t: 'error', code: 'kicked', msg: 'Prowadzący usunął cię z gry.' });
+        toPhone(ws, { t: 'error', code: 'kicked', msg: t('gra.dolaczanie.wyrzuconyPrzezProwadzacego') });
         pushLobbyToUnjoined();
         return { ok: true };
       }

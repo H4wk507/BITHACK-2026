@@ -2,6 +2,7 @@
 // Po sukcesie krótka animacja „GOTOWE!” z ikoną ok (#mgOk). W tym czasie main.ts wstrzymuje nowe ekrany od serwera
 // (holdsScreens) i rysuje najnowszy dopiero po animacji – bez mignięcia krzyżaka ani minigierki pomiędzy.
 import type { MinigameScreen } from '../../../shared/screens.ts';
+import { t } from '../../../shared/teksty.ts';
 import { $, type NetClient } from '../../common/net.ts';
 import { MINIGAMES } from '../minigames/index.ts';
 
@@ -43,7 +44,7 @@ export function renderMinigame(s: MinigameScreen, client: NetClient, buzz: (ms: 
   $('mgTitle').textContent = def?.title ?? s.game;
   if (!def) {
     client.log('error', `nieznana minigierka: ${s.game}`);
-    root.textContent = `Brak minigierki „${s.game}” w telefonie.`;
+    root.textContent = t('telefon.minigierka.brakMinigierki', { id: s.game });
     return;
   }
   let finished = false;

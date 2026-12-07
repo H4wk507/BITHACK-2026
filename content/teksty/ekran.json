@@ -1,1 +1,51 @@
-{}
+{
+  "tytulKarty": "NORMA · ekran gry",
+  "hud": {
+    "czas": "czas",
+    "pauza": "PAUZA"
+  },
+  "polaczenie": {
+    "brak": "Brak połączenia z serwerem, łączę ponownie…",
+    "wymagaKlucza": "Ekran gry wymaga klucza: dopisz ?key=… z konsoli serwera"
+  },
+  "pasekBoczny": {
+    "logo": "NORMA",
+    "zeskanuj": "Zeskanuj kod telefonem",
+    "panelAdmina": "Panel admina:",
+    "muzyka": "Muzyka"
+  },
+  "siec": {
+    "tunel": {
+      "online": "ONLINE: działa z dowolnej sieci, także z danych komórkowych",
+      "starting": "Uruchamiam tunel… na razie tylko ta sama sieć Wi-Fi",
+      "error": "Tunel nie działa: tylko ta sama sieć Wi-Fi (szczegóły: klawisz D)",
+      "off": "Tylko ta sama sieć Wi-Fi (tunel wyłączony)"
+    },
+    "lan": "W tej samej sieci szybciej: {url}"
+  },
+  "gracze": {
+    "bot": "bot",
+    "ping": "{rtt} ms",
+    "rozlaczony": "rozłączony",
+    "lud": "Lud: {n}"
+  },
+  "wyrzucanie": {
+    "pytanie": "Wyrzucić {nick}?",
+    "tak": "TAK",
+    "nie": "NIE"
+  },
+  "klawisze": {
+    "start": "start / nowa partia",
+    "pauza": "pauza",
+    "debug": "debug",
+    "pelnyEkran": "pełny ekran",
+    "wycisz": "wycisz",
+    "reset": "reset",
+    "usunRozlaczonych": "usuń rozłączonych",
+    "resetPytanie": "Zresetować grę i wyrzucić wszystkich graczy?"
+  },
+  "dzwiek": {
+    "wlacz": "kliknij, aby włączyć dźwięk",
+    "wyciszony": "dźwięk wyłączony (M)"
+  }
+}

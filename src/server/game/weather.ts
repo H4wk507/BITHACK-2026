@@ -6,6 +6,7 @@
 //  - kotłownia (S1): spadek ciepła × g.modifiers.heatDecayMult (pogoda) × piec.
 // Pogoda trwa jeden dzień: przerębel z odwilży zamarza na starcie następnego dnia (docs/decisions/design/2026-12-05-pogoda-na-jeden-dzien.md).
 import type { HostState } from '../../shared/protocol.ts';
+import { t } from '../../shared/teksty.ts';
 import type { Game } from './game.ts';
 import { WEATHER_IDS, type WeatherId } from './ids.ts';
 import { checkReachability } from './map.ts';
@@ -27,11 +28,11 @@ const num = (x: number): string => String(Math.round(x * 100) / 100).replace('.'
 const pct = (mult: number): number => Math.round(Math.abs(1 - mult) * 100);
 
 export const WEATHER: Record<WeatherId, WeatherDef> = {
-  mroz: { name: 'MRÓZ', icon: '[[pogoda_mroz]]', fx: 'frost', desc: (g) => `ciepło spada ${num(g.balance.mrozHeatDecayMult)}× szybciej` },
-  zamiec: { name: 'ZAMIEĆ', icon: '[[pogoda_zamiec]]', fx: 'blizzard', desc: (g) => `elfy chodzą o ${pct(g.balance.zamiecMoveCooldownMult)}% wolniej` },
+  mroz: { name: t('pogoda.mroz.nazwa'), icon: '[[pogoda_mroz]]', fx: 'frost', desc: (g) => t('pogoda.mroz.opis', { razy: num(g.balance.mrozHeatDecayMult) }) },
+  zamiec: { name: t('pogoda.zamiec.nazwa'), icon: '[[pogoda_zamiec]]', fx: 'blizzard', desc: (g) => t('pogoda.zamiec.opis', { proc: pct(g.balance.zamiecMoveCooldownMult) }) },
   odwilz: {
-    name: 'ODWILŻ', icon: '[[pogoda_odwilz]]', fx: 'thaw',
-    desc: (g) => `ciepło spada o ${pct(g.balance.odwilzHeatDecayMult)}% wolniej, ale lód na jeziorze pęka`,
+    name: t('pogoda.odwilz.nazwa'), icon: '[[pogoda_odwilz]]', fx: 'thaw',
+    desc: (g) => t('pogoda.odwilz.opis', { proc: pct(g.balance.odwilzHeatDecayMult) }),
   },
 };
 
@@ -40,7 +41,7 @@ export const isWeatherId = (s: string | null): s is WeatherId => s !== null && (
 /** Podpis karty pogody (telefon Ludu, panel TV). */
 export function weatherCard(g: Game, id: WeatherId): { id: WeatherId; title: string; desc: string } {
   const w = WEATHER[id];
-  return { id, title: `${w.icon} ${w.name}`, desc: w.desc(g) };
+  return { id, title: t('pogoda.tytulKarty', { ikona: w.icon, nazwa: w.name }), desc: w.desc(g) };
 }
 
 /** Karty pogody na jutro: `balance.weatherCards` różnych pogód w losowej kolejności. */
@@ -80,7 +81,7 @@ export function setWeather(g: Game, id: WeatherId | null, by: 'lud' | 'los' = 'l
   g.modifiers.weatherFx = id ? WEATHER[id].fx : 'none';
   const cracked = id === 'odwilz' ? crackIce(g) : 0;
   g.emit('weather_set', { day: g.round, weather: id, by, cracked });
-  if (id) g.toast(`Radio: ${WEATHER[id].icon} ${WEATHER[id].name}: ${WEATHER[id].desc(g)}`, 'warn');
+  if (id) g.toast(t('pogoda.radioPogoda', { ikona: WEATHER[id].icon, nazwa: WEATHER[id].name, opis: WEATHER[id].desc(g) }), 'warn');
 }
 
 /** Przerębel z poprzedniego dnia zamarza (pola znów przechodnie). */

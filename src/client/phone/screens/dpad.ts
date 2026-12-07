@@ -7,6 +7,7 @@
 // puszczenie = `stick` (0, 0). Ruch ciągły liczy serwer (docs/decisions/tech/2026-12-06-swobodny-ruch.md). Grafika: piksele na <canvas>.
 import type { DpadScreen } from '../../../shared/screens.ts';
 import { DIR_NAMES } from '../../../shared/constants.ts';
+import { t } from '../../../shared/teksty.ts';
 import { setIconText } from '../../common/icons.ts';
 import { $, type NetClient } from '../../common/net.ts';
 import { DEAD, DIR_SECTOR, sectorAngle, sectorVector, stickSector } from './stick.ts';
@@ -236,7 +237,7 @@ export function setupDpad(client: NetClient, buzz: (ms: number) => void): { rend
 
   return {
     render(s) {
-      setIconText(act, s.label ?? 'AKCJA');
+      setIconText(act, s.label ?? t('telefon.gra.akcja'));
       act.classList.toggle('off', !s.actionEnabled);
       act.classList.toggle('is-off', !s.actionEnabled); // wygląd z pixel.css
       setIconText($('hint'), s.hint);

@@ -7,7 +7,7 @@
 // - TV nie ujawnia worków (to robi Wigilia); kwotę straty widzi tylko sam zainteresowany na telefonie.
 import type { Game } from '../game.ts';
 import type { PhaseDef, Player } from '../types.ts';
-import { plural } from '../util.ts';
+import { t } from '../../../shared/teksty.ts';
 
 type Verdict = NonNullable<Game['vars']['verdict']>;
 
@@ -61,7 +61,7 @@ const nick = (g: Game, id: string | null): string => (id === null ? '' : g.byId(
 
 export const werdykt: PhaseDef = {
   id: 'werdykt',
-  title: 'WERDYKT',
+  title: t('fazy.werdykt.tytul'),
   allowMove: false,
   allowAction: false,
   durationMs: (g) => g.balance.verdictSec * 1000,
@@ -73,51 +73,51 @@ export const werdykt: PhaseDef = {
   },
   phone(g, p) {
     const v = g.vars.verdict;
-    if (!v) return { kind: 'card', title: 'WERDYKT', text: 'Liczymy głosy…' };
+    if (!v) return { kind: 'card', title: t('fazy.werdykt.tytul'), text: t('fazy.werdykt.liczymy') };
     const parts: string[] = [];
     if (v.target === p.id) {
-      parts.push(`Zostałeś wydany! Oddajesz cały worek: −${v.lostSack} ${plural(v.lostSack, 'prezent', 'prezenty', 'prezentów')}.`);
-    } else if (v.target === null) parts.push('Nikt nie został wydany.');
-    else parts.push(`${nick(g, v.target)} został wydany i oddaje worek.`);
+      parts.push(t('fazy.werdykt.telefon.tyWydany', { n: v.lostSack }));
+    } else if (v.target === null) parts.push(t('fazy.werdykt.nikt'));
+    else parts.push(t('fazy.werdykt.telefon.ktosWydany', { nick: nick(g, v.target) }));
     if (v.penalized.includes(p.id)) {
       const lost = v.target === p.id ? 0 : v.losses[p.id] ?? 0;
       parts.push(lost > 0
-        ? `Zły głos: ten elf dziś nic nie schował. Kara: −${lost} z worka.`
-        : 'Zły głos: ten elf dziś nic nie schował. Twój worek był pusty – nic nie tracisz.');
+        ? t('fazy.werdykt.telefon.zlyGlosKara', { n: lost })
+        : t('fazy.werdykt.telefon.zlyGlosPustyWorek'));
     }
-    return { kind: 'card', title: v.target === p.id ? 'WYDANY!' : 'WERDYKT', text: parts.join(' ') };
+    return { kind: 'card', title: v.target === p.id ? t('fazy.werdykt.telefon.tytulWydany') : t('fazy.werdykt.tytul'), text: parts.join(' ') };
   },
   phoneInfo(g, p) {
-    if (p.role === 'lud') return 'Lud';
+    if (p.role === 'lud') return t('fazy.werdykt.telefon.infoLud');
     const v = g.vars.verdict;
-    if (v?.target === p.id) return `WYDANY · worek ${p.vars.sack}`;
-    return `Werdykt · worek ${p.vars.sack}`;
+    if (v?.target === p.id) return t('fazy.werdykt.telefon.infoWydany', { worek: p.vars.sack });
+    return t('fazy.werdykt.telefon.info', { worek: p.vars.sack });
   },
   ludPhone(g) {
     const v = g.vars.verdict;
-    const text = !v || v.target === null ? 'Nikt nie został wydany.' : `${nick(g, v.target)} wydany Mikołajowi!`;
-    return { kind: 'card', title: 'WERDYKT', text };
+    const text = !v || v.target === null ? t('fazy.werdykt.nikt') : t('fazy.werdykt.lud.wydany', { nick: nick(g, v.target) });
+    return { kind: 'card', title: t('fazy.werdykt.tytul'), text };
   },
   panel(g) {
     const v = g.vars.verdict;
-    const title = `WERDYKT · DZIEŃ ${g.round}/${g.balance.days}`;
-    if (!v) return { title, lines: ['Liczymy głosy…'], rows: [], footer: '' };
+    const title = t('fazy.werdykt.panel.tytul', { dzien: g.round, dni: g.balance.days });
+    if (!v) return { title, lines: [t('fazy.werdykt.liczymy')], rows: [], footer: '' };
     const reported = v.target === null ? undefined : g.byId(v.target);
     const lines = reported
-      ? [`Wydany: ${reported.nick}. Oddaje cały worek!`]
-      : ['Brak większości – nikt nie został wydany.'];
+      ? [t('fazy.werdykt.panel.wydany', { nick: reported.nick })]
+      : [t('fazy.werdykt.panel.brakWiekszosci')];
     const rows: { label: string; value: string; color?: Player['color'] }[] = [
-      { label: reported ? 'Głosy na wydanego' : 'Najwięcej głosów', value: `${v.votes}/${v.needed}` },
+      { label: reported ? t('fazy.werdykt.panel.wierszGlosyNaWydanego') : t('fazy.werdykt.panel.wierszNajwiecejGlosow'), value: `${v.votes}/${v.needed}` },
     ];
     for (const id of v.penalized) {
       const p = g.byId(id);
       if (!p) continue;
       // Faktyczna strata (worek nie spada poniżej 0): pusty worek = „0”, a nie umowne −1.
       const lost = v.target === id ? 0 : v.losses[id] ?? 0;
-      rows.push({ label: p.nick, value: `${lost > 0 ? `−${lost}` : '0'} (zły głos)`, color: p.color });
+      rows.push({ label: p.nick, value: lost > 0 ? t('fazy.werdykt.panel.zlyGlosKara', { n: lost }) : t('fazy.werdykt.panel.zlyGlosZero'), color: p.color });
     }
     const anyLost = v.penalized.some((id) => id !== v.target && (v.losses[id] ?? 0) > 0);
-    const footer = !anyLost ? 'Nikt nie stracił punktu.' : 'Głos na kogoś, kto dziś nic nie schował = kara.';
+    const footer = !anyLost ? t('fazy.werdykt.panel.stopkaNiktNieStracil') : t('fazy.werdykt.panel.stopkaKara');
     return { title, lines, rows, footer };
   },
 };

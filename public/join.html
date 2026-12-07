@@ -128,19 +128,19 @@
 </style>
 </head>
 <body class="px-ui">
-<div class="bar"><span><span id="dot" class="dot"></span><span id="status">łączenie…</span></span><span id="ping">– ms</span></div>
+<div class="bar"><span><span id="dot" class="dot"></span><span id="status" data-t="telefon.polaczenie.laczenie">łączenie…</span></span><span id="ping" data-t="telefon.polaczenie.pingBrak">– ms</span></div>
 
 <section id="s-profile" class="screen">
-  <h1 class="px-title">NORMA</h1>
-  <div class="muted">Wybierz nick i kolor. Potem patrz na wspólny ekran.</div>
-  <div id="rotHint"><i class="ph" aria-hidden="true"></i><span>W grze obróć telefon poziomo – wygodniej dwoma kciukami.</span></div>
-  <label for="nick">Nick</label>
-  <input id="nick" class="px-input" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia">
-  <label>Kolor</label>
+  <h1 class="px-title" data-t="telefon.dolacz.tytul">NORMA</h1>
+  <div class="muted" data-t="telefon.dolacz.wstep">Wybierz nick i kolor. Potem patrz na wspólny ekran.</div>
+  <div id="rotHint"><i class="ph" aria-hidden="true"></i><span data-t="telefon.dolacz.obrocTelefon">W grze obróć telefon poziomo – wygodniej dwoma kciukami.</span></div>
+  <label for="nick" data-t="telefon.dolacz.nick">Nick</label>
+  <input id="nick" class="px-input" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="np. Wasia" data-t="telefon.dolacz.nickPrzyklad" data-t-attr="placeholder">
+  <label data-t="telefon.dolacz.kolor">Kolor</label>
   <div id="colors" class="colors"></div>
   <div id="err" class="err"></div>
-  <button id="go" class="big px-btn px-btn--block" disabled>DOŁĄCZ JAKO ELF</button>
-  <button id="goLud" class="big px-btn px-btn--alt px-btn--block" disabled>DOŁĄCZ JAKO LUD (widz)</button>
+  <button id="go" class="big px-btn px-btn--block" disabled data-t="telefon.dolacz.jakoElf">DOŁĄCZ JAKO ELF</button>
+  <button id="goLud" class="big px-btn px-btn--alt px-btn--block" disabled data-t="telefon.dolacz.jakoLud">DOŁĄCZ JAKO LUD (widz)</button>
   <div id="count" class="muted"></div>
 </section>
 
@@ -150,26 +150,26 @@
     <div id="hint"></div>
     <div id="pad">
       <div id="stickZone">
-        <div id="dpad" role="group" aria-label="joystick">
+        <div id="dpad" role="group" aria-label="joystick" data-t="telefon.gra.joystick" data-t-attr="aria-label">
           <canvas id="stickBase" width="48" height="48"></canvas>
-          <i class="mark" data-dir="up" aria-label="góra"></i><i class="mark" data-dir="right" aria-label="prawo"></i>
-          <i class="mark" data-dir="down" aria-label="dół"></i><i class="mark" data-dir="left" aria-label="lewo"></i>
+          <i class="mark" data-dir="up" aria-label="góra" data-t="telefon.gra.kierunekGora" data-t-attr="aria-label"></i><i class="mark" data-dir="right" aria-label="prawo" data-t="telefon.gra.kierunekPrawo" data-t-attr="aria-label"></i>
+          <i class="mark" data-dir="down" aria-label="dół" data-t="telefon.gra.kierunekDol" data-t-attr="aria-label"></i><i class="mark" data-dir="left" aria-label="lewo" data-t="telefon.gra.kierunekLewo" data-t-attr="aria-label"></i>
           <canvas id="knob" width="21" height="21"></canvas>
         </div>
       </div>
-      <button id="act" class="px-btn px-btn--me">AKCJA</button>
+      <button id="act" class="px-btn px-btn--me" data-t="telefon.gra.akcja">AKCJA</button>
     </div>
   </div>
   <div id="c-choice" style="display:none; flex-direction:column; gap:12px; flex:1; min-height:0"><h2 id="chTitle" class="px-title px-title--sm"></h2><div class="muted" id="chText"></div><div id="options"></div></div>
   <div id="c-card" style="display:none; flex-direction:column; gap:12px; flex:1; justify-content:center; text-align:center"><div class="px-card px-card--stamp"><h1 id="cardTitle" class="px-title"></h1><div id="cardText"></div></div></div>
   <div id="c-minigame" style="display:none; flex-direction:column; gap:10px; flex:1; min-height:0; position:relative">
-    <div id="mgBar"><h2 id="mgTitle" class="px-title px-title--sm"></h2><button id="mgCancel" class="px-btn px-btn--danger" aria-label="anuluj"><i class="px-ico px-ico--zamknij" aria-hidden="true"></i></button></div>
+    <div id="mgBar"><h2 id="mgTitle" class="px-title px-title--sm"></h2><button id="mgCancel" class="px-btn px-btn--danger" aria-label="anuluj" data-t="telefon.minigierka.anuluj" data-t-attr="aria-label"><i class="px-ico px-ico--zamknij" aria-hidden="true"></i></button></div>
     <div id="mgRoot"></div>
-    <div id="mgOk" role="status" aria-live="polite"><span class="ic"><i class="px-ico px-ico--ok" aria-hidden="true"></i></span><span class="tx">GOTOWE!</span></div>
+    <div id="mgOk" role="status" aria-live="polite"><span class="ic"><i class="px-ico px-ico--ok" aria-hidden="true"></i></span><span class="tx" data-t="telefon.minigierka.gotowe">GOTOWE!</span></div>
   </div>
 </section>
 
-<section id="s-msg" class="screen"><h1 id="msgTitle" class="px-title"></h1><div class="muted" id="msgText"></div><button class="big px-btn px-btn--block" onclick="location.reload()">SPRÓBUJ PONOWNIE</button></section>
+<section id="s-msg" class="screen"><h1 id="msgTitle" class="px-title"></h1><div class="muted" id="msgText"></div><button class="big px-btn px-btn--block" onclick="location.reload()" data-t="telefon.polaczenie.sprobujPonownie">SPRÓBUJ PONOWNIE</button></section>
 <pre id="debug"></pre>
 <script type="module" src="build/phone.js"></script>
 </body>

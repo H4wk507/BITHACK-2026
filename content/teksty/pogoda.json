@@ -1,1 +1,34 @@
-{}
+{
+  "mroz": {
+    "nazwa": "MRÓZ",
+    "opis": "ciepło spada {razy}× szybciej"
+  },
+  "zamiec": {
+    "nazwa": "ZAMIEĆ",
+    "opis": "elfy chodzą o {proc}% wolniej"
+  },
+  "odwilz": {
+    "nazwa": "ODWILŻ",
+    "opis": "ciepło spada o {proc}% wolniej, ale lód na jeziorze pęka"
+  },
+  "tytulKarty": "{ikona} {nazwa}",
+  "radioPogoda": "Radio: {ikona} {nazwa}: {opis}",
+  "utrudnienia": {
+    "zaspa": {
+      "radioStart": "Radio: {ikona} Zaspa na drodze! AKCJA ×{n}, żeby odkopać.",
+      "radioKoniec": "Radio: droga odkopana!"
+    },
+    "awaria": {
+      "radioStart": "Radio: {ikona} Awaria pakowalni! Taśma stoi {s} s.",
+      "radioKoniec": "Radio: pakowalnia znów pracuje."
+    },
+    "zawal": {
+      "radioStart": "Radio: {ikona} Zawał w kopalni! Nieczynna {s} s.",
+      "radioKoniec": "Radio: kopalnia znów czynna."
+    },
+    "slizgawica": {
+      "radioStart": "Radio: {ikona} Ślizgawica! Kto na nią wejdzie, jedzie {pola|pole|pola|pól} dalej.",
+      "radioKoniec": "Radio: ślizgawica posypana piaskiem."
+    }
+  }
+}
