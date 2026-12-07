@@ -480,6 +480,7 @@ function building({ wallL, wallR, roof, edge, H = 26 }: { wallL: string; wallR: 
 const ICON_INK: Record<string, string> = {
   K: '#140D06', P: '#F3E6C8', A: '#FFB000', R: '#C8372D', r: '#7A1F19', S: '#E8F0F7', s: '#C9D6E3', I: '#A9D3F0', W: '#3E7DB8',
   B: '#8F8170', G: '#6B6F78', g: '#2E8B57', d: '#1F5E3B', D: '#5A3A22', w: '#8B5A2B', l: '#B07A45', F: '#FF7A1A', Y: '#FFD34D', C: '#2B2B2B', H: '#FFFFFF',
+  L: '#E8584A', // jasna czerwień (blask na kokardzie)
 };
 function asciiIcon(rows: string[]): Img {
   const img = new Img(16, 16);
@@ -585,6 +586,12 @@ const UI_ICONS: Record<string, string[]> = {
     '',
     '.......WW.......', '......WWWW......', '......WWWW......', '.....WWWWWW.....', '.....WWWWWW.....', '....WWWWWWWW....', '...WWIWWWWWWW...',
     '...WIIWWWWWWW...', '..WWIWWWWWWWWW..', '..WWIWWWWWWWWW..', '..WWWWWWWWWWWW..', '...WWWWWWWWWW...', '....WWWWWWWW....', '......WWWW......',
+  ],
+  kokarda: [ // 🎀 czerwona kokarda z otwartymi pętlami (dziurki = kontur) i złotym węzłem, na środku linii pod logo NORMA
+    // i nagłówkami panelu; węzeł w wierszach 5–8 (linia przechodzi przez jego środek)
+    '', '', '',
+    '.RRRRR....RRRRR.', '.RLLLRR..RRrrrR.', '.RL..rRYYRr..rR.', '.RL..rYAAYr..rR.', '.RLLrrYAAYrrrrR.', '.RRRRRRYYRRRRRR.',
+    '..rrrrRRRRrrrr..', '.....RRr.RRr....', '....RRr...RRr...', '...RRr.....RRr..', '...rr.......rr..',
   ],
 };
 for (const [id, rows] of Object.entries(UI_ICONS)) sprites[`icons/${id}.png`] = asciiIcon(rows);

@@ -56,12 +56,16 @@
   aside { width:320px; background:var(--bg); border-left:4px solid var(--k); box-shadow:inset 4px 0 0 var(--edge); padding:16px 16px 16px 20px;
     display:flex; flex-direction:column; gap:12px; overflow:auto; }
   h1 { margin:0; font-size:44px; }
-  h1::after { content:''; display:block; height:4px; margin-top:10px; background:repeating-linear-gradient(90deg, var(--amber) 0 12px, transparent 12px 16px); }
-  /* Logo: gwiazdka | NORMA | gwiazdka, wyśrodkowane w kolumnie; kreskowana linia (::after) na całą szerokość pod spodem.
-   * Gwiazdki 32 px = ikona 16x16 w skali 2 (całkowita – ostre piksele). Ujemny margines znosi odstęp liter po ostatnim „A”. */
-  #logo { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; column-gap:12px; }
+  /* Linia pod logo i nagłówkami panelu: ciągła czerwona wstążka (jak wszędzie, gdzie jest kokarda) zawiązana na środku w kokardę (icons/kokarda.png,
+   * 16x16 w skali 3 = 48 px, ostre piksele). Węzeł kokardy (wiersze 5–8 ikony) wypada na linii: linia 6 px na y = 18–24 px.
+   * Ujemny margines u góry = puste wiersze nad kokardą, linia zostaje tuż pod napisem. */
+  h1::after, #center h2::after { --ribbon:var(--red); content:''; display:block; height:48px; image-rendering:pixelated;
+    background:url('assets/icons/kokarda.png') 50% 0 / 48px 48px no-repeat, linear-gradient(var(--ribbon), var(--ribbon)) 0 18px / 100% 6px no-repeat; }
+  h1::after { margin-top:-8px; }
+  /* Logo: sam napis NORMA (bez gwiazdek), wyśrodkowany w kolumnie; linia (::after) na całą szerokość pod spodem.
+   * Ujemny margines znosi odstęp liter po ostatnim „A”. Rozmiar 54 px = 1,5 × dawne 2em z .px-title (36 px); id, bo .px-title wygrywa z h1. */
+  #logo { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; font-size:54px; }
   #logo::after { flex-basis:100%; }
-  #logo .px-ico { width:32px; height:32px; }
   #logo .t { margin-right:-.08em; }
   .muted { color:var(--dim); font-size:16px; line-height:1.3; }
   .ok { color:var(--ok); font-size:16px; font-weight:bold; }
@@ -205,7 +209,7 @@
   #center.corner .line { font-size:17px; line-height:1.25; margin:6px 0; }
   #center .box { padding:22px 28px; border:4px solid var(--k); box-shadow:inset 0 0 0 4px var(--amber), inset 0 0 0 8px var(--panel), inset 0 0 0 10px var(--edge), 6px 6px 0 #000; }
   #center h2 { margin:0 0 12px; color:var(--amber); font-size:40px; line-height:1; letter-spacing:2px; text-shadow:3px 3px 0 #000; }
-  #center h2::after { content:''; display:block; height:4px; margin-top:8px; background:repeating-linear-gradient(90deg, var(--amber) 0 12px, transparent 12px 16px); }
+  #center h2::after { margin-top:-10px; }
   #center .line { font-size:20px; margin:8px 0; }
   #center .rank { display:flex; gap:12px; align-items:center; font-size:22px; margin:6px 0; padding:4px 8px; background:var(--well); border:3px solid var(--k); }
   #center .rank b { font-size:1.3em; line-height:1; color:var(--amber); }
@@ -232,19 +236,28 @@
   /* ---------------------------------------------------------------- komunikaty radia: czytelne z 3 m, ikona typu, wjazd z lewej skokami */
   /* Tekst --fs-sm (20 → 32 px; decyzja 2026-12-07-mniejsze-komunikaty: mniejszy, za to szerszy), wysokość linii = tekst + 8 px (siatka 4 px), ikona typu w kwadracie o boku jednej linii
      przy PIERWSZEJ linii tekstu (nie pływa na środku przy 3 liniach), wnętrze --pad-y / --pad-x, odstęp od ikony i między komunikatami --gap. */
-  #toasts { --toast-line:calc(var(--fs-sm) + var(--sp-2)); position:absolute; left:var(--safe-x); bottom:var(--safe-y); max-width:min(860px, calc(100% - 2 * var(--safe-x)));
+  #toasts { --toast-line:calc(var(--fs-sm) + var(--sp-2)); position:absolute; left:var(--safe-x); bottom:var(--safe-y); max-width:calc(100% - 2 * var(--safe-x));
     display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
-  .toast { display:flex; align-items:flex-start; gap:var(--gap); margin-top:var(--gap); max-height:50vh; overflow:hidden;
-    background:color-mix(in srgb, var(--panel) var(--toast-bg, 80%), transparent); border:var(--bw) solid var(--k); border-left:var(--sp-3) solid var(--amber); box-shadow:var(--frame), var(--shadow);
-    padding:var(--pad-y) var(--pad-x) var(--pad-y) var(--gap); font-size:var(--fs-sm); line-height:var(--toast-line); font-weight:bold; color:var(--ink);
+  /* Komunikat „przewiązany kokardką”: jednolita ramka (bez kolorowego paska), po lewej pionowa czerwona wstęga przez całą
+   * wysokość, a na niej, na środku, kokarda (icons/kokarda.png) w całkowitej skali: ×2 = 32 px przy 1280, ×3 = 48 px przy 1920.
+   * Wstęga = 4 piksele kokardy (ciemniejsze brzegi po 1). Kolor typu niesie kwadracik z ikoną – po prawej, żeby nie zlewał się z kokardą.
+   * Tak szeroki jak tekst: zawija się dopiero, gdy brak miejsca na ekranie (decyzja 2026-12-07-komunikaty-kokarda-bez-zawijania). */
+  .toast { --bow:max(32px, round(down, calc(var(--toast-line) + var(--sp-2)), 16px)); --bp:calc(var(--bow) / 16);
+    display:flex; align-items:flex-start; gap:var(--gap); margin-top:var(--gap); max-height:50vh; overflow:hidden;
+    background:url('assets/icons/kokarda.png') var(--gap) 50% / var(--bow) var(--bow) no-repeat,
+      linear-gradient(90deg, var(--red-dark) 0 var(--bp), var(--red) var(--bp) calc(3 * var(--bp)), var(--red-dark) calc(3 * var(--bp)))
+        calc(var(--gap) + 6 * var(--bp)) 0 / calc(4 * var(--bp)) 100% no-repeat,
+      color-mix(in srgb, var(--panel) var(--toast-bg, 80%), transparent);
+    image-rendering:pixelated; border:var(--bw) solid var(--k); box-shadow:var(--frame), var(--shadow);
+    padding:var(--pad-y) var(--pad-x) var(--pad-y) calc(2 * var(--gap) + var(--bow)); font-size:var(--fs-sm); line-height:var(--toast-line); font-weight:bold; color:var(--ink);
     text-shadow:2px 2px 0 #000; animation:toastIn .35s steps(5, end) both; }
   .toast .ico { flex:none; display:grid; place-items:center; width:var(--toast-line); height:var(--toast-line); background:var(--well); border:var(--bw-sm) solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
   /* Ikona typu komunikatu: pikselowa 16×16 w całkowitej skali (×2, na dużym TV ×3 – największa, jaka mieści się w kwadracie), z twardym cieniem. */
   .toast .ico .px-ico { --ico:round(down, calc(var(--toast-line) - 2 * var(--bw-sm)), 16px); width:var(--ico); height:var(--ico); filter:drop-shadow(2px 2px 0 #000); }
   .toast .txt { min-width:0; }
   .toast .txt .px-ico, #center .px-ico, #hud .px-ico { filter:drop-shadow(2px 2px 0 #000); }
-  .toast.warn { border-left-color:var(--red); } .toast.warn .ico { border-color:var(--red); background:#3a1512; }
-  .toast.good { border-left-color:var(--ok); } .toast.good .ico { border-color:var(--ok); background:#11301a; }
+  .toast.warn .ico { border-color:var(--red); background:#3a1512; }
+  .toast.good .ico { border-color:var(--ok); background:#11301a; }
   /* Półprzezroczyste tło (plansza prześwituje), tekst w pełni kryjący z cieniem; starsze komunikaty bledną bardziej. */
   .toast[data-age="1"] { --toast-bg:74%; } .toast[data-age="2"] { --toast-bg:68%; }
   .toast.over { display:none; }
@@ -281,7 +294,7 @@
     <pre id="debug"></pre>
   </div>
   <aside>
-    <h1 class="px-title" id="logo"><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i><span class="t" data-t="ekran.pasekBoczny.logo">NORMA</span><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i></h1>
+    <h1 class="px-title" id="logo"><span class="t" data-t="ekran.pasekBoczny.logo">NORMA</span></h1>
     <div class="join">
       <div id="qr"></div>
       <div class="jt">

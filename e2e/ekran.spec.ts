@@ -108,6 +108,23 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await expect(page.locator('#center')).toBeVisible();
   await page.waitForTimeout(600);
   for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, await box(page.locator('#center'))), 'komunikat na panelu fazy').toBe(false);
+  // „Przewiązane kokardką”: każdy typ ma jednolitą ramkę (lewa krawędź jak reszta, bez kolorowego paska), po lewej
+  // czerwoną wstęgę z kokardą na środku wysokości, a kwadracik z ikoną typu po prawej, za tekstem.
+  for (const el of await liveToasts(page).all()) {
+    const st = await el.evaluate((d) => {
+      const c = getComputedStyle(d), r = d.getBoundingClientRect();
+      const ico = d.querySelector('.ico')!.getBoundingClientRect(), txt = d.querySelector('.txt')!.getBoundingClientRect();
+      return { left: [c.borderLeftWidth, c.borderLeftColor], top: [c.borderTopWidth, c.borderTopColor], img: c.backgroundImage,
+        pos: c.backgroundPositionY.split(',')[0]?.trim() ?? '', bow: parseFloat(c.backgroundSize), icoLeft: ico.left, txtLeft: txt.left, txtRight: txt.right, x: r.left };
+    });
+    expect(st.left, 'lewa krawędź jak reszta ramki').toEqual(st.top);
+    expect(st.img, 'kokarda w komunikacie').toContain('kokarda.png');
+    expect(st.img, 'czerwona wstęga pod kokardą').toMatch(/linear-gradient\(90deg, rgb\(122, 31, 25\).*rgb\(200, 55, 45\)/);
+    expect(st.pos, 'kokarda na środku wysokości').toBe('50%');
+    expect(st.bow % 16, 'kokarda w całkowitej skali (ostre piksele)').toBe(0);
+    expect(st.txtLeft - st.x, 'tekst za kokardą').toBeGreaterThan(st.bow);
+    expect(st.icoLeft, 'ikona typu po prawej, za tekstem').toBeGreaterThanOrEqual(st.txtRight);
+  }
   await shot(page, testInfo, 'ekran-komunikaty-poczekalnia');
   extra = [];
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 3000 });
@@ -166,10 +183,9 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
   await admin(request, { cmd: 'reset' });
 });
 
-// Komunikaty nie zasłaniają planszy bardziej, niż muszą: „schodki” wzdłuż lewej dolnej krawędzi rombu planszy
-// (krawędź liczona z pikseli canvasa, nie ze wzoru), półprzezroczyste tło, tekst w pełni kryjący, starsze bledną.
+// Komunikaty tak szerokie jak tekst (zawijają się dopiero, gdy brak miejsca), półprzezroczyste tło, tekst w pełni kryjący, starsze bledną.
 for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
-  test(`komunikaty radia ${vp.width}×${vp.height}: półprzezroczyste i przy krawędzi planszy, nie na niej`, async ({ page, request }, testInfo) => {
+  test(`komunikaty radia ${vp.width}×${vp.height}: półprzezroczyste, w jednej linii, bez nachodzenia`, async ({ page, request }, testInfo) => {
     const errors: string[] = [];
     await admin(request, { cmd: 'reset' });
     await page.setViewportSize(vp);
@@ -219,31 +235,14 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
       expect(l.font, 'czcionka czytelna z 3 m').toBeGreaterThanOrEqual(MIN_TOAST_PX);
     }
 
-    // Krawędź planszy z pikseli canvasa (tło nieba #121C30): na wysokości górnego brzegu komunikatu pierwszy od lewej
-    // ciąg ≥ 8 pikseli innych niż niebo. Komunikat kończy się przed nią – chyba że jest już najwęższy (TOAST_MIN_EM = 14 em w main.ts).
+    // Bez zawijania, jeśli nie trzeba: krótkie komunikaty mieszczą się w jednej linii (wysokość tekstu = jedna linia).
     const boxes = await Promise.all((await liveToasts(page).all()).map(box));
-    const edges = await page.evaluate((ys) => {
-      const c = document.getElementById('c') as HTMLCanvasElement;
-      const r = c.getBoundingClientRect(), sx = c.width / r.width;
-      const ctx = c.getContext('2d');
-      if (!ctx) return ys.map(() => -1);
-      return ys.map((y) => {
-        const row = ctx.getImageData(0, Math.round((y - r.top) * sx), c.width, 1).data;
-        let run = 0;
-        for (let x = 0; x < c.width; x++) {
-          const i = x * 4;
-          const sky = Math.abs((row[i] ?? 0) - 0x12) + Math.abs((row[i + 1] ?? 0) - 0x1c) + Math.abs((row[i + 2] ?? 0) - 0x30) < 24;
-          run = sky ? 0 : run + 1;
-          if (run >= 8) return r.left + (x - 7) / sx;
-        }
-        return Number.MAX_SAFE_INTEGER;
-      });
-    }, boxes.map((b) => b.y + 2));
+    const lines = await liveToasts(page).evaluateAll((els) => els.map((el) => {
+      const txt = el.querySelector('.txt')!;
+      return Math.round(txt.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+    }));
+    expect(lines, `${vp.width}: każdy komunikat w jednej linii`).toEqual([1, 1, 1]);
     boxes.forEach((b, i) => {
-      const font = looks[i]?.font ?? 0, edge = edges[i] ?? -1;
-      const narrowest = b.width <= 14 * font + 2;
-      const right = b.x + b.width;
-      expect(right <= edge + 4 || narrowest, `komunikat ${i} wchodzi na planszę (prawy brzeg ${Math.round(right)}, krawędź ${Math.round(edge)}, szer. ${Math.round(b.width)})`).toBe(true);
       const next = boxes[i + 1];
       if (next) expect(overlaps(b, next), `komunikaty ${i} i ${i + 1} na sobie`).toBe(false);
     });
@@ -612,7 +611,8 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const hud: Hud = { ...dayHud(9, 70, false), subtitle: '[[pogoda_mroz]] mróz' };
     const toasts: Toast[] = [
-      { id: 9401, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg', tone: 'info' },
+      // Za długi na jedną linię nawet na całej szerokości ekranu – tylko taki się zawija (krótkie zostają w jednej linii).
+      { id: 9401, text: '[[pogoda_zamiec]] Radio Elfów: zaczyna padać śnieg, drogi do kopalni i kotłowni zasypane, a wiatr wieje coraz mocniej – trzymajcie się blisko pieca i nie zgubcie prezentów po drodze na stos', tone: 'info' },
       { id: 9402, text: 'Uwaga! Lód na jeziorze pęka', tone: 'warn' },
       { id: 9403, text: 'Brawo! Norma wyrobiona w 80%', tone: 'good' },
     ];
@@ -719,7 +719,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
         ico: ico ? { y: ico.top, w: ico.width, h: ico.height } : null, txtY: txt?.top ?? 0, lines: txt ? Math.round(txt.height / parseFloat(c.lineHeight)) : 0 };
     }));
     expect(ts.length).toBe(3);
-    expect(ts.some((t) => t.lines >= 2), 'długi komunikat łamie się na kilka linii').toBe(true);
+    expect(ts.map((t) => t.lines >= 2), 'tylko za długi komunikat łamie się na kilka linii').toEqual([true, false, false]);
     const gaps: number[] = [];
     ts.forEach((t, i) => {
       expect(t.pt, `komunikat ${i}: wnętrze góra = dół`).toBe(t.pb);
@@ -1404,7 +1404,7 @@ test('animacje sprite\'ów: pasek klatek z manifestu gra w pętli, niepodzielna 
   await admin(request, { cmd: 'reset' });
 });
 
-test('logo NORMA: gwiazdki po obu stronach, całość wyśrodkowana w panelu bocznym, kreski pod spodem na całą szerokość', async ({ page, request }, testInfo) => {
+test('logo NORMA: sam napis bez gwiazdek, wyśrodkowany w panelu bocznym, linia pod spodem na całą szerokość', async ({ page, request }, testInfo) => {
   const errors: string[] = [];
   collectErrors(page, 'ekran', errors);
   await admin(request, { cmd: 'reset' });
@@ -1414,39 +1414,87 @@ test('logo NORMA: gwiazdki po obu stronach, całość wyśrodkowana w panelu boc
     await page.evaluate(() => document.fonts.ready);
     const logo = page.locator('aside h1');
     await expect(logo).toHaveText('NORMA');
-    const stars = logo.locator('.px-ico--gwiazdka-migot');
-    await expect(stars).toHaveCount(2);
-    for (const s of await stars.all()) await expect(s).toBeVisible();
-    // Gwiazdka naprawdę ma obrazek (pasek 4 klatek 16x16), a nie pusty kwadrat.
-    expect(await stars.first().evaluate(async (el) => {
-      const url = /url\("?([^")]+)"?\)/.exec(getComputedStyle(el).backgroundImage)?.[1] ?? '';
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      return img.naturalWidth;
-    }), 'pasek gwiazdki wczytany').toBe(64);
+    await expect(logo.locator('.px-ico'), `${vp.width}: bez gwiazdek przy napisie`).toHaveCount(0);
+    expect(await fontPx(logo), `${vp.width}: napis NORMA 1,5 × dawne 36 px`).toBe(54);
+    const text = await box(logo.locator('.t'));
 
-    const l = await box(stars.nth(0)), r = await box(stars.nth(1)), text = await box(logo.locator('.t'));
-    expect(l.x + l.width, `${vp.width}: lewa gwiazdka przed napisem`).toBeLessThanOrEqual(text.x);
-    expect(r.x, `${vp.width}: prawa gwiazdka za napisem`).toBeGreaterThanOrEqual(text.x + text.width - 4);
-    expect(l.height, `${vp.width}: gwiazdka co najmniej 2x ikona`).toBeGreaterThanOrEqual(32);
-    for (const s of [l, r]) expect(Math.abs(s.y + s.height / 2 - (text.y + text.height / 2)), `${vp.width}: gwiazdka na wysokości napisu`).toBeLessThanOrEqual(6);
-
-    // Wyśrodkowanie: odstęp blok logo ↔ brzeg treści panelu po lewej i po prawej prawie równy.
+    // Wyśrodkowanie: odstęp napis ↔ brzeg treści panelu po lewej i po prawej prawie równy.
     const inner = await page.locator('aside').evaluate((el) => {
       const b = el.getBoundingClientRect(), c = getComputedStyle(el);
       return { left: b.left + el.clientLeft + parseFloat(c.paddingLeft), right: b.left + el.clientLeft + el.clientWidth - parseFloat(c.paddingRight) };
     });
-    const gapL = l.x - inner.left, gapR = inner.right - (r.x + r.width);
+    // Pudełko napisu kończy się odstępem liter za ostatnim „A” (niewidocznym) – liczymy do końca litery.
+    const spacing = await logo.locator('.t').evaluate((el) => parseFloat(getComputedStyle(el).letterSpacing) || 0);
+    const gapL = text.x - inner.left, gapR = inner.right - (text.x + text.width - spacing);
     expect(gapL, `${vp.width}: miejsce po lewej`).toBeGreaterThan(0);
     expect(Math.abs(gapL - gapR), `${vp.width}: logo wyśrodkowane (lewo ${gapL.toFixed(1)}, prawo ${gapR.toFixed(1)})`).toBeLessThanOrEqual(3);
 
-    // Kreskowana linia pod logo zostaje: nagłówek na całą szerokość, a linia niżej niż gwiazdki i napis.
+    // Linia pod logo: nagłówek na całą szerokość, a linia niżej niż napis.
     const h1 = await box(logo);
     expect(h1.width, `${vp.width}: nagłówek na całą szerokość`).toBeGreaterThanOrEqual(inner.right - inner.left - 1);
-    expect(h1.y + h1.height, `${vp.width}: linia pod gwiazdkami`).toBeGreaterThan(Math.max(l.y + l.height, text.y + text.height) + 4);
+    expect(h1.y + h1.height, `${vp.width}: linia pod napisem`).toBeGreaterThan(text.y + text.height + 4);
     await shot(page, testInfo, `ekran-logo-${vp.width}`);
   }
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+});
+
+/** Linia pod nagłówkiem (::after, 48 px na dole elementu) z pikseli zrzutu: ile pikseli na wysokości linii poza kokardą
+ *  nie jest bursztynowych (przerwy) i jaki kolor ma środek kokardy (węzeł) oraz miejsce tuż nad linią obok kokardy. */
+async function bowLine(page: Page, el: Locator, ribbon: [number, number, number]): Promise<{ width: number; gaps: number; thick: number; knot: number[]; beside: number[] }> {
+  const b = await box(el);
+  const clip = { x: Math.round(b.x), y: Math.round(b.y + b.height - 48), width: Math.round(b.width), height: 48 };
+  const png = await page.screenshot({ clip });
+  return page.evaluate(async ({ src, ribbon }) => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const at = (x: number, y: number): number[] => [...g.getImageData(x, y, 1, 1).data];
+    const amber = (p: number[]): boolean => ribbon.every((v, i) => Math.abs((p[i] ?? 0) - v) <= 16); // kolor wstęgi
+    const mid = Math.floor(c.width / 2);
+    let gaps = 0, thick = 0;
+    for (let x = 0; x < c.width; x++) if (Math.abs(x - mid) > 26 && !amber(at(x, 21))) gaps++;
+    for (let y = 0; y < c.height; y++) if (amber(at(4, y))) thick++;
+    return { width: c.width, gaps, thick, knot: at(mid, 16), beside: at(mid - 40, 12) };
+  }, { src: `data:image/png;base64,${png.toString('base64')}`, ribbon });
+}
+
+test('linia pod logo i nagłówkiem panelu: czerwona wstęga jak wszędzie przy kokardzie, ciągła, gruba na 6 px, z kokardą na środku', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  const inject = await hostWithInjected(page, errors);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.evaluate(() => document.fonts.ready);
+  // Kokarda naprawdę ma obrazek (ikona 16x16), a nie pusty kwadrat.
+  expect(await page.locator('aside h1').evaluate(async (el) => {
+    const url = /url\("?([^")]+)"?\)/.exec(getComputedStyle(el, '::after').backgroundImage)?.[1] ?? '';
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img.naturalWidth;
+  }), 'kokarda wczytana').toBe(16);
+
+  inject.panel = { title: 'WIECZÓR · DZIEŃ 2/4', lines: ['Norma wykonana.'], rows: [{ label: 'Stos', value: '15' }], footer: 'Głosy: 1/3' };
+  await expect(page.locator('#center h2')).toHaveText('WIECZÓR · DZIEŃ 2/4');
+  await page.waitForTimeout(300); // panel wjeżdża
+
+  // Wszędzie, gdzie jest kokarda, wstęga czerwona (#C8372D): pod logo NORMA i pod nagłówkiem panelu.
+  for (const [name, el, ribbon] of [['logo', page.locator('aside h1'), [200, 55, 45]], ['panel', page.locator('#center h2'), [200, 55, 45]]] as const) {
+    const l = await bowLine(page, el, [...ribbon]);
+    expect(l.width, `${name}: linia na szerokość nagłówka`).toBeGreaterThan(200);
+    expect(l.gaps, `${name}: linia ciągła – bez przerw poza kokardą`).toBe(0);
+    // 6 px (panel może stać na ułamkowym pikselu: wtedy 5 pełnych wierszy + brzegi wygładzone) – grubsza niż dawne 4 px.
+    expect(l.thick, `${name}: linia gruba na 6 px`).toBeGreaterThanOrEqual(5);
+    expect(l.thick, `${name}: linia gruba na 6 px`).toBeLessThanOrEqual(7);
+    // Złoty węzeł kokardy (wiersz 5 ikony, kolumny 7–8: #FFD34D) na środku, nad linią obok kokardy – tło, nie bursztyn.
+    const [r = 0, g = 0, b = 0] = l.knot;
+    expect(r > 230 && g > 190 && b > 40 && b < 120, `${name}: złoty węzeł kokardy na środku (rgb ${l.knot.join(',')})`).toBe(true);
+    expect(ribbon.every((v, i) => Math.abs((l.beside[i] ?? 0) - v) <= 16), `${name}: nad linią obok kokardy nic nie ma`).toBe(false);
+  }
+  await shot(page, testInfo, 'ekran-linia-kokarda');
   expect(errors, 'błędy w przeglądarce').toEqual([]);
 });
 

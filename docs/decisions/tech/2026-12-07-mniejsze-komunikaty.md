@@ -1,7 +1,7 @@
 # Mniejsze, szersze komunikaty radia na TV
 
 Data: 2026-12-07
-Status: przyjęta
+Status: przyjęta (szerokość przy krawędzi planszy zastąpiona przez design/2026-12-07-komunikaty-kokarda-bez-zawijania.md)
 Autor: @jaqbp
 Dotyczy: `public/host.html` (`#toasts`, `.toast`), `src/client/host/main.ts` (`TOAST_MIN_EM`), `e2e/ekran.spec.ts`
 
