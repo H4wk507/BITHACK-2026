@@ -377,6 +377,7 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-ico--radio { background-image: url('../icons/radio.png'); }
 .px-ico--kilof { background-image: url('../icons/kilof.png'); }
 .px-ico--wycisz { background-image: url('../icons/wycisz.png'); }
+.px-ico--glosnik { background-image: url('../icons/glosnik.png'); }
 .px-ico--gwiazda { background-image: url('../icons/gwiazda.png'); }
 .px-ico--gwiazdka { background-image: url('../icons/gwiazdka.png'); }
 /* Gwiazdka świąteczna, która migocze: pasek 4 klatek 64x16, klatki co 0.25 s (steps), bez animacji przy prefers-reduced-motion. */

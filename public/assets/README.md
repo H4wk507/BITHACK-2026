@@ -96,6 +96,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `radio` | drewniane radio z anteną (komunikaty radia) | 📻 |
 | `kilof` | kilof (wydobycie, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
+| `glosnik` | głośnik z falami dźwięku (dźwięk włączony) | 🔊 |
 | `gwiazda` | złota gwiazda | ⭐ ★ |
 | `gwiazdka` | świąteczna gwiazdka z fasetkami (logo NORMA); `gwiazdka_migot.png` = pasek 4 klatek 64×16, klasa `.px-ico--gwiazdka-migot` | ⭐ (święta) |
 | `zaspa` | kopiec śniegu z płatkami | ❄ (zaspa) |

@@ -5,7 +5,7 @@
 
 export const ICON_IDS = [
   'pauza', 'start', 'powrot', 'zamknij', 'aparat', 'mapa', 'uwaga', 'muzyka', 'ok', 'radio',
-  'kilof', 'wycisz', 'gwiazda', 'zaspa', 'awaria', 'zawal', 'slizgawica', 'pogoda_mroz', 'pogoda_zamiec', 'pogoda_odwilz',
+  'kilof', 'wycisz', 'glosnik', 'gwiazda', 'zaspa', 'awaria', 'zawal', 'slizgawica', 'pogoda_mroz', 'pogoda_zamiec', 'pogoda_odwilz',
 ] as const;
 export type IconId = (typeof ICON_IDS)[number];
 

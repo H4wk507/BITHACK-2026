@@ -861,9 +861,13 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
-  // Przed gestem: podpowiedź, brak AudioContext, efekty nie grają (i nic nie wybucha).
-  await expect(page.locator('#soundHint')).toHaveText('kliknij, aby włączyć dźwięk');
-  await expect(page.locator('#soundHint .px-ico--wycisz')).toBeVisible();
+  // Przed gestem: przycisk z samą ikoną przekreślonego głośnika (bez napisu), brak AudioContext, efekty nie grają.
+  const btn = page.locator('#soundHint');
+  await expect(btn).toHaveText('');
+  await expect(btn.locator('.px-ico--wycisz')).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-label', 'Włącz dźwięk (M)');
+  const bb = await box(btn);
+  expect(Math.min(bb.width, bb.height), 'przycisk dźwięku ≥ 44 px').toBeGreaterThanOrEqual(44);
   await shot(page, testInfo, 'ekran-dzwiek-podpowiedz');
   patch = (s) => { s.toasts.push({ id: 7001, text: 'Uwaga! Lód pęka', tone: 'warn' }); };
   await expect.poll(async () => (await probe(page)).cues.length).toBeGreaterThan(0);
@@ -871,9 +875,10 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
 
   expect(musicReqs, 'plik muzyki (12 MB) nie jest pobierany przed gestem').toEqual([]);
 
-  // Gest (kliknięcie) odblokowuje dźwięk: podpowiedź znika, gra cicha muzyka w tle.
+  // Gest (kliknięcie) odblokowuje dźwięk: ikona głośnika z falami, gra cicha muzyka w tle.
   await page.mouse.click(400, 400);
-  await expect(page.locator('#soundHint')).toBeHidden();
+  await expect(btn.locator('.px-ico--glosnik')).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-label', 'Wycisz (M)');
   expect((await probe(page)).ctxCount).toBe(1);
   await expect.poll(async () => (await probe(page)).sources, 'muzyka w tle').toBeGreaterThan(0);
   await expect.poll(() => musicReqs.length, 'muzyka z pliku pobrana po geście').toBe(1);
@@ -898,10 +903,17 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await expectCue('werdykt', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'werdykt', title: 'WERDYKT' }; });
   await expectCue('faza', (s) => { s.weatherFx = 'blizzard'; s.phase = { ...s.phase, id: 'dzien', title: 'DZIEŃ' }; });
 
-  // M wycisza: podpowiedź, zapamiętane w localStorage, cisza mimo zdarzeń.
+  // Klik w ikonę wycisza i drugi klik włącza z powrotem.
+  await btn.click();
+  await expect(btn.locator('.px-ico--wycisz')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('1');
+  await btn.click();
+  await expect(btn.locator('.px-ico--glosnik')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('0');
+
+  // M wycisza: ikona przekreślona, zapamiętane w localStorage, cisza mimo zdarzeń.
   await page.keyboard.press('m');
-  await expect(page.locator('#soundHint')).toHaveText('dźwięk wyłączony (M)');
-  await expect(page.locator('#soundHint .px-ico--wycisz')).toBeVisible();
+  await expect(btn.locator('.px-ico--wycisz')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('1');
   await page.waitForTimeout(500); // muzyka zaplanowana z wyprzedzeniem dogrywa
   const silent = (await probe(page)).sources;
@@ -915,7 +927,7 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await page.reload();
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
   await page.keyboard.press('m');
-  await expect(page.locator('#soundHint')).toBeHidden();
+  await expect(btn.locator('.px-ico--glosnik')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('norma.mute'))).toBe('0');
   await expect.poll(async () => (await probe(page)).sources, 'muzyka po włączeniu').toBeGreaterThan(0);
 
@@ -975,9 +987,9 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => { if (hit(a, b)) clashes.push(`${a.kind} „${a.text}” × ${b.kind} „${b.text}”`); }));
   expect(clashes, 'napisy, paski i plakietki na planszy nie nachodzą na siebie').toEqual([]);
 
-  // Podpowiedź „kliknij, aby włączyć dźwięk” i komunikaty radia: osobno.
+  // Przycisk dźwięku i komunikaty radia: osobno.
   const hint = page.locator('#soundHint');
-  await expect(hint).toHaveText('kliknij, aby włączyć dźwięk');
+  await expect(hint).toBeVisible();
   await expect(liveToasts(page)).toHaveCount(2);
   await page.waitForTimeout(600); // wjazd komunikatu z odbiciem (toastIn .35 s) – mierzymy pozycję spoczynkową
   const hb = await box(hint);
