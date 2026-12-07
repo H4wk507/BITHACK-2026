@@ -387,6 +387,7 @@ canvas, img, .px-pixelated { image-rendering: crisp-edges; image-rendering: pixe
 .px-ico--kokarda { background-image: url('../icons/kokarda.png'); }
 .px-ico--prezent { background-image: url('../icons/prezent.png'); }
 .px-ico--budzik { background-image: url('../icons/budzik.png'); }
+.px-ico--zebatka { background-image: url('../icons/zebatka.png'); }
 .px-ico--zaspa { background-image: url('../icons/zaspa.png'); }
 .px-ico--awaria { background-image: url('../icons/awaria.png'); }
 .px-ico--zawal { background-image: url('../icons/zawal.png'); }

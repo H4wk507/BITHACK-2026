@@ -376,6 +376,13 @@
         8
       ]
     },
+    "icon.zebatka": {
+      "file": "icons/zebatka.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
     "icon.kokarda": {
       "file": "icons/kokarda.png",
       "anchor": [

@@ -12,19 +12,18 @@ import { loadAssets, type Assets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 import * as sound from './sound.ts';
+import { initSettings } from './settings.ts';
 
 // Muzyka w tle: pętla z pliku .wav z regulatorem głośności. Gra ją sound.ts (Web Audio): plik pobierany dopiero
 // po pierwszym geście, przez fetch w całości (bez strumieniowania <audio>, które przerywa żądania), a M ją wycisza.
+// Głośność (suwak „Muzyka” w USTAWIENIACH) ustawia potem settings.ts – z zapamiętanej wartości.
 function initMusic(): void {
   sound.setFileMusic('assets/music/bg_tba.wav', 0.5);
-  const volSlider = document.getElementById('musicVolume') as HTMLInputElement | null;
-  const volVal = document.getElementById('musicVolumeVal');
-  if (volSlider && volVal) {
-    volSlider.addEventListener('input', () => {
-      sound.setFileMusicVolume(volSlider.valueAsNumber / 100);
-      volVal.textContent = `${volSlider.value}%`;
-    });
-  }
+}
+
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`));
 }
 
 const canvas = $<HTMLCanvasElement>('c');
@@ -45,7 +44,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); syncKick(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); settings.sync(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -349,7 +348,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 's' || (k === 'enter' && !(e.target instanceof HTMLButtonElement))) client.send({ t: 'host_cmd', cmd: 'next' });
   else if (k === 'p') client.send({ t: 'host_cmd', cmd: state?.phase.paused ? 'resume' : 'pause' });
   else if (k === 'd') { showDebug = !showDebug; $('debug').style.display = showDebug ? 'block' : 'none'; renderer?.setDebug(showDebug); }
-  else if (k === 'f') { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`)); }
+  else if (k === 'f') toggleFullscreen();
   else if (k === 'm') sound.toggleMute();
   else if (k === 'k') client.send({ t: 'host_cmd', cmd: 'kick_disconnected' });
   else if (k === 'r' && confirm(t('ekran.klawisze.resetPytanie'))) client.send({ t: 'host_cmd', cmd: 'reset' });
@@ -410,3 +409,8 @@ loadAssets((level, msg) => client.log(level, msg))
 
 client.log('info', 'ekran gry załadowany', { w: innerWidth, h: innerHeight, dpr: devicePixelRatio });
 initMusic();
+const settings = initSettings({
+  setMatch: (setting, value) => client.send({ t: 'host_cmd', cmd: 'set', setting, value }),
+  addBot: () => client.send({ t: 'host_cmd', cmd: 'add_bot' }),
+  toggleFullscreen,
+});

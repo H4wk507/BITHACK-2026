@@ -1,9 +1,9 @@
-# Nowe ikony: radio, gwiazdka, kilof
+# Nowe ikony: zębatka, radio, gwiazdka, kilof
 
 Data: 2026-12-07
 Status: przyjęta
 Autor: @jaqbp
-Dotyczy: `tools/make-placeholders.ts` (`UI_ICONS`), `public/assets/icons/{radio,gwiazda,kilof}.png`, `public/assets/README.md`
+Dotyczy: `tools/make-placeholders.ts` (`UI_ICONS`), `public/assets/icons/{zebatka,radio,gwiazda,kilof}.png`, `public/assets/README.md`
 
 ## Kontekst
 
@@ -14,6 +14,7 @@ Właściciel chciał ładniejszych ikon w miejsce pierwszych placeholderów. Do 
 
 Decyzja człowieka (2026-12-07):
 
+- `zebatka` (nagłówek USTAWIENIA): dwie zazębione zębatki – duża złota i mała czerwona (jak kokardki),
 - `radio` (komunikaty „info”, zasady): drewniane radio retro z zaokrągloną górą, jasną maskownicą i złotą skalą,
 - `gwiazda` (zasady, korona zwycięzcy): czteroramienny złoty błysk z białym środkiem,
 - `kilof` (zasady, plakietka nad elfem w minigierce, ulepszenie kopalni): krępy stalowy kilof – grot w kształcie
