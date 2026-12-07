@@ -99,12 +99,24 @@ export const NetStatsSchema = z.object({
   tooFast: z.number().int(), tickMsMax: z.number(), uptimeS: z.number().int(),
 });
 
+/** Osoba z Ludu (widz) na liście w pasku bocznym TV. */
+export const LudViewSchema = z.object({ id: z.string(), nick: z.string(), connected: z.boolean() });
+export type LudView = z.infer<typeof LudViewSchema>;
+
+/** Poczekalnia na TV: ile miejsc dla elfów i czy prowadzący może już zacząć (S). */
+export const LobbyViewSchema = z.object({ maxElves: z.number().int(), canStart: z.boolean(), startHint: z.string() });
+export type LobbyView = z.infer<typeof LobbyViewSchema>;
+
 export const HostStateSchema = z.object({
   phase: PhaseViewSchema,
   hud: HudSchema,
   panel: PanelSchema.nullable(),
   players: z.array(PlayerViewSchema),
   spectators: z.number().int(),
+  /** Lud z imionami (addytywne: brak = tylko liczba `spectators`). */
+  lud: z.array(LudViewSchema).optional(),
+  /** Poczekalnia: wolne miejsca i start. null / brak = inna faza. */
+  lobby: LobbyViewSchema.nullable().optional(),
   overlays: z.array(ObjectOverlaySchema),
   /** Pola zablokowane dodatkowo w trakcie gry (np. zaspy, pęknięty lód): [x, y, sprite]. */
   dynamicTiles: z.array(z.tuple([z.number().int(), z.number().int(), z.string()])),

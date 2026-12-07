@@ -2,6 +2,7 @@
 // (szablony: phases/_template.ts, stations/_template.ts).
 import type { ColorId, Dir, Role } from '../../shared/constants.ts';
 import type { MapObject } from '../../shared/map.ts';
+import type { LobbyView } from '../../shared/protocol.ts';
 import type { Hud, ObjectOverlay, Panel, ScreenBody } from '../../shared/screens.ts';
 import type { Game } from './game.ts';
 import type { ItemId, PhaseId, StationType } from './ids.ts';
@@ -88,6 +89,8 @@ export interface PhaseDef {
   hud?(g: Game): Hud;
   /** Panel na środku TV (null = brak, widać mapę). */
   panel?(g: Game): Panel | null;
+  /** Poczekalnia na TV: wolne miejsca i start (tylko faza lobby). */
+  lobby?(g: Game): LobbyView;
 }
 
 export interface StationDef {
