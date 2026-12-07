@@ -61,7 +61,7 @@ test('dzień: HUD – podtytuł, pasek celu z kreskami PLAN i ULEPSZENIE, ciepł
   assert.equal(goal.value, 4);
   assert.equal(goal.max, 15);
   assert.equal(goal.text, '4/10');
-  assert.deepEqual(goal.marks, [{ at: 10, label: 'PLAN' }, { at: 15, label: 'ULEPSZENIE' }]);
+  assert.deepEqual(goal.marks, [{ at: 10, label: 'NORMA' }, { at: 15, label: 'ULEPSZENIE' }]);
   assert.equal(heat.label, 'CIEPŁO');
   assert.equal(heat.value, s.g.vars.heat);
   assert.equal(heat.max, s.g.balance.heatMax);
@@ -72,7 +72,7 @@ test('dzień 4: górna kreska to PREMIA', () => {
   for (let i = 0; i < 4; i++) s.phase('dzien');
   const hud = s.g.currentPhase().hud?.(s.g);
   assert.equal(hud?.subtitle, 'DZIEŃ 4/4');
-  assert.deepEqual(hud?.meters[0]?.marks, [{ at: 15, label: 'PLAN' }, { at: 19, label: 'PREMIA' }]);
+  assert.deepEqual(hud?.meters[0]?.marks, [{ at: 15, label: 'NORMA' }, { at: 19, label: 'PREMIA' }]);
 });
 
 test('dzień: nagłówek telefonu – co niesiesz · worek · cel', () => {

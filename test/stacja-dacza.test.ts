@@ -69,13 +69,13 @@ test('dacza: puste ręce albo węgiel – nic do schowania', () => {
   assert.equal(s.blocked.length, 2);
 });
 
-test('dacza: podpis DO DACZY (PROJEKT §9) tylko przy własnej daczy z prezentem', () => {
+test('dacza: podpis DO DOMKU (PROJEKT §9) tylko przy własnej daczy z prezentem', () => {
   const s = withDachas();
   const label = () => s.g.actionLabel(s.p(0));
   s.at(0, s.dacza(0));
   assert.equal(label(), null, 'puste ręce');
   s.p(0).carry = 'gift';
-  assert.equal(label(), 'DO DACZY');
+  assert.equal(label(), 'DO DOMKU');
   s.p(0).carry = 'coal';
   assert.equal(label(), null, 'węgiel');
   s.p(0).carry = 'gift';
