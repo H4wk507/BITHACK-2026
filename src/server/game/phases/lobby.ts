@@ -1,7 +1,7 @@
 // LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
 // Na TV (decyzja: docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md) plansza zostaje widoczna:
 //  - panel = małe okienko „JAK GRAĆ” w rogu (3 zasady z GAME.md), nie zasłania rozgrzewki,
-//  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami i przycisk START (`lobby` w HostState),
+//  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami, przycisk START i pole „losowa mapa (test)” (`lobby` w HostState),
 //  - każde dołączenie ogłasza komunikat radia (elf albo Lud).
 import type { Game } from '../game.ts';
 import { t, tl } from '../../../shared/teksty.ts';
@@ -38,6 +38,9 @@ export const lobby: PhaseDef = {
     const n = g.elves().length;
     const min = g.balance.lobbyMinElves;
     const canStart = n >= min;
-    return { maxElves: g.maxElves(), canStart, startHint: canStart ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min, n }) };
+    return {
+      maxElves: g.maxElves(), canStart, startHint: canStart ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min, n }),
+      randomMap: g.canRandomMap() ? g.randomMap : null,
+    };
   },
 };

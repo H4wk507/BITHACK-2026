@@ -41,7 +41,8 @@ Wymagania: [Node.js](https://nodejs.org/) ≥ 20.6. Do gry z dowolnej sieci:
 npm install
 npm start           # buduje klientów, startuje serwer i tunel
 npm run lan         # bez tunelu: telefony w tej samej sieci Wi-Fi
-MAP=pokaz npm start # stała mapa pokazowa
+MAP=losowa npm start # losowa mapa co partię (domyślnie stała mapa wzorcowa content/pokaz.json;
+                    # w poczekalni przełącza to pole „losowa mapa (test)”)
 ```
 
 Serwer wypisuje adresy:

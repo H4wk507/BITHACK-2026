@@ -1,7 +1,7 @@
 # Nowa mapa przy starcie partii, MAP=fallback dla testów
 
 Data: 2026-12-05
-Status: przyjęta
+Status: przyjęta; domyślne losowanie zastąpione przez design/2026-12-07-mapa-wzorcowa-domyslnie.md
 Autor: @jaqbp
 Dotyczy: src/server/game/game.ts (`start`, `mapForMatch`, `chooseMap`), src/server/config.ts (`randomMap`), src/server/main.ts, src/server/hub.ts, test/smoke.ts, playwright.config.ts
 

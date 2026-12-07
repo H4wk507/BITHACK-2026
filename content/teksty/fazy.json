@@ -2,8 +2,8 @@
   "lobby": {
     "tytul": "POCZEKALNIA",
     "zasady": [
-      "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS – poniżej PLANU przegrywają wszyscy.",
-      "[[gwiazda]] Prezent możesz po cichu schować do swojej DACZY – to twoje punkty, ale inni patrzą.",
+      "[[kilof]] W dzień kopcie węgiel, palcie w kotłowni i noście prezenty na STOS, jeśli ich liczba jest poniżej PLANU przegrywają wszyscy.",
+      "[[gwiazda]] Prezent możesz po cichu schować do swojej DACZY, to twoje punkty, ale ktoś może cię zobaczyć",
       "[[radio]] Wieczorem głosujecie, kogo wydać, a Lud wybiera pogodę na jutro."
     ],
     "telefon": "Rozgrzewka: pochodź po mapie. Partię startuje ekran gry (klawisz S).",

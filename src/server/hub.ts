@@ -261,6 +261,8 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         if (game.phase.id === 'lobby') r = command({ cmd: 'start' });
         else if (game.phase.id === 'wigilia') r = command({ cmd: 'lobby' });
         else r = { ok: false, error: t('gra.ekran.dalejPartiaTrwa') };
+      } else if (msg.cmd === 'random_map_on' || msg.cmd === 'random_map_off') {
+        r = command({ cmd: 'random_map', on: msg.cmd === 'random_map_on' });
       } else if (msg.cmd === 'kick') {
         r = msg.pid ? command({ cmd: 'kick', pid: msg.pid }) : { ok: false, error: 'kick bez pid' };
       } else r = command({ cmd: msg.cmd });
@@ -320,6 +322,13 @@ export function createHub(server: Server, game: Game, mapFallback: Parameters<ty
         game.chooseMap(generateMap(c.seed ?? Math.floor(Math.random() * 1e9), mapFallback));
         toHosts(worldMsg());
         return { ok: true };
+      case 'random_map': {
+        const e = game.setRandomMap(c.on, Math.floor(Math.random() * 1e9));
+        if (e) return { ok: false, error: e };
+        toHosts(worldMsg());
+        pushLobbyToUnjoined(); // liczba miejsc dla elfów zależy od mapy
+        return { ok: true };
+      }
       case 'teleport': return game.teleport(c.pid, c.x, c.y) ? { ok: true } : { ok: false, error: 'pole zajęte albo zły gracz' };
       case 'score': { const p = game.byId(c.pid); if (!p) return { ok: false, error: 'nie ma gracza' }; game.addScore(p, c.delta, 'admin'); return { ok: true }; }
       case 'speed': game.setSpeed(c.value); return { ok: true };

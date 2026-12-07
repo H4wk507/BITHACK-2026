@@ -1930,3 +1930,51 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });
+
+test('poczekalnia: pole „losowa mapa (test)” – domyślnie mapa wzorcowa, zaznaczenie losuje mapę na TV, odznaczenie wraca', async ({ page, request }, testInfo) => {
+  // Decyzja: docs/decisions/design/2026-12-07-mapa-wzorcowa-domyslnie.md
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  collectErrors(page, 'ekran', errors);
+  // Mapy, które TV dostaje od serwera (wiadomość `world`), w kolejności.
+  const worlds: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', (f) => {
+    if (typeof f.payload !== 'string') return;
+    const m: unknown = JSON.parse(f.payload);
+    if (typeof m === 'object' && m !== null && 't' in m && m.t === 'world' && 'map' in m) worlds.push(JSON.stringify(m.map));
+  }));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+
+  const label = page.locator('#randomMapBox'), input = page.locator('#randomMap');
+  await expect(label).toBeVisible();
+  await expect(label).toHaveText('losowa mapa (test)');
+  await expect(input, 'domyślnie mapa wzorcowa').not.toBeChecked();
+  expect((await box(label)).height, 'wiersz pola ≥ 44 px').toBeGreaterThanOrEqual(44);
+  await expect.poll(() => worlds.length).toBeGreaterThan(0);
+  const reference = worlds[worlds.length - 1];
+
+  // Zaznaczenie: od razu nowa mapa na TV.
+  await label.click();
+  await expect(input).toBeChecked();
+  await expect.poll(() => worlds[worlds.length - 1] !== reference, 'TV dostaje losową mapę').toBe(true);
+  await expect(input, 'pole nie trzyma fokusu (klawisze prowadzącego)').not.toBeFocused();
+  await page.waitForTimeout(300); // klatka z nową mapą
+  await shot(page, testInfo, 'ekran-poczekalnia-losowa-mapa');
+
+  // Odznaczenie: z powrotem mapa wzorcowa.
+  await label.click();
+  await expect(input).not.toBeChecked();
+  await expect.poll(() => worlds[worlds.length - 1] === reference, 'TV wraca do mapy wzorcowej').toBe(true);
+
+  // W trakcie partii pola nie ma.
+  await admin(request, { cmd: 'add_bot' });
+  await admin(request, { cmd: 'add_bot' });
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await expect(label).toBeHidden();
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
