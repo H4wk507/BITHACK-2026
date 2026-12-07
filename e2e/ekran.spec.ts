@@ -1859,7 +1859,7 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
-  await expect(page.locator('#hSub')).toHaveText('rozgrzewka: chodźcie po mapie');
+  await expect(page.locator('#hSub')).toHaveText(''); // sam tytuł, bez podtytułu
 
   // Jeden elf: trzy wolne miejsca, START jeszcze niedostępny, Lud pusty.
   const rows = page.locator('#players .p');

@@ -15,7 +15,7 @@ test('lobby: okienko „JAK GRAĆ” z 3 zasadami z ikonami, bez list i stopki (
   for (const l of s.panel.lines) assert.match(l, /^\[\[\w+\]\] /, 'zasada zaczyna się ikoną');
   assert.equal(s.panel.rows.length, 0);
   assert.equal(s.panel.footer, '');
-  assert.equal(s.hud.subtitle, 'rozgrzewka: chodźcie po mapie');
+  assert.equal(s.hud.subtitle, '', 'sam tytuł POCZEKALNIA');
 });
 
 test('lobby: TV dostaje Lud z imionami, liczbę miejsc dla elfów i możliwość startu', () => {
