@@ -175,12 +175,14 @@ let musicNext = 0;
 let musicStep = 0;
 let musicBus: GainNode | null = null;
 
+/** Głośność melodii (arpeggiatora) z suwaka „Muzyka”: 50% = MUSIC_GAIN, 0% = cisza (melodia stoi). */
+const arpGain = (): number => (MUSIC_GAIN / MASTER_GAIN) * (fileMusicVol / 0.5);
 function syncMusic(): void {
   syncFileMusic();
-  const want = !!ctx && !muted && !paused;
+  const want = !!ctx && !muted && !paused && fileMusicVol > 0;
   if (want && !musicTimer && ctx && master) {
     musicBus = ctx.createGain();
-    musicBus.gain.value = MUSIC_GAIN / MASTER_GAIN;
+    musicBus.gain.value = arpGain();
     musicBus.connect(master);
     musicNext = ctx.currentTime + 0.1;
     musicTimer = window.setInterval(scheduleMusic, 100);
@@ -199,7 +201,7 @@ let fileMusicVol = 0.5;
 let fileGain: GainNode | null = null;
 let fileState: 'idle' | 'loading' | 'playing' | 'failed' = 'idle';
 
-/** Ustaw plik muzyki w tle i głośność 0..1 (jak `<audio>.volume`); zagra po geście. */
+/** Ustaw plik muzyki w tle i głośność 0..1 (jak `<audio>.volume`); zagra po geście. Suwak „Muzyka” = cała muzyka: plik i melodia. */
 export function setFileMusic(url: string, volume: number): void {
   fileMusicUrl = url;
   setFileMusicVolume(volume);
@@ -208,6 +210,8 @@ export function setFileMusic(url: string, volume: number): void {
 export function setFileMusicVolume(volume: number): void {
   fileMusicVol = Math.min(1, Math.max(0, volume));
   if (fileGain) fileGain.gain.value = fileMusicVol / MASTER_GAIN;
+  if (musicBus) musicBus.gain.value = arpGain();
+  syncMusic(); // 0% zatrzymuje melodię, powrót z 0% ją wznawia
 }
 function syncFileMusic(): void {
   if (!ctx || !master || muted || !fileMusicUrl || fileState !== 'idle') return;

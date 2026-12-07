@@ -631,9 +631,12 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(300);
 
-    // Ramki: faza, czas, cel, ciepło – wspólna górna krawędź i wysokość.
+    // Ramki: faza z czasem (jedna ramka po lewej), cel, ciepło – wspólna górna krawędź i wysokość.
     const frames = await Promise.all((await page.locator('#hud > .box:visible, #meters .meter').all()).map(box));
-    expect(frames.length, 'ramki HUD-u').toBe(4);
+    expect(frames.length, 'ramki HUD-u').toBe(3);
+    const tb0 = await box(page.locator('#hTimeBox')), pb0 = await box(page.locator('#hPhaseBox'));
+    expect(tb0.x >= pb0.x && tb0.x + tb0.width <= pb0.x + pb0.width, 'czas w ramce fazy').toBe(true);
+    expect(pb0.x, 'ramka fazy i czasu po lewej').toBeLessThan(frames[1]!.x);
     const f0 = frames[0]!;
     frames.forEach((f, i) => {
       expect(Math.abs(f.y - f0.y), `ramka ${i}: górna krawędź`).toBeLessThanOrEqual(1);
@@ -883,6 +886,17 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await expect.poll(async () => (await probe(page)).sources, 'muzyka w tle').toBeGreaterThan(0);
   await expect.poll(() => musicReqs.length, 'muzyka z pliku pobrana po geście').toBe(1);
 
+  // Suwak „Muzyka” rządzi całą muzyką: 0% = melodia stoi (żadnych nowych dźwięków), powrót = gra dalej.
+  const volume = page.locator('#musicVolume');
+  await volume.fill('0');
+  await expect(page.locator('#musicVolumeVal')).toHaveText('0%');
+  await page.waitForTimeout(500); // nuty zaplanowane z wyprzedzeniem dogrywają
+  const quiet = (await probe(page)).sources;
+  await page.waitForTimeout(500);
+  expect((await probe(page)).sources, 'suwak na 0%: muzyka nie gra').toBe(quiet);
+  await volume.fill('50');
+  await expect.poll(async () => (await probe(page)).sources, 'suwak z powrotem: muzyka gra').toBeGreaterThan(quiet);
+
   // Każde zdarzenie w stanie = swój efekt.
   const expectCue = async (cue: string, p: (s: HostState) => void): Promise<void> => {
     const before = (await probe(page)).sources;
@@ -973,7 +987,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
-  // Poczekalnia nie ma limitu czasu: ramki timera nie ma wcale (zamiast pustego pudełka).
+  // Poczekalnia nie ma limitu czasu: w ramce fazy nie ma kolumny czasu (zamiast pustego miejsca).
   await expect(page.locator('#hud > .box:visible'), 'w HUD-zie tylko ramka fazy').toHaveCount(1);
   await expect(page.locator('#hTimeBox')).toBeHidden();
 
