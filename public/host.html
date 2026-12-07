@@ -18,8 +18,8 @@
     /* Skala HUD-u i komunikatów (decyzja: docs/decisions/tech/2026-12-06-skala-hud.md). Typografia: 5 stopni co ~1,333 (kwarta)
        od 1,25vw, każdy zaokrąglony do 4 px (pikselowe fonty są ostre w wielokrotnościach 4): 1280 px → 16/20/28/36/52, 1920 px → 24/32/44/56/76. */
     --fs-xs:clamp(16px, round(1.25vw, 4px), 32px);   /* podpisy: nazwa miernika, kreski PLAN / ULEPSZENIE, pogoda, „czas” */
-    --fs-sm:clamp(20px, round(1.667vw, 4px), 40px);  /* hasła drugiego rzędu (zapas skali) */
-    --fs-md:clamp(24px, round(2.222vw, 4px), 52px);  /* tekst komunikatu radia */
+    --fs-sm:clamp(20px, round(1.667vw, 4px), 40px);  /* tekst komunikatu radia */
+    --fs-md:clamp(24px, round(2.222vw, 4px), 52px);  /* zapas skali */
     --fs-lg:clamp(28px, round(2.963vw, 4px), 68px);  /* wartości HUD-u: faza, czas, cel, ciepło */
     --fs-xl:clamp(40px, round(3.95vw, 4px), 92px);   /* hasła (zapas skali) */
     /* Odstępy: wyłącznie wielokrotności 4 px; „płynne” rosną z ekranem (1280 → 1920). */
@@ -213,13 +213,13 @@
   #center .tbl .crown { margin-left:6px; }
 
   /* ---------------------------------------------------------------- komunikaty radia: czytelne z 3 m, ikona typu, wjazd z lewej skokami */
-  /* Ta sama skala co HUD: tekst --fs-md, wysokość linii = tekst + 8 px (siatka 4 px), ikona typu w kwadracie o boku jednej linii
+  /* Tekst --fs-sm (20 → 32 px; decyzja 2026-12-07-mniejsze-komunikaty: mniejszy, za to szerszy), wysokość linii = tekst + 8 px (siatka 4 px), ikona typu w kwadracie o boku jednej linii
      przy PIERWSZEJ linii tekstu (nie pływa na środku przy 3 liniach), wnętrze --pad-y / --pad-x, odstęp od ikony i między komunikatami --gap. */
-  #toasts { --toast-line:calc(var(--fs-md) + var(--sp-2)); position:absolute; left:var(--safe-x); bottom:var(--safe-y); max-width:min(860px, calc(100% - 2 * var(--safe-x)));
+  #toasts { --toast-line:calc(var(--fs-sm) + var(--sp-2)); position:absolute; left:var(--safe-x); bottom:var(--safe-y); max-width:min(860px, calc(100% - 2 * var(--safe-x)));
     display:flex; flex-direction:column; align-items:flex-start; pointer-events:none; }
   .toast { display:flex; align-items:flex-start; gap:var(--gap); margin-top:var(--gap); max-height:50vh; overflow:hidden;
     background:color-mix(in srgb, var(--panel) var(--toast-bg, 80%), transparent); border:var(--bw) solid var(--k); border-left:var(--sp-3) solid var(--amber); box-shadow:var(--frame), var(--shadow);
-    padding:var(--pad-y) var(--pad-x) var(--pad-y) var(--gap); font-size:var(--fs-md); line-height:var(--toast-line); font-weight:bold; color:var(--ink);
+    padding:var(--pad-y) var(--pad-x) var(--pad-y) var(--gap); font-size:var(--fs-sm); line-height:var(--toast-line); font-weight:bold; color:var(--ink);
     text-shadow:2px 2px 0 #000; animation:toastIn .35s steps(5, end) both; }
   .toast .ico { flex:none; display:grid; place-items:center; width:var(--toast-line); height:var(--toast-line); background:var(--well); border:var(--bw-sm) solid var(--amber); box-shadow:2px 2px 0 #000; text-shadow:none; }
   /* Ikona typu komunikatu: pikselowa 16×16 w całkowitej skali (×2, na dużym TV ×3 – największa, jaka mieści się w kwadracie), z twardym cieniem. */

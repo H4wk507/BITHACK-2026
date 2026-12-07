@@ -129,7 +129,7 @@ const TOAST_MAX = 3;
 const TOAST_ICON: Record<Toast['tone'], IconId> = { info: 'radio', warn: 'uwaga', good: 'ok' };
 const toastEls = new Map<number, HTMLElement>();
 /** Najwęższy komunikat przy krawędzi planszy (w em czcionki komunikatu): niżej tekst łamałby się na zbyt wiele linii. */
-const TOAST_MIN_EM = 10;
+const TOAST_MIN_EM = 14; // przy mniejszym foncie (--fs-sm) komunikat szerszy: mniej linii, sięga dalej w poziomie
 let boardDims: { w: number; h: number } | null = null;
 /** Odstęp nad komunikatem (token --gap z host.html, 12 → 16 px) – liczony z CSS, żeby układ w JS zgadzał się z wyglądem. */
 const toastGap = (el: HTMLElement): number => parseFloat(getComputedStyle(el).marginTop) || 0;
