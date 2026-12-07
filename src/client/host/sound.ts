@@ -1,7 +1,7 @@
 // Dźwięk ekranu gry (E6): krótkie efekty 8-bit i cicha muzyka w tle, syntezowane Web Audio API (bez plików i bez zależności).
 // Ekran nie zna zasad: efekty wynikają z porównania kolejnych stanów HostState (zmiana fazy, nowy komunikat, węgiel w rękach…).
 // Przeglądarka nie pozwala grać bez gestu: AudioContext powstaje dopiero po pierwszym kliknięciu / klawiszu na TV.
-// Klawisz M wycisza (zapamiętane w localStorage). Każdy efekt wysyła też zdarzenie `norma:sound` (podgląd w testach e2e).
+// Przycisk z ikoną głośnika (prawy dół planszy) albo klawisz M wycisza / włącza (zapamiętane w localStorage). Każdy efekt wysyła też zdarzenie `norma:sound` (podgląd w testach e2e).
 import type { HostState } from '../../shared/protocol.ts';
 import { iconEl } from '../common/icons.ts';
 import { t } from '../../shared/teksty.ts';
@@ -31,27 +31,32 @@ function saveMuted(): void {
   try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch { /* prywatne okno – trudno */ }
 }
 
-// ------------------------------------------------------------------ podpowiedź „kliknij, aby włączyć”
-function makeHint(): HTMLElement {
-  const el = document.createElement('div');
+// ------------------------------------------------------------------ przycisk dźwięku (sama ikona)
+// Głośnik z falami = gra; przekreślony = cisza (wyciszony albo jeszcze przed pierwszym gestem). Klik przełącza.
+function makeHint(): HTMLButtonElement {
+  const el = document.createElement('button');
   el.id = 'soundHint';
+  el.type = 'button';
   Object.assign(el.style, {
     position: 'fixed', right: '339px', bottom: '12px', // prawy dół planszy, obok panelu bocznego (aside 320 px) – nie na komunikatach
-    // Pikselowa plakietka jak reszta ekranu: kwadratowe rogi, gruba ramka, twardy cień, font z pixel.css (gdy jest).
-    zIndex: '50', padding: '5px 12px', borderRadius: '0', border: '3px solid #000',
-    background: 'var(--panel, #140D06)', color: 'var(--ink, #F3E6C8)', font: 'bold 14px/1.3 var(--px-font, ui-monospace, Menlo, monospace)',
-    boxShadow: 'inset 0 0 0 2px var(--edge, #4a3318), 4px 4px 0 #000', pointerEvents: 'none',
+    // Pikselowy przycisk jak reszta ekranu: kwadratowe rogi, gruba ramka, twardy cień; ≥ 44 px pod palec / mysz.
+    zIndex: '50', width: '48px', height: '48px', padding: '0', display: 'grid', placeItems: 'center', borderRadius: '0', border: '3px solid #000',
+    background: 'var(--panel, #1F150B)', boxShadow: 'inset 0 0 0 2px var(--edge, #3A2A18), 4px 4px 0 #000', cursor: 'pointer',
   });
+  el.addEventListener('click', () => { toggleMute(); el.blur(); }); // blur: spacja / Enter nie przełączają przy klawiszach prowadzącego
   const mount = (): void => { document.body.append(el); };
   if (document.body) mount(); else window.addEventListener('DOMContentLoaded', mount, { once: true });
   return el;
 }
 function updateHint(): void {
-  const msg = !ctx ? t('ekran.dzwiek.wlacz') : muted ? t('ekran.dzwiek.wyciszony') : '';
-  const ico = iconEl('wycisz');
-  Object.assign(ico.style, { width: '16px', height: '16px' }); // 16×16 w skali 1:1 – ostre piksele przy foncie 14 px
-  if (msg) hint.replaceChildren(ico, ` ${msg}`); else hint.replaceChildren();
-  hint.style.display = msg ? 'block' : 'none';
+  const on = ctx !== null && !muted;
+  const ico = iconEl(on ? 'glosnik' : 'wycisz');
+  Object.assign(ico.style, { width: '32px', height: '32px' }); // 16×16 w skali 2 – ostre piksele
+  hint.replaceChildren(ico);
+  const label = on ? t('ekran.dzwiek.wycisz') : t('ekran.dzwiek.wlacz');
+  hint.title = label;
+  hint.setAttribute('aria-label', label);
+  hint.dataset.on = on ? '1' : '0';
 }
 updateHint();
 
@@ -76,8 +81,9 @@ function unlock(): void {
   syncMusic();
 }
 function onGesture(e: Event): void {
-  // M jako pierwszy klawisz obsługuje toggleMute() (włącza dźwięk zamiast od razu go wyciszać).
+  // M jako pierwszy klawisz i klik w przycisk dźwięku obsługuje toggleMute() (włącza dźwięk zamiast od razu go wyciszać).
   if (e instanceof KeyboardEvent && e.key.toLowerCase() === 'm') return;
+  if (e.target instanceof Element && e.target.closest('#soundHint')) return;
   unlock();
 }
 window.addEventListener('pointerdown', onGesture, true);

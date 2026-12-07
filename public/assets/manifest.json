@@ -339,6 +339,13 @@
         8
       ]
     },
+    "icon.glosnik": {
+      "file": "icons/glosnik.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
     "icon.gwiazda": {
       "file": "icons/gwiazda.png",
       "anchor": [

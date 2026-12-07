@@ -53,7 +53,7 @@
     "resetPytanie": "Zresetować grę i wyrzucić wszystkich graczy?"
   },
   "dzwiek": {
-    "wlacz": "kliknij, aby włączyć dźwięk",
-    "wyciszony": "dźwięk wyłączony (M)"
+    "wlacz": "Włącz dźwięk (M)",
+    "wycisz": "Wycisz (M)"
   }
 }
