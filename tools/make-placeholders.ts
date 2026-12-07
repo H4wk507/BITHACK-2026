@@ -567,10 +567,10 @@ const UI_ICONS: Record<string, string[]> = {
     '......SSSS......', '....SSHHSSSS....', '..SSSSHSSSSSSS..', '..ISSSSSSSSSSW..', '..IIISSSSSSWWW..', '..IIIIISSWWWWW..', '..IIIIIIWWWWWW..',
     '..IIHIIIWWWWWW..', '..IHIIIIWWWWWW..', '..IIIIIIWWWWWW..', '..IIIIIIWWWWWW..', '....IIIIWWWW....', '......IIWW......',
   ],
-  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): stalowy grot łukiem, trzonek po skosie, spod szpica lecą iskry
-    '................', '......SSHHSSS...', '....SSsssssssS..', '...GG....sssGsS.', '...........lssS.', '..........w.ssS.',
-    '.........l..ssS.', '........w....sS.', '.......l.....sS.', '......w......sS.', '.....l.......SY.', '....w.......GS..',
-    '...l........G..A', '..w.............', '.D............H.', '..........Y.A...',
+  kilof: [ // ⛏ (ulepszenie kopalni, plakietka wydobycia): krępy, grot-półksiężyc w prawym górnym rogu przebity grubym trzonkiem, iskry spod szpica
+    '................', '................', '................', '....GGGSSS.D....', '...GGGssssHH....', '........sssH....',
+    '........DsssS...', '.......Dw.ssS...', '......Dl...sS...', '.....Dw....sG...', '....Dl.....GG..A', '...Dw......GG...',
+    '..Dl.......G..Y.', '.Dw.............', '.l..........H...', '.............Y..',
   ],
   pogoda_mroz: [ // ❄ / 🥶 (karta pogody: mróz)
     '', '',

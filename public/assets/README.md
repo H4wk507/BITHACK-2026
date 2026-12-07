@@ -94,7 +94,7 @@ Rysujcie z konturem (`#140D06`): ikony stoją i na ciemnym tle, i na papierze (`
 | `muzyka` | dwie nuty | 🎵 🎶 |
 | `ok` | zielony „ptaszek” | ✓ ✔ ✅ |
 | `radio` | drewniane radio retro z zaokrągloną górą i złotą skalą (komunikaty radia) | 📻 |
-| `kilof` | stalowy kilof z iskrami spod szpica (zasady, plakietka nad elfem w minigierce, ulepszenie kopalni) | ⛏ |
+| `kilof` | krępy stalowy kilof z grotem-półksiężycem i iskrami (zasady, plakietka nad elfem w minigierce, ulepszenie kopalni) | ⛏ |
 | `wycisz` | głośnik z czerwonym X | 🔇 |
 | `glosnik` | głośnik z falami dźwięku (dźwięk włączony) | 🔊 |
 | `gwiazda` | czteroramienny złoty błysk z białym środkiem (zasady, korona zwycięzcy) | ⭐ ★ |
