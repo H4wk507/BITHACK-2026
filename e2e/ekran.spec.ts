@@ -100,13 +100,14 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
     { id: 9005, text: 'Brawo! Norma wyrobiona w 80%', tone: 'good' },
   ];
 
-  // Poczekalnia: duży panel fazy na środku – mieści się tylko najnowszy komunikat, pod panelem.
+  // Poczekalnia: zasady w małym okienku w rogu (decyzja 2026-12-07-poczekalnia-plansza-na-zywo) – mieszczą się
+  // 3 najnowsze komunikaty, jak w trakcie dnia, i żaden nie wchodzi na okienko.
   extra = five;
-  await expect(liveToasts(page)).toHaveCount(1);
-  await expect(liveToasts(page)).toContainText('Norma wyrobiona');
+  await expect(liveToasts(page)).toHaveCount(3);
+  await expect(liveToasts(page).last()).toContainText('Norma wyrobiona');
   await expect(page.locator('#center')).toBeVisible();
   await page.waitForTimeout(600);
-  expect(overlaps(await box(liveToasts(page)), await box(page.locator('#center'))), 'komunikat na panelu fazy').toBe(false);
+  for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, await box(page.locator('#center'))), 'komunikat na panelu fazy').toBe(false);
   await shot(page, testInfo, 'ekran-komunikaty-poczekalnia');
   extra = [];
   await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 3000 });
@@ -496,10 +497,10 @@ async function hostWithInjected(page: Page, errors: string[]): Promise<Inject> {
     const server = ws.connectToServer();
     server.onMessage((m) => {
       if (typeof m !== 'string') { ws.send(m); return; }
-      const msg = JSON.parse(m) as { t?: string; state?: { hud?: Hud; panel?: Panel | null } };
+      const msg = JSON.parse(m) as { t?: string; state?: { hud?: Hud; panel?: Panel | null; lobby?: null } };
       if (msg.t === 'state' && msg.state) {
         if (inject.hud) msg.state.hud = inject.hud;
-        if (inject.panel !== undefined) msg.state.panel = inject.panel;
+        if (inject.panel !== undefined) { msg.state.panel = inject.panel; msg.state.lobby = null; } // panel innej fazy: bez układu poczekalni
         ws.send(JSON.stringify(msg));
       } else ws.send(m);
     });
@@ -1833,5 +1834,87 @@ test('ruch ciągły: TV rysuje elfa płynnie między polami (fx/fy z serwera) i 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
   await phone.close();
+  await admin(request, { cmd: 'reset' });
+});
+
+test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, Lud z imionami, wolne miejsca, START, zasady w rogu', async ({ page, browser, request }, testInfo) => {
+  // Decyzja: docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md
+  const since = Date.now();
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  await admin(request, { cmd: 'add_bot' }); // był już przed otwarciem ekranu – nie jest „nowy”
+  collectErrors(page, 'ekran', errors);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+  await expect(page.locator('#hSub')).toHaveText('rozgrzewka: chodźcie po mapie');
+
+  // Jeden elf: trzy wolne miejsca, START jeszcze niedostępny, Lud pusty.
+  const rows = page.locator('#players .p');
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('#players .free')).toHaveCount(3);
+  await expect(page.locator('#elvesCount')).toHaveText('1/4');
+  await expect(rows.first()).not.toHaveClass(/\bnew\b/);
+  await expect(page.locator('#start')).toBeVisible();
+  await expect(page.locator('#start')).not.toHaveClass(/\bready\b/);
+  await expect(page.locator('#startHint')).toHaveText('Potrzeba co najmniej 2 elfów (teraz: 1).');
+  await expect(page.locator('#lud')).toHaveText('nikt jeszcze nie ogląda');
+
+  // Drugi elf dołącza przy otwartym ekranie: wyróżniony na liście, ogłoszony w radiu, START gotowy.
+  await admin(request, { cmd: 'add_bot' });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(1)).toHaveClass(/\bnew\b/);
+  await expect(rows.nth(1).locator('.s')).toHaveText('NOWY!');
+  await expect(rows.nth(1).locator('canvas.av')).toBeVisible(); // avatar: sprite elfa w kolorze gracza
+  const bot2 = (await adminState(request)).game.players[1];
+  await expect(liveToasts(page).last()).toContainText(`${bot2?.nick ?? '?'} wchodzi do gry!`);
+  await expect(page.locator('#start')).toHaveClass(/\bready\b/);
+  await expect(page.locator('#startHint')).toHaveText('Naciśnij S, żeby zacząć.');
+
+  // Osoba z Ludu dołącza telefonem: imię na liście Ludu (wyróżnione) i komunikat radia.
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
+  const phone = await ctx.newPage();
+  await phone.goto('/join');
+  await phone.fill('#nick', 'Staś');
+  await phone.locator('#colors button:not([disabled])').first().click(); // pierwsze kolory zajęły boty
+  await phone.locator('#goLud').click();
+  await expect(page.locator('#ludCount')).toHaveText('1');
+  await expect(page.locator('#lud .new')).toHaveText('+ Staś');
+  await expect(liveToasts(page).last()).toContainText('Staś dołącza do Ludu');
+
+  // Zasady w małym okienku w prawym górnym rogu: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
+  const center = page.locator('#center');
+  await expect(center).toHaveClass(/\bcorner\b/);
+  await expect(center.locator('h2')).toHaveText('JAK GRAĆ');
+  await expect(center.locator('.line')).toHaveCount(3);
+  await expect(center.locator('.line .px-ico')).toHaveCount(3); // każda zasada z ikoną, bez surowych [[id]]
+  await expect(center).not.toContainText('[[');
+  const cb = await box(center), stage = await box(page.locator('#stage'));
+  expect(cb.width, 'okienko zasad wąskie').toBeLessThan(stage.width / 2);
+  expect(cb.x + cb.width / 2, 'okienko zasad po prawej').toBeGreaterThan(stage.x + stage.width / 2);
+  await page.waitForTimeout(600); // koniec wjazdu komunikatów
+  for (const hb of await Promise.all((await page.locator('#hud > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
+  for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, cb), 'komunikat na zasadach').toBe(false);
+  // Oba ogłoszenia widoczne naraz (panel w rogu nie zabiera miejsca pod HUD-em).
+  await expect(liveToasts(page).filter({ hasText: 'wchodzi do gry!' }).last()).toBeVisible();
+  await expect(liveToasts(page).filter({ hasText: 'Staś dołącza do Ludu' })).toBeVisible();
+  await shot(page, testInfo, 'ekran-poczekalnia-na-zywo');
+
+  // Po kilku sekundach wyróżnienie znika (lista nie „krzyczy” bez końca).
+  await expect(rows.nth(1)).not.toHaveClass(/\bnew\b/, { timeout: 12_000 });
+  await expect(page.locator('#lud .new')).toHaveCount(0);
+
+  // Start: zasady znikają z rogu, START i wolne miejsca też, Lud zostaje na liście.
+  await admin(request, { cmd: 'start' });
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await expect(page.locator('#start')).toBeHidden();
+  await expect(page.locator('#players .free')).toHaveCount(0);
+  await expect(center).not.toHaveClass(/\bcorner\b/);
+  await expect(page.locator('#lud')).toHaveText('Staś');
+  await shot(page, testInfo, 'ekran-pasek-boczny-dzien');
+
+  await ctx.close();
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  expect(await serverErrors(request, since), 'błędy w logu serwera').toEqual([]);
   await admin(request, { cmd: 'reset' });
 });

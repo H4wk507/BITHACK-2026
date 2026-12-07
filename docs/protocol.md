@@ -36,7 +36,7 @@ Ekran gry: `hello` z `role: 'host'` (spoza tego komputera także `key`), `host_c
 | `t` od serwera | Kiedy | Zawartość |
 |---|---|---|
 | `world` | połączenie, start partii, zmiana mapy | `map`, `maxElves`, `seed` |
-| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
+| `state` | 20×/s | `phase`, `hud`, `panel`, `players` (bez punktów; `x`/`y` = pole, `fx`/`fy` = pozycja ciągła, liczba całkowita = środek pola), `spectators`, `lud?` (Lud z imionami: `id`, `nick`, `connected`), `lobby?` (tylko poczekalnia: `maxElves`, `canStart`, `startHint`; inaczej `null`), `overlays`, `dynamicTiles`, `toasts`, `weatherFx` (`none` · `snow` · `frost` · `blizzard` · `thaw`), `stats` |
 | `qr` | zmiana adresu | `url`, `svg`, `lanUrl`, `tunnel` |
 | `problem(s)` | ostrzeżenia i błędy | panel debug |
 | `snap` | `GET /debug/snapshot` | ekran gry odsyła `shot` |

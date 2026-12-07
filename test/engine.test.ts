@@ -6,6 +6,7 @@ import { BALANCE } from '../src/server/game/balance.ts';
 import { MINE_MINIGAMES } from '../src/server/game/ids.ts';
 import { simulate } from '../tools/sim.ts';
 import { setup, standNextTo } from './helpers.ts';
+import { t } from '../src/shared/teksty.ts';
 
 test('lobby: minimum elfów, kolory, Lud, blokada elfów w trakcie partii', () => {
   const { g } = setup(1);
@@ -250,7 +251,7 @@ test('powrót do lobby i nowa partia czyszczą stan poprzedniej (runda, pola, ko
   assert.equal(g.round, 0);
   assert.equal(g.matchId, null);
   assert.equal(g.isDynamicBlocked(5, 5), false);
-  assert.equal(g.hostState({ conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 }).hud.subtitle, 'czekamy na graczy');
+  assert.equal(g.hostState({ conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 }).hud.subtitle, t('fazy.lobby.podtytul')); // podtytuł poczekalni (faza lobby)
   g.start();
   g.blockTile(6, 6, 'zaspa');
   g.skip(); g.skip(); g.skip();

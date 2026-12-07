@@ -752,7 +752,8 @@ export class Game {
       badge: p.minigame ? icon('kilof') : null, progress: p.progress, lastActionAt: p.lastActionAt, lastBumpAt: p.lastBumpAt,
     }));
     return {
-      phase: this.phaseView(), hud, panel, players, spectators: this.spectators().length, overlays,
+      phase: this.phaseView(), hud, panel, players, spectators: this.spectators().length,
+      lud: this.spectators().map((p) => ({ id: p.id, nick: p.nick, connected: p.connected })), lobby: ph.lobby?.(this) ?? null, overlays,
       dynamicTiles: [...this.dynamic].map(([k, sprite]) => { const [x, y] = k.split(',').map(Number) as [number, number]; return [x, y, sprite]; }),
       toasts: this.toasts.filter((t) => t.until > this.now()).map(({ id, text, tone }) => ({ id, text, tone })), weatherFx: this.modifiers.weatherFx, stats,
     };

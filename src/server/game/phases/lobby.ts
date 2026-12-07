@@ -1,8 +1,23 @@
 // LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
-// Panel na TV: zasady w 3 zdaniach (GAME.md), licznik elfów i Ludu. Listy graczy tu nie ma: pokazuje ją pasek boczny TV,
-// a niski panel nie zasłania planszy w trakcie rozgrzewki.
+// Na TV (decyzja: docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md) plansza zostaje widoczna:
+//  - panel = małe okienko „JAK GRAĆ” w rogu (3 zasady z GAME.md), nie zasłania rozgrzewki,
+//  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami i przycisk START (`lobby` w HostState),
+//  - każde dołączenie ogłasza komunikat radia (elf albo Lud).
+import type { Game } from '../game.ts';
 import { t, tl } from '../../../shared/teksty.ts';
 import type { PhaseDef } from '../types.ts';
+
+/** Komunikat radia przy dołączeniu – tylko w poczekalni (w trakcie partii elf nie dołączy, a Lud wchodzi po cichu). */
+const watched = new WeakSet<Game>();
+function announceJoins(g: Game): void {
+  if (watched.has(g)) return;
+  watched.add(g);
+  g.bus.on('join', (e) => {
+    if (g.phase.id !== 'lobby') return;
+    if (e.role === 'elf') g.toast(t('fazy.lobby.komunikatElf', { nick: e.nick }), 'good');
+    else g.toast(t('fazy.lobby.komunikatLud', { nick: e.nick }));
+  });
+}
 
 export const lobby: PhaseDef = {
   id: 'lobby',
@@ -11,20 +26,18 @@ export const lobby: PhaseDef = {
   allowAction: false,
   durationMs: () => null,
   next: () => 'dzien',
+  enter: announceJoins,
   phone: (g, p) => g.defaultDpad(p, t('fazy.lobby.telefon')),
-  panel(g) {
+  hud(g) {
+    announceJoins(g); // pierwsza poczekalnia gry nie przechodzi przez enter
+    return { subtitle: t('fazy.lobby.podtytul'), meters: [] };
+  },
+  panel: () => ({ title: t('fazy.lobby.jakGrac'), lines: tl('fazy.lobby.zasady'), rows: [], footer: '' }),
+  lobby(g) {
+    announceJoins(g);
     const n = g.elves().length;
-    const lud = g.spectators().length;
-    const can = n >= g.balance.lobbyMinElves;
-    return {
-      title: t('fazy.lobby.tytul'),
-      lines: [
-        ...tl('fazy.lobby.zasady'),
-        t('fazy.lobby.dolaczcie'),
-        can ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min: g.balance.lobbyMinElves, n }),
-      ],
-      rows: [],
-      footer: t('fazy.lobby.stopka', { n, max: g.maxElves(), lud }),
-    };
+    const min = g.balance.lobbyMinElves;
+    const canStart = n >= min;
+    return { maxElves: g.maxElves(), canStart, startHint: canStart ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min, n }) };
   },
 };

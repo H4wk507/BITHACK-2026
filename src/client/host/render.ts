@@ -106,6 +106,8 @@ export interface Renderer {
   /** Podmiana grafik (np. po zapisaniu PNG w LibreSprite – /podglad). */
   setAssets(a: Assets): void;
   setView(v: Partial<RenderView>): void;
+  /** Elfy wyróżnione ramką (np. świeżo dołączone w poczekalni). */
+  setHighlight(ids: ReadonlySet<string>): void;
   draw(now: number, state: HostState | null): void;
 }
 
@@ -177,6 +179,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   let groundKey = '';
   let worldKey = '';
   let L: Layout | null = null;
+  let highlight: ReadonlySet<string> = new Set();
   let dpr = 1;
   let debug = false;
   let last = performance.now();
@@ -516,6 +519,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
       blit(ctx, s, 0, 0, hex);
       ctx.restore();
     } else blit(ctx, s, cx + shake, cy0 - hop, hex);
+    if (highlight.has(p.id)) drawHighlight(cx, cy0 - hop, s, k, now);
     let top = cy0 - hop - (s ? s.anchor[1] : 24) * k;
     // Niesiona rzecz stoi na czapce (anchor przedmiotu = jego dolny róg, czapka zaczyna się 1 px pod górą sprite'a elfa),
     // wyśrodkowana nad elfem; nick idzie nad jej górną krawędź.
@@ -533,6 +537,23 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     labels.push({ kind: 'nick', str: p.nick, x: cx, y: ly, size: 6.5, dirs: NICK_DIRS, under: hex, alpha: ctx.globalAlpha,
       ...(p.badge ? { badge: { badge: p.badge, alpha: ctx.globalAlpha, ex, ey } } : {}) });
     ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Ramka wokół świeżo dołączonego elfa (poczekalnia): amber z czarnym obrysem, miga klatkami (amber / złoto).
+   * Same fillRect – bez alokacji w pętli rysowania.
+   */
+  function drawHighlight(cx: number, footY: number, s: Sprite | null, k: number, now: number): void {
+    const sw = (s ? s.w : 24) * k, sh = (s ? s.h : 24) * k, ax = (s ? s.anchor[0] : 12) * k, ay = (s ? s.anchor[1] : 22) * k;
+    const u = Math.max(1, Math.round(k)), pad = 2 * u, b = Math.max(2, Math.round(1.5 * k));
+    const x = Math.round(cx - ax - pad), y = Math.round(footY - ay - pad), w = Math.round(sw + 2 * pad), h = Math.round(sh + 2 * pad);
+    ctx.fillStyle = '#000';
+    ring(x - u, y - u, w + 2 * u, h + 2 * u, b + 2 * u);
+    ctx.fillStyle = Math.floor(now / 350) % 2 ? '#FFB000' : '#FFD34D';
+    ring(x, y, w, h, b);
+  }
+  function ring(x: number, y: number, w: number, h: number, b: number): void {
+    ctx.fillRect(x, y, w, b); ctx.fillRect(x, y + h - b, w, b); ctx.fillRect(x, y, b, h); ctx.fillRect(x + w - b, y, b, h);
   }
 
   // Plakietka nad głową ([[kilof]] = elf gra w minigierkę na telefonie, czyli NIE patrzy na TV): sam pikselowy kilof
@@ -793,6 +814,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
     setDebug(on) { debug = on; },
     setAssets(a) { assets = a; missing.clear(); roofs.clear(); groundKey = ''; },
     setView(v) { Object.assign(view, v); resize(); }, // też po zmianie rozmiaru canvasa przez stronę (nie tylko okna)
+    setHighlight(ids) { highlight = ids; },
     draw,
   };
 }

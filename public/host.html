@@ -65,22 +65,50 @@
   #logo .t { margin-right:-.08em; }
   .muted { color:var(--dim); font-size:16px; line-height:1.3; }
   .ok { color:var(--ok); font-size:16px; font-weight:bold; }
-  #qr { background:#FFF6E5; padding:8px; border:4px solid var(--k); box-shadow:inset 0 0 0 3px var(--amber), var(--shadow); }
+  /* Dołączanie: mały kod QR + instrukcja obok (poczekalnia „plansza na żywo”, docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md). */
+  .join { display:flex; gap:12px; align-items:center; }
+  .join .jt { display:flex; flex-direction:column; gap:4px; min-width:0; font-size:16px; line-height:1.25; }
+  .join .jt b { font:24px/1.05 var(--font-head); font-weight:400; letter-spacing:1px; }
+  #qr { flex:none; width:132px; background:#FFF6E5; padding:6px; border:4px solid var(--k); box-shadow:inset 0 0 0 3px var(--amber), var(--shadow); }
   #qr svg { display:block; width:100%; height:auto; shape-rendering:crispEdges; }
-  #url { font-size:18px; color:var(--amber); word-break:break-all; }
-  #players { display:flex; flex-direction:column; gap:8px; }
-  .p { display:flex; align-items:center; gap:10px; padding:6px 8px; background:var(--well); border:3px solid var(--k); box-shadow:inset 0 0 0 2px var(--edge), 3px 3px 0 #000; }
-  .p .sw { width:20px; height:20px; flex:none; border:3px solid var(--k); box-shadow:inset -3px -3px 0 rgba(0,0,0,.35), inset 3px 3px 0 rgba(255,255,255,.3); }
-  .p .n { flex:1; font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .p .s { font-size:14px; color:var(--dim); }
+  #url { font-size:16px; color:var(--amber); word-break:break-all; }
+  /* Nagłówki sekcji: ELFY 3/4, LUD 9. */
+  .sec { display:flex; justify-content:space-between; align-items:baseline; font:22px/1 var(--font-head); letter-spacing:1px; border-bottom:3px solid var(--edge); padding:4px 0 6px; }
+  .sec b { color:var(--amber); font-weight:400; }
+  #players { display:flex; flex-direction:column; gap:6px; }
+  .p { display:flex; align-items:center; gap:10px; height:52px; padding:0 10px 0 4px; background:var(--well); border:3px solid var(--k); box-shadow:inset 0 0 0 2px var(--edge), 3px 3px 0 #000; }
+  .p .av { flex:none; width:48px; height:48px; margin-top:-4px; }
+  .p .sw { width:20px; height:20px; flex:none; margin:0 14px; border:3px solid var(--k); box-shadow:inset -3px -3px 0 rgba(0,0,0,.35), inset 3px 3px 0 rgba(255,255,255,.3); }
+  .p .n { flex:1; font:24px/1 var(--font-head); letter-spacing:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .p .s { font-size:14px; color:var(--dim); white-space:nowrap; }
   .p.off { opacity:.45; }
+  /* Świeżo dołączony: amber ramka i „NOWY!” przez kilka sekund (to samo, co ramka na planszy). */
+  .p.new { background:#2e2008; box-shadow:inset 0 0 0 2px var(--amber), 3px 3px 0 #000; }
+  .p.enter, #lud .enter { animation:newIn .4s steps(4, end) both; }
+  .p.new .s { color:var(--amber); font-weight:bold; }
+  .free { display:flex; align-items:center; justify-content:center; height:52px; border:3px dashed var(--edge); color:var(--dim); font-size:16px; }
+  #lud { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px 8px; font-size:17px; font-weight:bold; }
+  #lud span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lud .new { color:var(--amber); }
+  #lud .off { opacity:.45; }
+  #lud .more, #lud .none { grid-column:1 / -1; color:var(--dim); font-weight:normal; }
+  @keyframes newIn { from { transform:translateX(24px); opacity:0; } to { transform:none; opacity:1; } }
+  /* START (tylko poczekalnia): zielony, gdy można zaczynać; inaczej przygaszony z informacją, ilu elfów brakuje. */
+  #start { display:none; align-items:center; gap:12px; padding:8px 12px; background:var(--well); border:3px solid var(--k); box-shadow:inset 0 0 0 3px var(--edge), var(--shadow); }
+  #start.on { display:flex; }
+  #start.ready { background:#11301a; box-shadow:inset 0 0 0 3px var(--ok), var(--shadow); }
+  #start kbd { width:34px; height:34px; font:28px/1 var(--font-head); }
+  #start b { display:block; font:26px/1 var(--font-head); font-weight:400; letter-spacing:1px; color:var(--dim); }
+  #start.ready b { color:var(--ink); }
+  #start span { font-size:15px; line-height:1.15; color:var(--dim); }
+  #start.ready span { color:#9fd89f; }
+  @media (prefers-reduced-motion: reduce) { .p.enter, #lud .enter { animation:none; } }
   #players.kickable .p { cursor:pointer; }
   #players.kickable .p:hover { box-shadow:inset 0 0 0 2px var(--red), 3px 3px 0 #000; }
   #kickAsk { position:fixed; z-index:50; width:260px; padding:8px 10px; display:flex; flex-direction:column; gap:8px; }
   #kickAsk .q { font-weight:bold; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #kickAsk .btns { display:flex; gap:8px; }
   #kickAsk .btns .px-btn { flex:1; }
-  #lud:not(:empty) { align-self:flex-start; color:var(--ink); background:var(--well); border:3px solid var(--k); box-shadow:3px 3px 0 #000; padding:2px 8px; font-weight:bold; }
   /* Skróty prowadzącego: siatka 2 kolumn, każdy skrót = kwadratowy klawisz + podpis w jednej linii (nie łamie się). */
   .keys { display:grid; grid-template-columns:repeat(2, minmax(0, max-content)); justify-content:space-between; gap:6px 10px; font-size:14px; line-height:1.2; }
   .keys .key { display:flex; align-items:center; gap:6px; white-space:nowrap; min-width:0; }
@@ -148,6 +176,12 @@
 
   /* ---------------------------------------------------------------- panel fazy (wieczór, werdykt, Wigilia) */
   #center { position:absolute; left:50%; top:54%; transform:translate(-50%, -50%); width:max-content; min-width:min(760px, 86%); max-width:92%; display:none; pointer-events:none; } /* rośnie do szerokości tabeli (Wigilia), nie wylewa jej poza ramkę */
+  /* Poczekalnia: panel z zasadami jako małe okienko w prawym górnym rogu – plansza z rozgrzewką zostaje widoczna. */
+  #center.corner { left:auto; right:var(--safe-x); top:var(--safe-y); transform:none; width:min(400px, 44%); min-width:0; }
+  #center.corner .box { padding:12px 16px; border-width:3px; box-shadow:var(--frame), var(--shadow); }
+  #center.corner h2 { font-size:22px; margin-bottom:8px; text-shadow:2px 2px 0 #000; }
+  #center.corner h2::after { display:none; }
+  #center.corner .line { font-size:17px; line-height:1.25; margin:6px 0; }
   #center .box { padding:22px 28px; border:4px solid var(--k); box-shadow:inset 0 0 0 4px var(--amber), inset 0 0 0 8px var(--panel), inset 0 0 0 10px var(--edge), 6px 6px 0 #000; }
   #center h2 { margin:0 0 12px; color:var(--amber); font-size:40px; line-height:1; letter-spacing:2px; text-shadow:3px 3px 0 #000; }
   #center h2::after { content:''; display:block; height:4px; margin-top:8px; background:repeating-linear-gradient(90deg, var(--amber) 0 12px, transparent 12px 16px); }
@@ -225,13 +259,21 @@
   </div>
   <aside>
     <h1 class="px-title" id="logo"><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i><span class="t" data-t="ekran.pasekBoczny.logo">NORMA</span><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i></h1>
-    <div class="muted" data-t="ekran.pasekBoczny.zeskanuj">Zeskanuj kod telefonem</div>
-    <div id="qr"></div>
-    <div id="url">…</div>
+    <div class="join">
+      <div id="qr"></div>
+      <div class="jt">
+        <b data-t="ekran.pasekBoczny.dolacz">Dołącz telefonem</b>
+        <span data-t="ekran.pasekBoczny.dolaczJak">Zeskanuj kod, wpisz nick, wybierz kolor.</span>
+        <div id="url">…</div>
+      </div>
+    </div>
     <div id="net" class="muted"></div>
     <div id="lan" class="muted"></div>
+    <div class="sec"><span data-t="ekran.pasekBoczny.elfy">ELFY</span><b id="elvesCount"></b></div>
     <div id="players"></div>
-    <div id="lud" class="muted"></div>
+    <div class="sec" id="ludHead"><span data-t="ekran.pasekBoczny.lud">LUD</span><b id="ludCount"></b></div>
+    <div id="lud"></div>
+    <div id="start"><kbd>S</kbd><div><b data-t="ekran.pasekBoczny.start">START</b><span id="startHint"></span></div></div>
     <div class="muted keys" id="keys">
       <div class="key wide"><kbd>S</kbd><span data-t="ekran.klawisze.start">start / nowa partia</span></div>
       <div class="key"><kbd>P</kbd><span data-t="ekran.klawisze.pauza">pauza</span></div>

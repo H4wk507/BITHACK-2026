@@ -8,7 +8,7 @@ import { iconEl, setIconText } from '../common/icons.ts';
 import { applyTexts } from '../common/teksty.ts';
 import { t, T } from '../../shared/teksty.ts';
 import type { IconId } from '../../shared/icons.ts';
-import { loadAssets } from './assets.ts';
+import { loadAssets, type Assets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
 import { buildMeter, buildTable, layoutMarks, panelTable, type PanelTable } from './widgets.ts';
 import * as sound from './sound.ts';
@@ -32,6 +32,7 @@ let state: HostState | null = null;
 let stateAt = 0;
 let problems: Problem[] = [];
 let renderer: Renderer | null = null;
+let assets: Assets | null = null;
 let pendingMap: HostServerMessage & { t: 'world' } | null = null;
 let showDebug = false;
 const sigs = { hud: '', panel: '', side: '', toasts: '' };
@@ -44,7 +45,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); renderHud(state.hud, state); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncKick(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -192,9 +193,11 @@ function layoutToasts(): void {
   for (const el of live) el.classList.remove('over');
   const center = $('center');
   // Przy panelu fazy na środku liczy się miejsce pod panelem: komunikat zostaje szeroki i niski (bez schodków).
-  hugBoard(center.style.display === 'block' ? [] : live, live);
+  // Panel w rogu (poczekalnia) stoi nad planszą po prawej – komunikaty układają się jak bez panelu.
+  const mid = center.style.display === 'block' && !center.classList.contains('corner');
+  hugBoard(mid ? [] : live, live);
   const box = $('toasts').getBoundingClientRect();
-  const above = center.style.display === 'block' ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
+  const above = mid ? center.getBoundingClientRect().bottom : $('hud').getBoundingClientRect().bottom;
   let room = box.bottom - above - 12;
   let age = 0;
   for (let i = live.length - 1; i >= 0; i--) {
@@ -244,19 +247,80 @@ function renderQr(q: QrInfo): void {
   $('lan').textContent = q.tunnel === 'online' ? t('ekran.siec.lan', { url: q.lanUrl.replace(/^http:\/\//, '') }) : '';
 }
 
+// Kto dołączył przed chwilą: elf i osoba z Ludu są „nowi” przez NEW_MS od pojawienia się w stanie (ramka na planszy,
+// wyróżnienie na liście). Gracze obecni przy otwarciu ekranu nie są nowi. To tylko wygląd, więc liczy go ekran.
+const NEW_MS = 8000;
+const firstSeen = new Map<string, number>();
+let seenAny = false;
+/** Wjazd na listę (animacja) tylko przy pierwszym narysowaniu – lista przerysowuje się też przy zmianie pingu. */
+const entered = new Set<string>();
+const enterOnce = (id: string, fresh: boolean): string => { if (!fresh || entered.has(id)) return ''; entered.add(id); return ' enter'; };
+const isNew = (id: string, now: number): boolean => now - (firstSeen.get(id) ?? -Infinity) < NEW_MS;
+
+function trackNew(s: HostState): void {
+  const now = performance.now();
+  const ids = new Set([...s.players.map((p) => p.id), ...(s.lud ?? []).map((l) => l.id)]);
+  for (const id of firstSeen.keys()) if (!ids.has(id)) firstSeen.delete(id);
+  for (const id of ids) if (!firstSeen.has(id)) firstSeen.set(id, seenAny ? now : -Infinity);
+  seenAny = true;
+  renderer?.setHighlight(new Set(s.players.filter((p) => isNew(p.id, now)).map((p) => p.id)));
+}
+
+/** Sprite elfa w kolorze gracza (pierwsza klatka) jako avatar na liście; bez grafik – kwadracik koloru. */
+function avatar(hex: string): HTMLElement {
+  const sp = assets?.tinted('elf', hex);
+  if (!sp) { const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = hex; return sw; }
+  const c = document.createElement('canvas'); c.className = 'av'; c.width = sp.w; c.height = sp.h;
+  c.getContext('2d')?.drawImage(sp.img, 0, 0, sp.w, sp.h, 0, 0, sp.w, sp.h);
+  return c;
+}
+
+/** Najwięcej imion Ludu na liście (reszta jako „i jeszcze N”): pasek boczny ma też elfy i START. */
+const LUD_MAX = 12;
+
 function renderSide(s: HostState): void {
-  const sig = s.players.map((p) => `${p.id}${p.nick}${p.color}${p.connected}${p.rtt}`).join('|') + s.spectators;
+  const now = performance.now();
+  const lud = s.lud ?? [];
+  const lobby = s.lobby ?? null;
+  const sig = JSON.stringify([s.players.map((p) => [p.id, p.nick, p.color, p.connected, p.rtt, p.isBot, isNew(p.id, now)]),
+    lud.map((l) => [l.id, l.nick, l.connected, isNew(l.id, now)]), s.spectators, lobby, assets !== null]);
   if (sig === sigs.side) return;
   sigs.side = sig;
-  $('players').replaceChildren(...s.players.map((p) => {
-    const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}`; row.dataset.pid = p.id;
-    const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = COLORS[p.color].hex;
+  const rows = s.players.map((p) => {
+    const fresh = isNew(p.id, now);
+    const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}${fresh ? ' new' : ''}${enterOnce(p.id, fresh)}`; row.dataset.pid = p.id;
     const n = document.createElement('div'); n.className = 'n'; n.textContent = p.nick;
-    const st = document.createElement('div'); st.className = 's'; st.textContent = p.isBot ? t('ekran.gracze.bot') : p.connected ? t('ekran.gracze.ping', { rtt: p.rtt ?? '–' }) : t('ekran.gracze.rozlaczony');
-    row.append(sw, n, st);
+    const st = document.createElement('div'); st.className = 's';
+    st.textContent = fresh ? t('ekran.pasekBoczny.nowy') : p.isBot ? t('ekran.gracze.bot') : p.connected ? t('ekran.gracze.ping', { rtt: p.rtt ?? '–' }) : t('ekran.gracze.rozlaczony');
+    row.append(avatar(COLORS[p.color].hex), n, st);
     return row;
-  }));
-  $('lud').textContent = s.spectators ? t('ekran.gracze.lud', { n: s.spectators }) : '';
+  });
+  // Wolne miejsca tylko w poczekalni (w trakcie partii elf już nie dołączy).
+  const free = Array.from({ length: lobby ? Math.max(0, lobby.maxElves - s.players.length) : 0 }, () => {
+    const d = document.createElement('div'); d.className = 'free'; d.textContent = t('ekran.pasekBoczny.wolneMiejsce'); return d;
+  });
+  $('players').replaceChildren(...rows, ...free);
+  $('elvesCount').textContent = lobby ? `${s.players.length}/${lobby.maxElves}` : String(s.players.length);
+
+  const count = s.lud ? lud.length : s.spectators;
+  $('ludHead').style.display = lobby || count ? '' : 'none';
+  $('ludCount').textContent = String(count);
+  // Najnowsi na końcu listy; przy długiej liście zostają najnowsi, starsi idą do „i jeszcze N”.
+  const shown = lud.length > LUD_MAX ? lud.slice(-(LUD_MAX - 1)) : lud;
+  const names = shown.map((l) => {
+    const fresh = isNew(l.id, now);
+    const sp = document.createElement('span'); sp.className = (fresh ? 'new' : l.connected ? '' : 'off') + enterOnce(l.id, fresh);
+    sp.textContent = fresh ? t('ekran.pasekBoczny.ludNowy', { nick: l.nick }) : l.nick;
+    return sp;
+  });
+  const extra = lud.length - shown.length;
+  const more = (cls: string, text: string): HTMLElement => { const d = document.createElement('span'); d.className = cls; d.textContent = text; return d; };
+  $('lud').replaceChildren(...(extra > 0 ? [more('more', t('ekran.pasekBoczny.ludWiecej', { n: extra }))] : []), ...names,
+    ...(lobby && count === 0 ? [more('none', t('ekran.pasekBoczny.ludPusto'))] : []));
+
+  $('start').classList.toggle('on', lobby !== null);
+  $('start').classList.toggle('ready', lobby?.canStart === true);
+  $('startHint').textContent = lobby?.startHint ?? '';
 }
 
 // ------------------------------------------------------------------ wyrzucanie gracza z lobby (myszką)
@@ -357,8 +421,11 @@ function renderDebug(now: number): void {
 applyTexts();
 $('adminUrl').textContent = `${location.origin}/admin`;
 loadAssets((level, msg) => client.log(level, msg))
-  .then((assets) => {
-    renderer = createRenderer(canvas, assets, (level, msg) => client.log(level, msg));
+  .then((a) => {
+    assets = a;
+    sigs.side = ''; // avatary elfów na liście z grafik
+    if (state) renderSide(state);
+    renderer = createRenderer(canvas, a, (level, msg) => client.log(level, msg));
     if (pendingMap) { renderer.setWorld(pendingMap.map); pendingMap = null; }
     requestAnimationFrame(frame);
   })

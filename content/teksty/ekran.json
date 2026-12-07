@@ -1,5 +1,5 @@
 {
-  "tytulKarty": "NORMA · ekran gry",
+  "tytulKarty": "NORMA",
   "hud": {
     "czas": "czas",
     "pauza": "PAUZA"
@@ -10,15 +10,24 @@
   },
   "pasekBoczny": {
     "logo": "NORMA",
-    "zeskanuj": "Zeskanuj kod telefonem",
+    "dolacz": "Dołącz telefonem",
+    "dolaczJak": "Zeskanuj kod, wpisz nick, wybierz kolor.",
+    "elfy": "ELFY",
+    "lud": "LUD",
+    "wolneMiejsce": "+ wolne miejsce",
+    "nowy": "NOWY!",
+    "ludNowy": "+ {nick}",
+    "ludWiecej": "i jeszcze {n}",
+    "ludPusto": "nikt jeszcze nie ogląda",
+    "start": "START",
     "panelAdmina": "Panel admina:",
     "muzyka": "Muzyka"
   },
   "siec": {
     "tunel": {
-      "online": "ONLINE: działa z dowolnej sieci, także z danych komórkowych",
-      "starting": "Uruchamiam tunel… na razie tylko ta sama sieć Wi-Fi",
-      "error": "Tunel nie działa: tylko ta sama sieć Wi-Fi (szczegóły: klawisz D)",
+      "online": "ONLINE",
+      "starting": "Uruchamiam tunel...",
+      "error": "Tunel nie działa: tylko ta sama sieć Wi-Fi (szczegóły: kliknij D)",
       "off": "Tylko ta sama sieć Wi-Fi (tunel wyłączony)"
     },
     "lan": "W tej samej sieci szybciej: {url}"
@@ -26,8 +35,7 @@
   "gracze": {
     "bot": "bot",
     "ping": "{rtt} ms",
-    "rozlaczony": "rozłączony",
-    "lud": "Lud: {n}"
+    "rozlaczony": "rozłączony"
   },
   "wyrzucanie": {
     "pytanie": "Wyrzucić {nick}?",
