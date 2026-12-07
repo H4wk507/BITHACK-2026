@@ -3,6 +3,10 @@
   "hud": {
     "pauza": "PAUZA"
   },
+  "zasady": {
+    "przycisk": "JAK GRAĆ",
+    "podpowiedz": "pokaż / schowaj zasady"
+  },
   "polaczenie": {
     "brak": "Brak połączenia z serwerem, łączę ponownie…",
     "wymagaKlucza": "Ekran gry wymaga klucza: dopisz ?key=… z konsoli serwera"

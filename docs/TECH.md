@@ -116,7 +116,7 @@ opcjonalnie `minigameDone`, `tick(g, obj, dtMs)` (w fazach z akcją), `overlay(g
 | Dzień, Wieczór, Werdykt, Wigilia | `phases/*.ts` |
 | Cel dnia z kreskami NORMA i PONAD NORMĘ | `phases/dzien.ts` → `hud()` (`marks: [{at: plan}, {at: górna}]`), ocena w `phases/wieczor.ts` |
 | Ciepło, stos, kupka, ulepszenia, pogoda | `GameVars` w `vars.ts` |
-| Worek, wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |
+| Schowane prezenty (`sack`), wykopany węgiel, głos | `PlayerVars` w `vars.ts` (punkty = `p.score`) |
 | Minigierki lampy / szyb / wagonik / skała | `client/phone/minigames/*.ts` |
 | Losowa mapa | `map.ts` → `generateMap(seed, fallback)`, generator w `mapgen.ts` |
 | Pogoda, utrudnienia | `src/server/game/weather.ts`, `src/server/game/hazards.ts` (obszar `pogoda`), wpięte w `phases/dzien.ts` → `enter` |

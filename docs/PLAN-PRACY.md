@@ -69,11 +69,11 @@ pikselowy interfejs (`public/assets/ui/pixel.css`) i pikselowe ikony zamiast emo
 
 | ID | Obszar | Pliki | Zadanie | Gotowe, gdy | Zależy | Czas | Stan |
 |---|---|---|---|---|---|---|---|
-| F1 | faza-dzien | `phases/dzien.ts` | 90 s; `enter`: dzień++, stos = 0, komunikat; `hud`: pasek celu z kreskami NORMA i PONAD NORMĘ (dawniej PLAN i ULEPSZENIE) + ciepło; `phoneInfo`: „niesiesz · worek · cel”; `exit`: rzeczy z rąk przepadają | test: koniec dnia czyści ręce | R1–R4, S1–S5 | 1 h | gotowe |
+| F1 | faza-dzien | `phases/dzien.ts` | 90 s; `enter`: dzień++, stos = 0, komunikat; `hud`: pasek celu z kreskami NORMA i PONAD NORMĘ (dawniej PLAN i ULEPSZENIE) + ciepło; `phoneInfo`: „niesiesz · twoje prezenty · cel”; `exit`: rzeczy z rąk przepadają | test: koniec dnia czyści ręce | R1–R4, S1–S5 | 1 h | gotowe |
 | F2 | faza-dzien | `phases/dzien.ts` | cel dnia: norma i „ponad normę” (górna kreska) z `goals` × `goalScale`; kolejka ulepszeń; dzień 4: Premia | test dla 2, 3 i 4 elfów | F1 | 45 min | gotowe |
 | F3 | faza-wieczor | `phases/wieczor.ts` | ocena dnia (poniżej normy → `wigilia` z porażką, ponad normę → ulepszenie); głosowanie elfów (`choice`: wszyscy + NIKOGO, koniec przed czasem, gdy wszyscy zagłosują); `panel`: wynik dnia, „głosy x/n” | test: porażka, ulepszenie, głosy | F2 | 1 h | gotowe |
-| F4 | faza-werdykt | `phases/werdykt.ts` | większość wszystkich podłączonych elfów; wydany traci worek; zły głos −1; `panel` + karta na telefonie | test: większość, brak większości, kara | F3 | 45 min | gotowe |
-| F5 | faza-wigilia | `phases/wigilia.ts` | Przodownik +5 (remisy), Premia +2, ranking z ujawnieniem worków; wariant „Lista niegrzecznych”; ankieta (z `koniec.ts`) | test: remis Przodownika, porażka | F3 | 1 h | gotowe |
+| F4 | faza-werdykt | `phases/werdykt.ts` | większość wszystkich podłączonych elfów; wydany traci schowane prezenty; zły głos −1; `panel` + karta na telefonie | test: większość, brak większości, kara | F3 | 45 min | gotowe |
+| F5 | faza-wigilia | `phases/wigilia.ts` | Przodownik +5 (remisy), Premia +2, ranking z ujawnieniem schowanych prezentów; wariant „Lista niegrzecznych”; ankieta (z `koniec.ts`) | test: remis Przodownika, porażka | F3 | 1 h | gotowe |
 | F6 | faza-lobby | `phases/lobby.ts` | panel z 3 zdaniami zasad z `GAME.md`, licznik elfów i widzów | widać na TV | – | 15 min | gotowe |
 
 ### M · Minigierki na telefonie (C)
@@ -95,7 +95,7 @@ Szablon: `src/client/phone/minigames/_template.ts`, rejestr: `minigames/index.ts
 |---|---|---|---|---|---|---|---|
 | E1 | ekran | `host.html`, `host/main.ts` | czytelność z 3 m: większe liczby celu, wyraźne kreski NORMA / PONAD NORMĘ, kolor paska ciepła wg wartości | test na rzutniku | F1 | 45 min | gotowe |
 | E2 | ekran | `host/render.ts` | kilof nad kopiącym większy i animowany (widać, kto nie patrzy na TV) | widać z daleka | S2 | 30 min | gotowe |
-| E3 | ekran | `host/main.ts`, `host.html` | panele wieczoru, werdyktu i Wigilii: tabela z kolumnami (worek, Przodownik, Premia, razem) | jury rozumie bez komentarza | F3–F5 | 1 h | gotowe |
+| E3 | ekran | `host/main.ts`, `host.html` | panele wieczoru, werdyktu i Wigilii: tabela z kolumnami (prezenty, Przodownik, Premia, razem) | jury rozumie bez komentarza | F3–F5 | 1 h | gotowe |
 | E4 | ekran | `host/main.ts` | komunikaty radia: większe, ikona typu, wjazd z boku | czytelne | – | 30 min | gotowe |
 | G0 | grafika | `public/assets/`, `tools/make-placeholders.ts` | sprite'y zastępcze dla `stos` i `zaspa` (+ wpisy w `manifest.json` z `label`) | smoke: wszystkie pliki istnieją | – | 30 min | gotowe |
 

@@ -76,15 +76,15 @@ test('dzień 4: kreska „PONAD NORMĘ” daje Premię (nagroda w nazwie miernik
   assert.equal(hud?.meters[0]?.label, 'CEL DNIA · ponad normę: Premia Mikołaja');
 });
 
-test('dzień: nagłówek telefonu – co niesiesz · worek · cel', () => {
+test('dzień: nagłówek telefonu – co niesiesz · twoje prezenty · cel', () => {
   const s = norma(2);
   s.phase('dzien');
   s.p(0).carry = 'gift';
   s.p(0).vars.sack = 3;
   s.g.vars.stack = 2;
   const ph = s.g.currentPhase();
-  assert.equal(ph.phoneInfo?.(s.g, s.p(0)), 'niesiesz: prezent · worek 3 · cel 2/8');
-  assert.equal(ph.phoneInfo?.(s.g, s.p(1)), 'puste ręce · worek 0 · cel 2/8');
+  assert.equal(ph.phoneInfo?.(s.g, s.p(0)), 'niesiesz: prezent · twoje prezenty 3 · cel 2/8');
+  assert.equal(ph.phoneInfo?.(s.g, s.p(1)), 'puste ręce · twoje prezenty 0 · cel 2/8');
 });
 
 test('dzień: koniec dnia (po czasie) czyści ręce, kupka zostaje', () => {

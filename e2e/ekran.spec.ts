@@ -845,10 +845,10 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   await admin(request, { cmd: 'reset' });
   const inject = await hostWithInjected(page, errors);
 
-  // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „worek · Złoty Kilof · Premia · razem”.
+  // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „prezenty · Złoty Kilof · Premia · razem”.
   inject.panel = {
     title: 'WIGILIA – WYNIKI',
-    lines: ['worek · Złoty Kilof · Premia · razem'],
+    lines: ['prezenty · Złoty Kilof · Premia · razem'],
     rows: [
       { label: '1. Bartek', value: '9 · +2 · +1 · 12 pkt', color: 'red' },
       { label: '2. Ala', value: '8 · – · +1 · 9 pkt', color: 'blue' },
@@ -873,7 +873,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
     expect(fit.tR, `tabela w ramce panelu przy ${vp.width}px`).toBeLessThanOrEqual(fit.boxR + 0.5);
     expect(fit.boxR, `panel na ekranie przy ${vp.width}px`).toBeLessThanOrEqual(fit.vw);
   }
-  await expect(table.locator('thead th.num')).toHaveText(['worek', 'Złoty Kilof', 'Premia', 'razem']);
+  await expect(table.locator('thead th.num')).toHaveText(['prezenty', 'Złoty Kilof', 'Premia', 'razem']);
   await expect(table.locator('tbody tr')).toHaveCount(4);
   for (const tr of await table.locator('tbody tr').all()) await expect(tr.locator('td')).toHaveCount(5);
   await expect(page.locator('#center .line')).toHaveText(['S = nowa partia']); // nagłówek kolumn nie jako zwykła linia, bez „Worki ujawnione!”
@@ -897,7 +897,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   // Werdykt: wiersze bez „ · ” – zwykły panel, bez tabeli.
   inject.panel = {
     title: 'WERDYKT · DZIEŃ 2/4',
-    lines: ['Wydany: Ala. Oddaje cały worek!'],
+    lines: ['Wydany: Ala. Oddaje wszystkie swoje prezenty!'],
     rows: [{ label: 'Głosy na wydanego', value: '3/3' }, { label: 'Celina', value: '−1 (zły głos)', color: 'green' }],
     footer: 'Głos na kogoś, kto dziś nic nie schował = kara.',
   };
@@ -1092,7 +1092,7 @@ test('napisy na planszy nie nachodzą na siebie; podpowiedź dźwięku nie pod k
           connected: true, isBot: false, rtt: null, carrySprite: null, badge: '[[kilof]]', progress: null, lastActionAt: 0, lastBumpAt: 0,
         }));
         msg.state.toasts = [
-          { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Mikołaj liczy worki', tone: 'info' },
+          { id: 9001, text: 'Radio Elfów: zaczyna padać śnieg, a Mikołaj liczy prezenty', tone: 'info' },
           { id: 9002, text: 'Uwaga! Lód na jeziorze pęka pod ciężarem norm', tone: 'warn' },
         ];
         ws.send(JSON.stringify(msg));
@@ -1303,6 +1303,31 @@ test('lobby: klik w gracza na liście = „Wyrzucić NICK? [TAK] [NIE]”; TAK w
   await expect(rows).toHaveCount(3);
   const ask = page.locator('#kickAsk');
   await expect(ask).toBeHidden();
+
+  // Okienko zawsze tuż pod klikniętym slotem (tej samej szerokości), niezależnie od miejsca kliknięcia w slocie.
+  const slotA = rows.filter({ hasText: a.nick });
+  const sa = await box(slotA);
+  const places: Box[] = [];
+  for (const pos of [{ x: 6, y: 6 }, { x: sa.width - 6, y: sa.height - 6 }, { x: sa.width / 2, y: sa.height / 2 }]) {
+    await slotA.click({ position: pos });
+    await expect(ask).toBeVisible();
+    places.push(await box(ask));
+    await ask.getByRole('button', { name: 'NIE' }).click();
+    await expect(ask).toBeHidden();
+  }
+  for (const pl of places) expect(pl, 'okienko w tym samym miejscu, gdziekolwiek kliknięto slot').toEqual(places[0]);
+  const p0 = places[0]!;
+  expect(Math.abs(p0.y - (sa.y + sa.height) - 8), 'okienko 8 px pod slotem').toBeLessThanOrEqual(1);
+  expect(Math.abs(p0.x - sa.x) + Math.abs(p0.width - sa.width), 'okienko równo ze slotem, tej samej szerokości').toBeLessThanOrEqual(1);
+  // Ostatni slot przy 720p: okienko mieści się na ekranie (pod slotem albo, gdy brak miejsca, tuż nad nim).
+  const slotC = rows.last(), sc = await box(slotC);
+  await slotC.click({ position: { x: 6, y: 6 } });
+  const pc = await box(ask);
+  expect(pc.y + pc.height, 'okienko na ekranie').toBeLessThanOrEqual((page.viewportSize()?.height ?? 720));
+  const under = Math.abs(pc.y - (sc.y + sc.height) - 8) <= 1, over = Math.abs(sc.y - (pc.y + pc.height) - 8) <= 1;
+  expect(under || over, 'okienko przy ostatnim slocie: tuż pod albo tuż nad nim').toBe(true);
+  expect(Math.abs(pc.x - sc.x), 'okienko równo ze slotem').toBeLessThanOrEqual(1);
+  await ask.getByRole('button', { name: 'NIE' }).click();
 
   // NIE: pytanie znika, gracz zostaje.
   await rows.filter({ hasText: a.nick }).click();
@@ -2090,16 +2115,31 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await expect(page.locator('#lud .new')).toHaveText('+ Staś');
   await expect(liveToasts(page).last()).toContainText('Staś dołącza do widzów');
 
-  // Zasady w małym okienku w prawym górnym rogu: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
+  // Zasady widać od razu (bez klikania) w okienku pod przyciskiem „JAK GRAĆ” w prawym górnym rogu planszy.
   const center = page.locator('#center');
+  const rulesBtn = page.locator('#rulesBtn');
+  await expect(rulesBtn).toBeVisible();
+  await expect(rulesBtn).toHaveText('JAK GRAĆ');
+  await expect(center, 'zasady widoczne od razu').toBeVisible();
+  await expect(rulesBtn).toHaveAttribute('aria-expanded', 'true');
+  const rb = await box(rulesBtn), st0 = await box(page.locator('#stage'));
+  expect(rb.x + rb.width / 2, 'przycisk po prawej').toBeGreaterThan(st0.x + st0.width / 2);
+  expect(rb.y - st0.y, 'przycisk u góry').toBeLessThan(st0.height * 0.1);
+  expect(rb.height, 'przycisk łatwy do kliknięcia').toBeGreaterThanOrEqual(44);
+  const arrow = (): Promise<string> => rulesBtn.evaluate((el) => getComputedStyle(el, '::after').transform);
+  expect(await arrow(), 'zasady widoczne: strzałka do góry').toBe('matrix(1, 0, 0, -1, 0, 0)');
   await expect(center).toHaveClass(/\bcorner\b/);
   await expect(center.locator('h2')).toHaveText('JAK GRAĆ');
   await expect(center.locator('.line')).toHaveCount(3);
   await expect(center.locator('.line .px-ico')).toHaveCount(3); // każda zasada z ikoną, bez surowych [[id]]
+  await expect(center.locator('.line').nth(1).locator('.px-ico--prezent'), 'podbieranie prezentów: ikona prezentu').toBeVisible();
+  await expect(center.locator('.px-ico--gwiazda'), 'bez gwiazdki w zasadach').toHaveCount(0);
   await expect(center).not.toContainText('[[');
   const cb = await box(center), stage = await box(page.locator('#stage'));
   expect(cb.width, 'okienko zasad wąskie').toBeLessThan(stage.width / 2);
   expect(cb.x + cb.width / 2, 'okienko zasad po prawej').toBeGreaterThan(stage.x + stage.width / 2);
+  expect(cb.y, 'okienko pod przyciskiem').toBeGreaterThanOrEqual(rb.y + rb.height);
+  expect(Math.abs(cb.x + cb.width - (rb.x + rb.width)), 'okienko równo z prawą krawędzią przycisku').toBeLessThanOrEqual(1);
   await page.waitForTimeout(600); // koniec wjazdu komunikatów
   for (const hb of await Promise.all((await page.locator('#hLeft > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
   for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, cb), 'komunikat na zasadach').toBe(false);
@@ -2107,6 +2147,16 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await expect(liveToasts(page).filter({ hasText: 'wchodzi do gry!' }).last()).toBeVisible();
   await expect(liveToasts(page).filter({ hasText: 'Staś dołącza do widzów' })).toBeVisible();
   await shot(page, testInfo, 'ekran-poczekalnia-na-zywo');
+  // Kliknięcie chowa zasady (strzałka V w dół), drugie znowu je pokazuje; fokus nie zostaje na przycisku (Enter startuje partię).
+  await rulesBtn.click();
+  await expect(center).toBeHidden();
+  await expect(rulesBtn).toHaveAttribute('aria-expanded', 'false');
+  expect(await arrow(), 'schowane: strzałka V w dół').toBe('none');
+  await expect(rulesBtn, 'po kliknięciu fokus nie zostaje na przycisku').not.toBeFocused();
+  await shot(page, testInfo, 'ekran-poczekalnia-zasady-zwiniete');
+  await rulesBtn.click();
+  await expect(center).toBeVisible();
+  await expect(rulesBtn).toHaveAttribute('aria-expanded', 'true');
 
   // Po kilku sekundach wyróżnienie znika (lista nie „krzyczy” bez końca).
   await expect(rows.nth(1)).not.toHaveClass(/\bnew\b/, { timeout: 12_000 });

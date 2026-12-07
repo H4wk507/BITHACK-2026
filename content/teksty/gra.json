@@ -37,7 +37,7 @@
     "mapaGeneratorZawiodl": "nie udało się wylosować mapy, zostaje obecna",
     "startZaMaloElfow": "potrzeba co najmniej {min} elfów",
     "dalejPartiaTrwa": "partia trwa (pomiń fazę w /admin)",
-    "wyrzucTylkoWLobby": "wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i worki)"
+    "wyrzucTylkoWLobby": "wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i schowane prezenty)"
   },
   "boty": {
     "imiona": ["Bot-Wasia", "Bot-Ola", "Bot-Kola", "Bot-Masza", "Bot-Fiedia", "Bot-Nina"],

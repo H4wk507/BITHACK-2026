@@ -21,9 +21,9 @@ albo ścieżki, do których gra nie dochodzi (np. `minigameDone` w fazie bez AKC
 
 **Ogólnie:**
 - **Testy stacji i faz są dobre.** Werdykt, Wigilia, kopalnia, zaspa, stos, domek (`dacza`), pakowalnia i pogoda sprawdzają to,
-  co widzi gracz: worki, punkty, podpisy AKCJI, nakładki na TV, zdarzenia. Mają udawany zegar i seed.
+  co widzi gracz: schowane prezenty, punkty, podpisy AKCJI, nakładki na TV, zdarzenia. Mają udawany zegar i seed.
 - **Rdzeń był testowany przypadkiem.** Błędy, które przechodziły niezauważone: TV nie widzi, co elf niesie; nowa partia
-  zostawia worki z poprzedniej; pauza zjada czas fazy; stacje „tykają” w nocy (ciepło spadałoby w werdykcie);
+  zostawia schowane prezenty z poprzedniej; pauza zjada czas fazy; stacje „tykają” w nocy (ciepło spadałoby w werdykcie);
   `exit()` fazy nie jest wołane; prędkość gry ignorowana przy minigierce; rozłączeni wyrzucani w trakcie partii;
   elf → widz zostaje na mapie; brak limitu elfów.
 - **Sieć była nietestowana.** Smoke sprawdza, że „nic nie wybuchło”, a nie kto dostaje jaką wiadomość. Przechodziło
@@ -89,10 +89,10 @@ pauza, rozłączenia, sieć), tego pilnują testy jednostkowe i `rdzen-hub.test.
   Test, który przechodzi przy zepsutym kodzie, daje fałszywe poczucie bezpieczeństwa.
 - **Dokładne wartości, nie nierówności.** `assert.equal(remaining, full)` zamiast `assert.ok(remaining <= fresh)`.
   Nierówności tylko tam, gdzie jest losowość, i wtedy z sensownym zakresem.
-- **Sprawdzaj to, co widzi gracz:** `phoneScreen()`, `hostState()`, punkty i worki, zdarzenia (`g.bus.on`).
+- **Sprawdzaj to, co widzi gracz:** `phoneScreen()`, `hostState()`, punkty i schowane prezenty, zdarzenia (`g.bus.on`).
   Nie prywatne pola.
 - **„Nie wybucha” to nie test zachowania.** Kontrakty i niezmienniki łapią crashe, ale nie powiedzą, że wydany elf
-  stracił worek.
+  stracił schowane prezenty.
 - **Uważaj na oczekiwanie 0.** Test, który oczekuje 0 (albo pustej listy), przechodzi też wtedy, gdy kod nic nie robi.
   Ustaw dane tak, żeby poprawny wynik był niezerowy.
 - **Czas tylko udawany:** zegar z `setup()` / `scenario()`. W teście sieci pętle huba idą na `mock.timers`.

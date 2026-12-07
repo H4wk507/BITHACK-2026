@@ -44,7 +44,7 @@ const client = createClient<HostServerMessage>({
   onMessage(msg) {
     switch (msg.t) {
       case 'world': if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
-      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); settings.sync(state); syncKick(state); sound.onState(state); break;
+      case 'state': state = msg.state; stateAt = performance.now(); trackNew(state); renderHud(state.hud, state); $('center').classList.toggle('corner', Boolean(state.lobby)); renderPanel(state.panel); syncRules(state); renderToasts(state.toasts); renderSide(state); syncRandomMap(state); settings.sync(state); syncKick(state); sound.onState(state); break;
       case 'qr': renderQr(msg.qr); break;
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
@@ -98,6 +98,24 @@ function tickClock(): void {
   $('hTimeBox').classList.toggle('hurry', ms !== null && ms < 10_000); // ostatnie 10 s: budzik dzwoni, czas miga
 }
 setInterval(tickClock, 200);
+
+// ------------------------------------------------------------------ zasady w poczekalni: przycisk „JAK GRAĆ”
+// Zasady widać od razu, pod przyciskiem w prawym górnym rogu; kliknięcie je chowa, drugie znowu pokazuje.
+let rulesOpen = true;
+function syncRules(s: HostState): void {
+  const btn = $('rulesBtn');
+  const corner = Boolean(s.lobby && s.panel);
+  btn.hidden = !corner;
+  btn.setAttribute('aria-expanded', String(rulesOpen));
+  const was = $('center').classList.contains('closed');
+  $('center').classList.toggle('closed', corner && !rulesOpen);
+  if (was !== $('center').classList.contains('closed')) layoutToasts();
+}
+$('rulesBtn').addEventListener('click', (e) => {
+  rulesOpen = !rulesOpen;
+  if (state) syncRules(state);
+  (e.currentTarget as HTMLElement).blur(); // Enter dalej startuje partię, a nie przełącza zasad
+});
 
 // ------------------------------------------------------------------ panel fazy i komunikaty
 function renderPanel(p: Panel | null): void {
@@ -314,7 +332,7 @@ function setupKick(): void {
   const no = document.createElement('button'); no.className = 'px-btn px-btn--sm'; no.dataset.k = 'no'; no.textContent = t('ekran.wyrzucanie.nie');
   const btns = document.createElement('div'); btns.className = 'btns'; btns.append(yes, no);
   kickAsk.append(kickQ, btns);
-  document.body.append(kickAsk); // okienko przy kursorze (na dole listy przy 720p by się nie zmieściło)
+  document.body.append(kickAsk); // okienko pod slotem gracza (poza panelem, żeby przy 720p nie ucięła go krawędź listy)
   yes.addEventListener('click', () => { if (kickPid) client.send({ t: 'host_cmd', cmd: 'kick', pid: kickPid }); hideKick(); });
   no.addEventListener('click', hideKick);
   $('players').addEventListener('click', (e) => {
@@ -325,10 +343,26 @@ function setupKick(): void {
     kickPid = p.id;
     kickQ.textContent = t('ekran.wyrzucanie.pytanie', { nick: p.nick });
     kickAsk.style.display = '';
-    const r = kickAsk.getBoundingClientRect();
-    kickAsk.style.left = `${Math.max(8, Math.min(e.clientX - r.width / 2, innerWidth - r.width - 8))}px`;
-    kickAsk.style.top = `${Math.max(8, Math.min(e.clientY + 12, innerHeight - r.height - 8))}px`;
+    placeKick();
   });
+  $('players').closest('aside')?.addEventListener('scroll', placeKick);
+  window.addEventListener('resize', placeKick);
+}
+
+/**
+ * Okienko „Wyrzucić?” zawsze w tym samym miejscu względem slotu gracza, a nie przy kursorze: tuż pod slotem,
+ * tej samej szerokości; gdy pod slotem brakuje miejsca (dolne sloty przy 720p) – tuż nad nim.
+ */
+function placeKick(): void {
+  if (!kickPid) return;
+  const slot = $('players').querySelector<HTMLElement>(`.p[data-pid="${CSS.escape(kickPid)}"]`);
+  if (!slot) { hideKick(); return; }
+  const s = slot.getBoundingClientRect(), GAP = 8;
+  kickAsk.style.width = `${s.width}px`;
+  kickAsk.style.left = `${s.left}px`;
+  const h = kickAsk.getBoundingClientRect().height;
+  const below = s.bottom + GAP;
+  kickAsk.style.top = `${below + h <= innerHeight - GAP ? below : Math.max(GAP, s.top - GAP - h)}px`;
 }
 
 function hideKick(): void { kickPid = null; kickAsk.style.display = 'none'; }
@@ -338,6 +372,7 @@ function syncKick(s: HostState): void {
   const lobby = s.phase.id === 'lobby';
   $('players').classList.toggle('kickable', lobby);
   if (kickPid && (!lobby || !s.players.some((p) => p.id === kickPid))) hideKick();
+  else placeKick(); // lista mogła się przebudować (ktoś dołączył) – okienko zostaje pod swoim slotem
 }
 setupKick();
 
