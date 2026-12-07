@@ -28,7 +28,7 @@
     "hud": {
       "podtytul": "DZIEŃ {dzien}/{dni}",
       "celDnia": "CEL DNIA",
-      "celDniaZNagroda": "CEL DNIA · górna kreska: {nagroda}",
+      "celDniaZNagroda": "CEL DNIA · ponad normę: {nagroda}",
       "nagrodaPremia": "Premia Mikołaja",
       "kreskaPlan": "PLAN",
       "kreskaPremia": "PREMIA",
@@ -46,16 +46,16 @@
     "panel": {
       "tytul": "WIECZÓR · DZIEŃ {dzien}/{dni}",
       "planNiewykonany": "PLAN NIEWYKONANY! Przegrywają wszyscy.",
-      "gornaKreskaUlepszenie": "Górna kreska! Ulepszenie: {ulepszenie}.",
-      "gornaKreskaPremia": "Górna kreska! Premia Mikołaja dla każdego elfa.",
-      "gornaKreska": "Górna kreska!",
+      "gornaKreskaUlepszenie": "Ponad normę! Ulepszenie: {ulepszenie}.",
+      "gornaKreskaPremia": "Ponad normę! Premia Mikołaja dla każdego elfa.",
+      "gornaKreska": "Ponad normę!",
       "planWykonany": "Plan wykonany.",
       "pogodaLosowa": "Pogoda na jutro: losowa (brak Ludu).",
       "pogodaKarta": "{nazwa}: {glosy|głos|głosy|głosów}",
       "pogodaLudWybiera": "Lud wybiera pogodę na jutro: {karty}",
       "wierszStos": "Stos",
       "wierszPlan": "Plan",
-      "wierszGornaKreska": "Górna kreska",
+      "wierszGornaKreska": "Ponad normę",
       "stopkaGlosy": "Głosy: {n}/{wszyscy}"
     },
     "telefon": {
