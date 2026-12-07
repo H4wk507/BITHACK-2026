@@ -74,7 +74,7 @@ pikselowy interfejs (`public/assets/ui/pixel.css`) i pikselowe ikony zamiast emo
 | F3 | faza-wieczor | `phases/wieczor.ts` | ocena dnia (poniżej normy → `wigilia` z porażką, ponad normę → ulepszenie); głosowanie elfów (`choice`: wszyscy + NIKOGO, koniec przed czasem, gdy wszyscy zagłosują); `panel`: wynik dnia, „głosy x/n” | test: porażka, ulepszenie, głosy | F2 | 1 h | gotowe |
 | F4 | faza-werdykt | `phases/werdykt.ts` | większość wszystkich podłączonych elfów; wydany traci worek; zły głos −1; `panel` + karta na telefonie | test: większość, brak większości, kara | F3 | 45 min | gotowe |
 | F5 | faza-wigilia | `phases/wigilia.ts` | Przodownik +5 (remisy), Premia +2, ranking z ujawnieniem worków; wariant „Lista niegrzecznych”; ankieta (z `koniec.ts`) | test: remis Przodownika, porażka | F3 | 1 h | gotowe |
-| F6 | faza-lobby | `phases/lobby.ts` | panel z 3 zdaniami zasad z `GAME.md`, licznik elfów i Ludu | widać na TV | – | 15 min | gotowe |
+| F6 | faza-lobby | `phases/lobby.ts` | panel z 3 zdaniami zasad z `GAME.md`, licznik elfów i widzów | widać na TV | – | 15 min | gotowe |
 
 ### M · Minigierki na telefonie (C)
 
@@ -118,13 +118,13 @@ Szablon: `src/client/phone/minigames/_template.ts`, rejestr: `minigames/index.ts
 | B1 | mapa | `src/server/game/mapgen.ts`, `map.ts` | generator: jezioro 2×3–3×4 (`_`), budynki 2×2 w strefach (kopalnia–kotłownia ≥ 6 pól, pakowalnia–stos ≥ 4, stos blisko środka), domki w rogach, drogi BFS, 6–10 przeszkód; `checkReachability`, ponawianie do 50 prób, potem mapa zapasowa | test: 200 seedów = 200 poprawnych map, < 20 ms każda | R5, R10 | 2 h | gotowe |
 | B2 | mapa | `src/server/hub.ts` [L], `phases/lobby.ts` | nowa mapa przy starcie partii (seed partii) | każda partia inna, ten sam seed = ta sama mapa | B1 | 30 min | gotowe |
 | B3 | pogoda | `src/server/game/weather.ts` | mróz / zamieć / odwilż (mnożniki z `balance`), losowanie 2 kart bez powtórki, zastosowanie na starcie dnia (`modifiers`, pęknięte pola lodu), `weatherFx` dla TV | test każdej pogody | R8, R10 | 1,5 h | gotowe |
-| B4 | faza-wieczor | `phases/wieczor.ts` | Lud: `ludPhone` z 2 kartami pogody, `choose` dla `role === 'lud'`; bez Ludu losowo; wynik w `nextWeather` | 3 telefony Ludu wybierają pogodę | B3, F3 | 45 min | gotowe |
+| B4 | faza-wieczor | `phases/wieczor.ts` | widzowie: `ludPhone` z 2 kartami pogody, `choose` dla `role === 'lud'`; bez widzów losowo; wynik w `nextWeather` | 3 telefony widzów wybierają pogodę | B3, F3 | 45 min | gotowe |
 | B5 | pogoda | `src/server/game/hazards.ts` | harmonogram utrudnień (0/1/2/2 na dzień, chwila 20–70 s): zaspa (`addObject`), awaria pakowalni, zawał kopalni, ślizgawica (`moved` + `slide`); komunikaty radia | test każdego utrudnienia | R7, R9, S3, S6 | 2 h | gotowe |
 | B6 | boty | `tools/sim.ts`, `balance.ts` | strojenie: norma wykonana w 50–75% partii, ok. 1–2 ulepszenia na partię | raport `npm run sim -- 200` w opisie PR | Q2, B3, B5 | 1 h | gotowe |
 | E5 | ekran | `host/render.ts`, `shared/protocol.ts` [L] | efekty pogody: mróz (szron na brzegach), zamieć (jest), odwilż (krople, pęknięcia); nowe `weatherFx: 'frost'` | widać różnicę dni | B3 | 1 h | gotowe |
 | G1 | grafika | `public/assets/` | sprite'y: stos (4 etapy), prezent na kupce, przerębel, ślizgawica, zepsuta pakowalnia, ulepszone budynki (piec, taśma, kilof), ikony pogody | smoke: wszystkie pliki istnieją | – | 2 h | gotowe |
 
-**Kamień milowy M2:** losowa mapa, pogoda wybierana przez Lud, utrudnienia. Playtest nr 2.
+**Kamień milowy M2:** losowa mapa, pogoda wybierana przez widzów, utrudnienia. Playtest nr 2.
 
 ---
 
@@ -145,7 +145,7 @@ Szablon: `src/client/phone/minigames/_template.ts`, rejestr: `minigames/index.ts
 | Kamień | Kryterium |
 |---|---|
 | **M1** | pełna partia NORMY na stałej mapie z 4 telefonami; `tools/verify.sh` zielony |
-| **M2** | losowa mapa, pogoda (Lud), utrudnienia; `npm run sim` stroi normę na 50–75% |
+| **M2** | losowa mapa, pogoda (widzowie), utrudnienia; `npm run sim` stroi normę na 50–75% |
 | **M3** | zamrożenie funkcji: tylko poprawki, grafiki, dźwięk, balans |
 | **Oddanie** | repo publiczne + prezentacja (formularz do 6.12.2026, 11:15) |
 

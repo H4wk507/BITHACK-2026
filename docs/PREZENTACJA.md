@@ -19,19 +19,19 @@ zgodność z tematem 10, potencjał rozwoju 5. Plan pod nie: najwięcej czasu na
 | 0:30–3:30 | **Demo na żywo** | prowadzący + 2–3 ochotników z jury + boty | patrz „Przebieg demo” niżej |
 | 3:30–4:30 | **Temat** | osoba od designu | „Wszystko ma swoją cenę”: tabela decyzji i kosztów (README, sekcja o temacie). Odwołanie do tego, co jury przed chwilą widziało: „kiedy kopałeś węgiel, X schował dwa prezenty”. |
 | 4:30–6:00 | **Technika** | osoba od rdzenia | serwer jako jedyne źródło prawdy (TS + zod), telefony przez QR i tunel bez instalacji, minigierki weryfikowane przez serwer, losowe mapy z seeda, boty + symulator balansu, testy (logika, smoke, e2e w przeglądarce) + CI + strażnik zasad. 1 slajd z diagramem: telefon → WebSocket → serwer → TV. |
-| 6:00–6:30 | **Co dalej** | dowolna osoba | to, czego nie zdążyliśmy (README, „Stan prac”, wiersze „w trakcie”), pomysły z `docs/DODATKI.md`, więcej graczy w Ludzie. |
+| 6:00–6:30 | **Co dalej** | dowolna osoba | to, czego nie zdążyliśmy (README, „Stan prac”, wiersze „w trakcie”), pomysły z `docs/DODATKI.md`, więcej widzów. |
 | 6:30–7:00 | **Bufor / pytania** | wszyscy | zapas na opóźnienia demo; jeśli zostanie czas – pytania. |
 
 ## Przebieg demo (3:00)
 
 1. **Dołączenie (0:30).** Ochotnicy skanują QR, wybierają nick i kolor. Pokazać: nic nie instalują, działa z ich sieci komórkowej (tunel).
-   Reszta sali może dołączyć jako **Lud**. Telefon najlepiej poziomo: joystick lewym kciukiem, AKCJA prawym. Brakujące miejsca elfów: boty z `/admin` (dodać ZANIM wejdą ochotnicy albo zaraz po).
+   Reszta sali może dołączyć jako **widzowie**. Telefon najlepiej poziomo: joystick lewym kciukiem, AKCJA prawym. Brakujące miejsca elfów: boty z `/admin` (dodać ZANIM wejdą ochotnicy albo zaraz po).
 2. **Dzień (1:30).** `S` = start. Komentować na bieżąco:
    - ktoś wchodzi do kopalni → minigierka na telefonie, **nad jego elfem kilof**: „teraz nie patrzy na TV”,
    - węgiel → kotłownia → prezenty z pakowalni → stos rośnie, pasek z kreskami PLAN i ULEPSZENIE,
    - zachęcić jednego ochotnika szeptem, żeby schował prezent do daczy, kiedy inni kopią.
    - Jeśli dzień jest za długi: `/admin` → pomiń fazę albo prędkość ×2.
-3. **Wieczór i werdykt (0:40).** Głosowanie na telefonach, TV pokazuje tylko, kto już głosował; Lud w tym czasie wybiera pogodę na jutro
+3. **Wieczór i werdykt (0:40).** Głosowanie na telefonach, TV pokazuje tylko, kto już głosował; widzowie w tym czasie wybierają pogodę na jutro
    (od dnia 2 widać ją na TV: szron, śnieżyca albo pękający lód, a radio ogłasza utrudnienia). Werdykt: większość → wydany traci worek,
    zły głos −1. To jest moment „aha” dla tematu.
 4. **Wigilia (0:20).** Jeśli czasu brak: z `/admin` pominąć fazy do końca i pokazać ekran wyniku z ujawnieniem worków i ankietę na telefonach.
@@ -70,7 +70,7 @@ Pliki w `docs/media/` (README już ma na nie odnośniki). Nagrywać na mapie z w
 | [x] | `docs/media/mapy.png` | 3–4 losowe mapy z różnych seedów obok siebie | slajd techniki |
 | [ ] | `docs/media/partia.mp4` | cała partia (plan B na pokaz) | lokalnie na laptopie + link w README |
 | [x] | `docs/media/wieczor.png` | TV wieczorem: wynik dnia, karty pogody, licznik głosów | slajd tematu, README |
-| [x] | `docs/media/telefon-glosowanie.png`, `telefon-pogoda.png` | telefon elfa („Kogo wydajesz?”) i Ludu (karty pogody) | slajd tematu, README |
+| [x] | `docs/media/telefon-glosowanie.png`, `telefon-pogoda.png` | telefon elfa („Kogo wydajesz?”) i widza (karty pogody) | slajd tematu, README |
 | [x] | `docs/media/minigierka-lampy.png`, `minigierka-szyb.png`, `minigierka-wagonik.png` | każda minigierka kopalni na telefonie | slajd, README |
 | [x] | `docs/media/telefon-krzyzak.png`, `telefon-poziomo.png`, `telefon-wigilia.png` | joystick w pionie i w poziomie, ankieta po Wigilii | slajd techniki, README |
 

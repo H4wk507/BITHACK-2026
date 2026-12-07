@@ -749,7 +749,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   // Wigilia (#102): nagłówek kolumn w liniach, wartości wierszy „worek · Złoty Kilof · Premia · razem”.
   inject.panel = {
     title: 'WIGILIA – WYNIKI',
-    lines: ['Worki ujawnione!', 'worek · Złoty Kilof · Premia · razem'],
+    lines: ['worek · Złoty Kilof · Premia · razem'],
     rows: [
       { label: '1. Bartek', value: '9 · +2 · +1 · 12 pkt', color: 'red' },
       { label: '2. Ala', value: '8 · – · +1 · 9 pkt', color: 'blue' },
@@ -777,7 +777,7 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
   await expect(table.locator('thead th.num')).toHaveText(['worek', 'Złoty Kilof', 'Premia', 'razem']);
   await expect(table.locator('tbody tr')).toHaveCount(4);
   for (const tr of await table.locator('tbody tr').all()) await expect(tr.locator('td')).toHaveCount(5);
-  await expect(page.locator('#center .line')).toHaveText(['Worki ujawnione!', 'S = nowa partia']); // nagłówek kolumn nie jako zwykła linia
+  await expect(page.locator('#center .line')).toHaveText(['S = nowa partia']); // nagłówek kolumn nie jako zwykła linia, bez „Worki ujawnione!”
 
   const rows = table.locator('tbody tr');
   const first = rows.first();
@@ -1923,7 +1923,7 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await phone.locator('#goLud').click();
   await expect(page.locator('#ludCount')).toHaveText('1');
   await expect(page.locator('#lud .new')).toHaveText('+ Staś');
-  await expect(liveToasts(page).last()).toContainText('Staś dołącza do Ludu');
+  await expect(liveToasts(page).last()).toContainText('Staś dołącza do widzów');
 
   // Zasady w małym okienku w prawym górnym rogu: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
   const center = page.locator('#center');

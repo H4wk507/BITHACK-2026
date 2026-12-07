@@ -18,10 +18,10 @@
     "nickPrzyklad": "np. Wasia",
     "kolor": "Kolor",
     "jakoElf": "DOŁĄCZ JAKO ELF",
-    "jakoLud": "DOŁĄCZ JAKO LUD (widz)",
+    "jakoLud": "DOŁĄCZ JAKO WIDZ",
     "licznikElfow": "Elfów: {n}/{max}",
-    "licznikElfowPartiaTrwa": "Elfów: {n}/{max} · partia trwa, możesz dołączyć jako Lud",
-    "brakMiejsc": "Wszystkie {max} miejsca elfów są zajęte. Dołącz jako Lud.",
+    "licznikElfowPartiaTrwa": "Elfów: {n}/{max} · partia trwa, możesz dołączyć jako widz",
+    "brakMiejsc": "Wszystkie {max} miejsca elfów są zajęte. Dołącz jako widz.",
     "brakPolaczenia": "Brak połączenia z serwerem, próbuję ponownie..."
   },
   "gra": {

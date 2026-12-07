@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scenario } from './helpers.ts';
+import { t } from '../src/shared/teksty.ts';
 import type { GameEvents } from '../src/server/game/events.ts';
 
 /** Gra po ostatnim dniu: elfowie z danym workiem (punkty) i wykopanym węglem, wynik ostatniego dnia. */
@@ -52,11 +53,12 @@ test('wigilia: tabela na TV – worek, Złoty Kilof, Premia, razem; posortowana'
   const panel = s.g.currentPhase().panel?.(s.g);
   assert.ok(panel);
   assert.ok(panel.lines.some((l) => /worek · Złoty Kilof · Premia.*razem/.test(l)));
+  assert.ok(!panel.lines.some((l) => /ujawnion/i.test(l)), 'bez napisu „Worki ujawnione!”');
   assert.equal(panel.rows.length, 2);
   assert.match(panel.rows[0]!.label, /1\. G1/);
   assert.equal(panel.rows[0]!.value, `9 · – · +${PREM} · ${9 + PREM} pkt`);
   assert.equal(panel.rows[1]!.value, `1 · +${PRZ} · +${PREM} · ${1 + PRZ + PREM} pkt`);
-  assert.match(panel.footer, /S = nowa partia/);
+  assert.match(panel.footer, /S lub Enter - nowa partia/);
 });
 
 test('wigilia: ranking w match_end posortowany, zdarzenie raz, S = lobby', () => {
@@ -81,7 +83,7 @@ test('wigilia: porażka = Lista niegrzecznych, bez bonusów, worki ujawnione', (
   assert.equal(s.ends[0]!.result, 'lista niegrzecznych');
   const panel = s.g.currentPhase().panel?.(s.g);
   assert.ok(panel);
-  assert.equal(panel.title, 'NORMA NIEWYKONANA – Lista niegrzecznych');
+  assert.equal(panel.title, t('fazy.wigilia.panel.porazkaTytul'), 'tytuł porażki z tekstów (NORMA NIEWYKONANA)');
   assert.deepEqual(panel.rows.map((r) => [r.label, r.value]), [['G0', '3 prezenty'], ['G1', '1 prezent']]);
   for (const v of ['3', '3', '3']) s.g.choose(s.tokens[0]!, v);
   const screen = s.g.phoneScreen(s.p(0)).body;

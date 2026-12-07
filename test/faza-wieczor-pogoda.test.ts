@@ -61,7 +61,7 @@ test('pogoda Ludu: telefon Ludu dostaje 2 różne karty pogody z opisem, elf dal
   assert.deepEqual(cardIds(s, 1), cardIds(s, 0), 'cały Lud widzi te same karty');
   const elf = s.g.phoneScreen(s.p(0)).body;
   assert.equal(elf.kind === 'choice' ? elf.title : '', 'Kogo wydajesz?');
-  assert.match(panelText(s), /Lud wybiera pogodę na jutro/);
+  assert.match(panelText(s), /Widzowie wybierają pogodę na jutro/);
 });
 
 test('pogoda Ludu: większość głosów → nextWeather → pogoda następnego dnia (by lud), licznik na TV', () => {
@@ -100,7 +100,7 @@ test('pogoda Ludu: remis = losowo spośród remisujących, powtarzalnie przy tym
 
 test('pogoda Ludu: bez Ludu nextWeather zostaje null, a dzień losuje pogodę bez powtórki (by los)', () => {
   const s = evening({ lud: 0 });
-  assert.match(panelText(s), /losowa \(brak Ludu\)/);
+  assert.match(panelText(s), /losowa \(brak widzów\)/);
   s.g.vars.weather = 'mroz';
   s.run(s.g.balance.eveningSec * 1000 + 100);
   assert.equal(s.g.vars.nextWeather, null);
