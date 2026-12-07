@@ -1,7 +1,7 @@
 # HUD ekranu gry: dzień i budzik po lewej, cel dnia z prezentem, pierścień ciepła
 
 Data: 2026-12-07
-Status: przyjęta
+Status: przyjęta; podpisy kresek celu zastąpione przez `2026-12-07-cel-dnia-medale.md`
 Autor: @jaqbp
 Dotyczy: `public/host.html` (HUD), `src/client/host/main.ts` (`renderHud`, `tickClock`), `src/client/host/widgets.ts`
 (`buildMeter`, `drawHeatRing`, `layoutMarks`), `content/teksty/fazy.json` (`fazy.dzien.hud.stanCelu`), ikony `budzik` i `prezent`

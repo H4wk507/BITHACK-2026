@@ -383,6 +383,13 @@
         8
       ]
     },
+    "icon.ptaszek": {
+      "file": "icons/ptaszek.png",
+      "anchor": [
+        8,
+        8
+      ]
+    },
     "icon.kokarda": {
       "file": "icons/kokarda.png",
       "anchor": [

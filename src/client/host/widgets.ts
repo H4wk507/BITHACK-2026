@@ -139,7 +139,7 @@ function buildGoal(m: HudMeter): HTMLElement {
     const top = marks.length > 1 && i === marks.length - 1;
     const st = hit ? (top ? ' gold' : ' hit') : '';
     const med = document.createElement('div'); med.className = `med${st}`; med.dataset['at'] = String(mk.at);
-    if (hit) med.append(iconEl(top ? 'gwiazda' : 'ok')); else med.textContent = String(mk.at);
+    if (hit) med.append(iconEl(top ? 'gwiazda' : 'ptaszek')); else med.textContent = String(mk.at);
     bar.append(med);
     const l = document.createElement('span'); l.className = `mlbl${st}`; appendIconText(l, mk.label);
     lbls.append(l);
