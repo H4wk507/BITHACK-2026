@@ -514,7 +514,7 @@ async function hostWithInjected(page: Page, errors: string[]): Promise<Inject> {
 const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
   subtitle: `DZIEŃ ${last ? 4 : 2}/4`,
   meters: [
-    { label: last ? 'CEL DNIA · górna kreska: Premia Mikołaja' : 'CEL DNIA · górna kreska: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
+    { label: last ? 'CEL DNIA · ponad normę: Premia Mikołaja' : 'CEL DNIA · ponad normę: Drugi wagonik', value: stack, max: 15, text: `${stack}/12`,
       marks: [{ at: 12, label: 'PLAN' }, { at: 15, label: last ? 'PREMIA' : 'ULEPSZENIE' }], tone: stack >= 12 ? 'good' : 'neutral' },
     { label: 'CIEPŁO', value: heat, max: 100, text: `${heat}/100`, marks: [], tone: heat > 0 ? 'warm' : 'cold' },
   ],
@@ -537,7 +537,7 @@ test('HUD czytelny z 3 m: duże liczby celu, podpisane kreski PLAN/ULEPSZENIE, k
   await expect(page.locator('#center')).toBeHidden();
   // Nagroda za górną kreskę w drugiej linii podpisu – w całości, nie ucięta.
   const sub = goal.locator('.name .sub');
-  await expect(sub).toHaveText('górna kreska: Drugi wagonik');
+  await expect(sub).toHaveText('ponad normę: Drugi wagonik');
   expect(await sub.evaluate((el) => el.scrollWidth <= el.clientWidth), 'podpis nagrody ucięty').toBe(true);
   const labels = goal.locator('.mark .mlbl');
   await expect(labels).toHaveText(['PLAN', 'ULEPSZENIE']);
@@ -799,8 +799,8 @@ test('panele wieczoru/werdyktu/Wigilii: tabela z kolumnami dla Wigilii, zwykłe 
 
   // Wieczór: liczby w wierszach, głosy w stopce – też zwykły panel.
   inject.panel = {
-    title: 'WIECZÓR · DZIEŃ 2/4', lines: ['Górna kreska! Ulepszenie: Drugi wagonik.'],
-    rows: [{ label: 'Stos', value: '15' }, { label: 'Plan', value: '12' }, { label: 'Górna kreska', value: '15' }], footer: 'Głosy: 1/3',
+    title: 'WIECZÓR · DZIEŃ 2/4', lines: ['Ponad normę! Ulepszenie: Drugi wagonik.'],
+    rows: [{ label: 'Stos', value: '15' }, { label: 'Plan', value: '12' }, { label: 'Ponad normę', value: '15' }], footer: 'Głosy: 1/3',
   };
   await expect(page.locator('#center .rank')).toHaveCount(3);
   await expect(table).toHaveCount(0);
@@ -1908,19 +1908,16 @@ test('poczekalnia „plansza na żywo”: dołączający na liście i w radiu, L
   await expect(page.locator('#lud .new')).toHaveText('+ Staś');
   await expect(liveToasts(page).last()).toContainText('Staś dołącza do Ludu');
 
-  // Zasady w okienku pod ramką POCZEKALNIA, tej samej szerokości: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
+  // Zasady w małym okienku w prawym górnym rogu: nie na środku planszy, nie na HUD-zie, nie pod komunikatami.
   const center = page.locator('#center');
   await expect(center).toHaveClass(/\bcorner\b/);
   await expect(center.locator('h2')).toHaveText('JAK GRAĆ');
   await expect(center.locator('.line')).toHaveCount(3);
   await expect(center.locator('.line .px-ico')).toHaveCount(3); // każda zasada z ikoną, bez surowych [[id]]
   await expect(center).not.toContainText('[[');
-  const cb = await box(center), stage = await box(page.locator('#stage')), pb = await box(page.locator('#hPhaseBox'));
+  const cb = await box(center), stage = await box(page.locator('#stage'));
   expect(cb.width, 'okienko zasad wąskie').toBeLessThan(stage.width / 2);
-  expect(Math.abs(cb.x - pb.x), 'okienko zasad równo z lewym brzegiem ramki POCZEKALNIA').toBeLessThanOrEqual(1);
-  expect(Math.abs(cb.width - pb.width), 'okienko zasad tej samej szerokości co ramka POCZEKALNIA').toBeLessThanOrEqual(1);
-  expect(cb.y, 'okienko zasad pod ramką POCZEKALNIA').toBeGreaterThan(pb.y + pb.height);
-  expect(cb.y - (pb.y + pb.height), 'tuż pod nią').toBeLessThanOrEqual(32);
+  expect(cb.x + cb.width / 2, 'okienko zasad po prawej').toBeGreaterThan(stage.x + stage.width / 2);
   await page.waitForTimeout(600); // koniec wjazdu komunikatów
   for (const hb of await Promise.all((await page.locator('#hud > .box:visible').all()).map(box))) expect(overlaps(cb, hb), 'zasady na ramce HUD-u').toBe(false);
   for (const tb of await Promise.all((await liveToasts(page).all()).map(box))) expect(overlaps(tb, cb), 'komunikat na zasadach').toBe(false);
