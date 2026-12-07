@@ -1,4 +1,4 @@
-// Elementy HUD-u i paneli ekranu gry czytelne z 3 m (E1, E3): pasek z kreskami i podpisami, kolor ciepła, tabela wyników.
+// Elementy HUD-u i paneli ekranu gry czytelne z 3 m (E1, E3): cel dnia z medalami progów, kolor ciepła, tabela wyników.
 // Tylko rysowanie tego, co przysłał serwer – bez zasad gry.
 import { COLORS } from '../../shared/constants.ts';
 import type { HudMeter, Panel } from '../../shared/screens.ts';
@@ -82,60 +82,113 @@ function buildHeatRing(m: HudMeter, ratio: number): HTMLElement {
   return box;
 }
 
-export function buildMeter(m: HudMeter): HTMLElement {
-  const ratio = m.max > 0 ? m.value / m.max : 0;
-  if (isHeat(m)) return buildHeatRing(m, ratio);
-  const box = document.createElement('div');
-  box.className = 'box meter';
+/** Pierwszy wiersz miernika: nazwa (i nagroda w drugiej linii) po lewej, duża liczba po prawej. */
+function buildLabel(m: HudMeter): HTMLElement {
   const lbl = document.createElement('div');
   lbl.className = 'lbl';
-  // „CEL DNIA · górna kreska: Drugi wagonik” → dwie linie obok dużej liczby (nic nie ucinamy w połowie zdania).
+  // „CEL DNIA · ponad normę: Drugi wagonik” → dwie linie obok dużej liczby (nic nie ucinamy w połowie zdania).
   const [head = '', ...rest] = m.label.split(SEP);
   const name = document.createElement('span'); name.className = 'name'; setIconText(name, head);
   if (rest.length) { const sub = document.createElement('span'); sub.className = 'sub'; setIconText(sub, rest.join(SEP)); name.append(sub); }
   const val = document.createElement('b'); val.className = 'val'; setIconText(val, m.text);
   lbl.append(name, val);
+  return lbl;
+}
+
+export function buildMeter(m: HudMeter): HTMLElement {
+  const ratio = m.max > 0 ? m.value / m.max : 0;
+  if (isHeat(m)) return buildHeatRing(m, ratio);
+  if (m.marks.length > 0) return buildGoal(m);
+  const box = document.createElement('div');
+  box.className = 'box meter';
   const track = document.createElement('div'); track.className = 'track';
   const fill = document.createElement('div'); fill.className = `fill ${m.tone}`; fill.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
   track.append(fill);
-  for (const mk of m.marks) {
-    const line = document.createElement('div');
-    line.className = `mark${m.value >= mk.at ? ' hit' : ''}`;
-    line.style.left = `${Math.max(0, Math.min(100, (mk.at / m.max) * 100))}%`;
-    const t = document.createElement('span'); t.className = 'mlbl';
-    if (m.value >= mk.at) t.append(iconEl('ok'), ' ');
-    appendIconText(t, mk.label);
-    line.append(t);
-    track.append(line);
-  }
-  box.append(lbl, track);
+  box.append(buildLabel(m), track);
+  return box;
+}
+
+// ------------------------------------------------------------------ HUD: cel dnia z medalami (decyzja: docs/decisions/design/2026-12-07-cel-dnia-medale.md)
+
+/**
+ * Cel z progami: pasek z klocków – jeden klocek = jeden prezent – pocięty progami na odcinki (do normy, ponad normę, nad górną kreską).
+ * Między odcinkami stoi medal progu: liczba, a po osiągnięciu ptaszek (ostatni próg: gwiazda). Podpisy progów pod medalami.
+ * Medal zajmuje miejsce między odcinkami (nie zasłania klocków), więc próg wypada dokładnie na granicy klocków.
+ */
+function buildGoal(m: HudMeter): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'box meter goal';
+  const marks = [...m.marks].sort((a, b) => a.at - b.at);
+  const total = Math.max(1, Math.round(m.max));
+  const lit = Math.max(0, Math.min(total, Math.floor(m.value)));
+  const bar = document.createElement('div'); bar.className = 'gbar'; bar.dataset['cells'] = String(total);
+  const lbls = document.createElement('div'); lbls.className = 'mlbls';
+  let from = 0;
+  const seg = (to: number, i: number): void => {
+    if (to <= from) return;
+    const s = document.createElement('div');
+    // Pierwszy odcinek w kolorze tonu (brąz → zielony po normie), dalsze złote; za ostatnim progiem – jaśniejsze złoto.
+    s.className = `seg ${i === 0 ? m.tone : i >= marks.length ? 'gold over' : 'gold'}`;
+    for (let k = from; k < to; k++) { const c = document.createElement('i'); c.className = k < lit ? 'cell on' : 'cell'; s.append(c); }
+    bar.append(s);
+    from = to;
+  };
+  marks.forEach((mk, i) => {
+    seg(Math.max(0, Math.min(total, Math.round(mk.at))), i);
+    const hit = mk.reached === true || m.value >= mk.at;
+    const top = marks.length > 1 && i === marks.length - 1;
+    const st = hit ? (top ? ' gold' : ' hit') : '';
+    const med = document.createElement('div'); med.className = `med${st}`; med.dataset['at'] = String(mk.at);
+    if (hit) med.append(iconEl(top ? 'gwiazda' : 'ok')); else med.textContent = String(mk.at);
+    bar.append(med);
+    const l = document.createElement('span'); l.className = `mlbl${st}`; appendIconText(l, mk.label);
+    lbls.append(l);
+  });
+  seg(total, marks.length);
+  box.append(buildLabel(m), bar, lbls);
   return box;
 }
 
 /**
- * Podpisy kresek nad paskiem: każdy kończy się równo na swojej kresce (NORMA i PONAD NORMĘ wyglądają tak samo);
- * tylko gdy wyszedłby za lewy brzeg paska, zaczyna się od kreski. Gdy dwa na siebie nachodzą, późniejszy schodzi pod pasek.
- * Mierzymy raz po zmianie HUD-u i przy resize.
+ * Rozkład paska celu w pikselach: wszystkie klocki tej samej, całkowitej szerokości (przegródki równo co prezent),
+ * pasek kończy się równo z liczbą celu po prawej. Resztę szerokości (mniej niż jeden klocek na prezent) dostają marginesy medali.
+ * Podpisy: każdy pod środkiem swojego medalu, nie wychodzi za pasek; gdy dwa by się stykały, wcześniejszy ustępuje w lewo.
+ * Liczymy raz po zmianie HUD-u i przy resize.
  */
 export function layoutMarks(root: HTMLElement): void {
-  for (const track of root.querySelectorAll<HTMLElement>('.track')) {
-    track.classList.remove('low-row');
-    const tb = track.getBoundingClientRect();
-    const labels = [...track.querySelectorAll<HTMLElement>('.mlbl')];
-    for (const l of labels) l.classList.remove('al', 'ar', 'low');
-    const placed: { l: HTMLElement; r: DOMRect }[] = [];
-    const GAP = 8; // najmniejszy odstęp między podpisami (z cieniem) – bliżej zlewają się w jeden napis
-    labels
-      .map((l) => ({ l, x: l.parentElement?.getBoundingClientRect().left ?? 0 }))
-      .sort((a, b) => a.x - b.x)
-      .forEach(({ l }) => {
-        l.classList.add('ar');
-        let r = l.getBoundingClientRect();
-        if (r.left < tb.left) { l.classList.replace('ar', 'al'); r = l.getBoundingClientRect(); }
-        const prev = placed[placed.length - 1];
-        if (prev && r.left < prev.r.right + GAP) { l.classList.add('low'); track.classList.add('low-row'); return; }
-        placed.push({ l, r });
-      });
+  for (const bar of root.querySelectorAll<HTMLElement>('.gbar')) {
+    const cells = Math.max(1, Number(bar.dataset['cells'] ?? 1));
+    const segs = [...bar.querySelectorAll<HTMLElement>('.seg')];
+    const meds = [...bar.querySelectorAll<HTMLElement>('.med')];
+    const sc = segs[0] ? getComputedStyle(segs[0]) : null;
+    const div = sc ? parseFloat(sc.columnGap) || 0 : 0; // przegródka między klockami
+    const bw = sc ? parseFloat(sc.borderLeftWidth) || 0 : 0;
+    bar.style.paddingLeft = '0px';
+    const W = bar.clientWidth;
+    const medW = meds[0]?.offsetWidth ?? 0;
+    const fixed = meds.length * medW + segs.reduce((a, s) => a + 2 * bw + Math.max(0, s.children.length - 1) * div, 0);
+    const cw = Math.max(2, Math.floor((W - fixed) / cells));
+    const spare = Math.max(0, W - fixed - cw * cells);
+    const lastIsMed = bar.lastElementChild?.classList.contains('med') ?? false;
+    const slots = meds.length * 2 - (lastIsMed ? 1 : 0);
+    const per = slots > 0 ? Math.floor(spare / slots) : 0;
+    bar.style.setProperty('--cw', `${cw}px`);
+    bar.style.setProperty('--mx', `${per}px`);
+    bar.style.paddingLeft = `${spare - per * slots}px`;
+
+    const lbls = bar.nextElementSibling;
+    if (!(lbls instanceof HTMLElement)) continue;
+    const labels = [...lbls.querySelectorAll<HTMLElement>('.mlbl')];
+    const br = bar.getBoundingClientRect();
+    const GAP = 12; // najmniejszy odstęp między podpisami – bliżej zlewają się w jeden napis
+    const w = labels.map((l) => l.offsetWidth);
+    const x = meds.map((md, i) => {
+      const r = md.getBoundingClientRect();
+      return Math.max(0, Math.min(W - (w[i] ?? 0), r.left + r.width / 2 - br.left - (w[i] ?? 0) / 2));
+    });
+    for (let i = x.length - 2; i >= 0; i--) x[i] = Math.min(x[i] ?? 0, (x[i + 1] ?? 0) - GAP - (w[i] ?? 0));
+    for (let i = 0; i < x.length; i++) x[i] = Math.max(i === 0 ? 0 : (x[i - 1] ?? 0) + (w[i - 1] ?? 0) + GAP, x[i] ?? 0);
+    labels.forEach((l, i) => { l.style.left = `${Math.round(x[i] ?? 0)}px`; });
   }
 }
 
