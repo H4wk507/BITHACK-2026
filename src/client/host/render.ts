@@ -8,6 +8,7 @@ import { splitIcons, type IconPart } from '../../shared/icons.ts';
 import type { Assets, Sprite } from './assets.ts';
 import { createWeatherFx } from './weatherfx.ts';
 import { frameAt, phaseOf } from './frames.ts';
+import { boardMotion } from './motion.ts';
 
 const TILE_W = 32;
 const HEADROOM = 70;     // miejsce nad planszą (piksele natywne) na wysokie budynki i nicki
@@ -151,7 +152,7 @@ export function createRenderer(canvas: HTMLCanvasElement, initialAssets: Assets,
   const frames: Record<string, number> = {}; // ostatnio narysowana klatka każdego animowanego sprite'a (testy e2e, /podglad)
   // prefers-reduced-motion: animacje sprite'ów (ozdoba) stoją na pierwszej klatce – jak cząstki pogody w weatherfx.ts.
   // Plakietka kopiącego elfa animuje się dalej: to sygnał w grze, nie ozdoba.
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = boardMotion; // system „ogranicz ruch” albo USTAWIENIA → animacje planszy wyłączone
   const ground = document.createElement('canvas');
   const gctx = ground.getContext('2d')!;
   const anim = new Map<string, Anim>();

@@ -332,6 +332,21 @@ test('hub: start partii z ekranu gry – TV dostaje mapę partii, telefony wibra
   assert.equal((await tv.next('error')).code, 'cmd', 'w trakcie partii „dalej” nie pomija fazy');
 }));
 
+test('hub: ekran gry w poczekalni zmienia długość dnia i dodaje bota; zła wartość = błąd na TV', withServer(async (s) => {
+  const tv = await s.host();
+  await tv.next('state');
+  tv.send({ t: 'host_cmd', cmd: 'set', setting: 'daySec', value: 120 });
+  tv.send({ t: 'host_cmd', cmd: 'add_bot' });
+  await s.tick(5); // komendy dochodzą asynchronicznie, stan idzie z taktem
+  await s.tick(5);
+  await tv.next('state', (m) => m.state.lobby?.settings.find((x) => x.id === 'daySec')?.value === 120 && m.state.players.length === 1);
+  assert.equal(s.game.balance.daySec, 120);
+  assert.equal(s.game.playersList()[0]?.isBot, true, 'przycisk dodaje bota');
+  tv.mark();
+  tv.send({ t: 'host_cmd', cmd: 'set', setting: 'days', value: 9 });
+  assert.equal((await tv.next('error')).msg, 'nie ma takiej wartości');
+}));
+
 test('hub: zaspa dodana w trakcie gry i powrót do lobby – TV dostaje aktualną mapę', withServer(async (s) => {
   await s.phone('tokenhub01', { nick: 'A', color: 'red' });
   await s.phone('tokenhub02', { nick: 'B', color: 'blue' });

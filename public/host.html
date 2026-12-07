@@ -113,12 +113,38 @@
   #start.ready b { color:var(--ink); }
   /* Pole „losowa mapa (test)” (tylko poczekalnia, decyzja 2026-12-07-mapa-wzorcowa-domyslnie): pikselowy kwadrat
      z ptaszkiem z ikon gry; klikalny cały wiersz (≥ 44 px). Domyślnie puste = mapa wzorcowa. */
-  #randomMapBox { display:none; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-size:16px; color:var(--dim); user-select:none; }
+  .chk { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; font-size:16px; color:var(--dim); user-select:none; }
+  #randomMapBox { display:none; }
   #randomMapBox.on { display:flex; }
-  #randomMapBox input { appearance:none; flex:none; width:28px; height:28px; margin:0; cursor:pointer; background:var(--well) center / 16px no-repeat; image-rendering:pixelated;
+  .chk input { appearance:none; flex:none; width:28px; height:28px; margin:0; cursor:pointer; background:var(--well) center / 16px no-repeat; image-rendering:pixelated;
     border:3px solid var(--k); box-shadow:inset 0 0 0 2px var(--edge), 2px 2px 0 #000; }
-  #randomMapBox input:checked { background-image:url('assets/icons/ok.png'); box-shadow:inset 0 0 0 2px var(--amber), 2px 2px 0 #000; }
-  #randomMapBox:has(input:checked) { color:var(--ink); }
+  .chk input:checked { background-image:url('assets/icons/ok.png'); box-shadow:inset 0 0 0 2px var(--amber), 2px 2px 0 #000; }
+  .chk:has(input:checked) { color:var(--ink); }
+  /* USTAWIENIA: zwijana sekcja na dole paska; nagłówek z zębatką jak nagłówki sekcji, „+” / „−” po prawej. */
+  #settings { margin-top:4px; padding-top:8px; border-top:4px solid var(--edge); }
+  #settings > summary { display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; list-style:none; user-select:none;
+    font:22px/1 var(--font-head); letter-spacing:1px; color:var(--ink); }
+  #settings > summary::-webkit-details-marker { display:none; }
+  #settings > summary::after { content:'+'; margin-left:auto; color:var(--amber); font-size:28px; }
+  #settings[open] > summary::after { content:'−'; }
+  #settings > summary .px-ico { width:32px; height:32px; }
+  #settings > summary:hover { color:var(--amber); }
+  .set-body { display:grid; gap:12px; padding:4px 0; }
+  /* Każda opcja to wiersz tej samej wysokości (44 px) i ten sam odstęp między wierszami: pola, przyciski, suwaki i wybory
+     z serwera stoją w jednej siatce (pojemniki #matchSettings i .vol nie tworzą własnych odstępów). */
+  .set-grp { display:grid; gap:4px; }
+  #matchSettings, .set-grp .vol { display:contents; }
+  .set-grp .chk, .set-grp .set-row, .set-grp .vol label { min-height:44px; margin:0; }
+  #setMatch { display:none; } #setMatch.on { display:grid; }
+  .set-h { font:14px/1 var(--font-head); letter-spacing:1px; color:var(--amber); padding-bottom:4px; }
+  .set-row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:16px; color:var(--dim); }
+  .seg { display:flex; gap:4px; }
+  .seg button, .set-btn { min-height:36px; padding:0 8px; font:16px/1 var(--font); font-weight:bold; color:var(--dim); cursor:pointer;
+    background:var(--well); border:3px solid var(--k); box-shadow:inset 0 0 0 2px var(--edge), 2px 2px 0 #000; }
+  .seg button { min-width:52px; }
+  .seg button.sel { color:var(--ink); background:#3a2410; box-shadow:inset 0 0 0 2px var(--amber), 2px 2px 0 #000; }
+  .seg button:hover, .set-btn:hover { color:var(--ink); }
+  #keys.off { display:none; }
   @media (prefers-reduced-motion: reduce) { .p.enter, #lud .enter { animation:none; } }
   #players.kickable .p { cursor:pointer; }
   #players.kickable .p:hover { box-shadow:inset 0 0 0 2px var(--red), 3px 3px 0 #000; }
@@ -135,7 +161,7 @@
   .admin-url { font-size:14px; line-height:1.3; }
   .admin-url #adminUrl { color:var(--ink); overflow-wrap:anywhere; }
   /* Głośność muzyki: ikona+napis | suwak (reszta szerokości) | procent (stała szerokość, cyfry tabelaryczne) – wszystko na jednej osi. */
-  .vol { margin-top:4px; padding-top:14px; border-top:4px solid var(--edge); }
+  .vol { display:grid; gap:10px; }
   .vol label { display:flex; align-items:center; gap:10px; font-size:16px; line-height:1; color:var(--dim); }
   .vol .nm { display:inline-flex; align-items:center; gap:6px; flex:none; }
   .vol .nm .px-ico { width:20px; height:20px; vertical-align:middle; }
@@ -315,7 +341,6 @@
     <div id="players"></div>
     <div class="sec" id="ludHead"><span data-t="ekran.pasekBoczny.lud">WIDZOWIE</span><b id="ludCount"></b></div>
     <div id="lud"></div>
-    <label id="randomMapBox"><input type="checkbox" id="randomMap"><span data-t="ekran.pasekBoczny.losowaMapa">losowa mapa (test)</span></label>
     <div class="muted keys" id="keys">
       <div class="key wide"><kbd>S</kbd><span data-t="ekran.klawisze.start">start / nowa partia (też Enter)</span></div>
       <div class="key"><kbd>P</kbd><span data-t="ekran.klawisze.pauza">pauza</span></div>
@@ -326,13 +351,37 @@
       <div class="key"><kbd>K</kbd><span data-t="ekran.klawisze.usunRozlaczonych">usuń rozłączonych</span></div>
     </div>
     <div class="muted admin-url"><span data-t="ekran.pasekBoczny.panelAdmina">Panel admina:</span> <span id="adminUrl">/admin</span></div>
-    <div class="muted vol">
-      <label>
-        <span class="nm"><i class="px-ico px-ico--muzyka" role="img" aria-label="muzyka"></i><span data-t="ekran.pasekBoczny.muzyka">Muzyka</span></span>
-        <input type="range" id="musicVolume" min="0" max="100" value="50">
-        <span id="musicVolumeVal" class="v">50%</span>
-      </label>
-    </div>
+    <!-- USTAWIENIA (decyzja: docs/decisions/design/2026-12-07-ustawienia-na-tv.md): zwijane; partia tylko w poczekalni (serwer),
+         ekran zapamiętany w przeglądarce TV (localStorage). -->
+    <details id="settings">
+      <summary><i class="px-ico px-ico--zebatka" role="img" aria-label="zębatka"></i><span data-t="ekran.ustawienia.tytul">USTAWIENIA</span></summary>
+      <div class="set-body">
+        <div class="set-grp" id="setMatch">
+          <div class="set-h" data-t="ekran.ustawienia.partia">PARTIA (w poczekalni)</div>
+          <label id="randomMapBox" class="chk"><input type="checkbox" id="randomMap"><span data-t="ekran.pasekBoczny.losowaMapa">losowa mapa (test)</span></label>
+          <div id="matchSettings"></div>
+          <div class="set-row"><span data-t="ekran.ustawienia.boty">boty</span><button type="button" id="addBot" class="set-btn" data-t="ekran.ustawienia.dodajBota">+ dodaj bota</button></div>
+        </div>
+        <div class="set-grp">
+          <div class="set-h" data-t="ekran.ustawienia.ekran">EKRAN</div>
+          <div class="muted vol">
+            <label>
+              <span class="nm"><i class="px-ico px-ico--muzyka" role="img" aria-label="muzyka"></i><span data-t="ekran.pasekBoczny.muzyka">Muzyka</span></span>
+              <input type="range" id="musicVolume" min="0" max="100" value="50">
+              <span id="musicVolumeVal" class="v">50%</span>
+            </label>
+            <label>
+              <span class="nm"><i class="px-ico px-ico--glosnik" role="img" aria-label="efekty"></i><span data-t="ekran.ustawienia.efekty">Efekty</span></span>
+              <input type="range" id="sfxVolume" min="0" max="100" value="100">
+              <span id="sfxVolumeVal" class="v">100%</span>
+            </label>
+          </div>
+          <label class="chk"><input type="checkbox" id="setAnim"><span data-t="ekran.ustawienia.animacje">animacje planszy (śnieg, migotanie)</span></label>
+          <label class="chk"><input type="checkbox" id="setKeys"><span data-t="ekran.ustawienia.legenda">legenda klawiszy</span></label>
+          <div class="set-row"><span data-t="ekran.ustawienia.pelnyEkran">pełny ekran</span><button type="button" id="setFull" class="set-btn" data-t="ekran.ustawienia.pelnyEkranPrzycisk">przełącz (F)</button></div>
+        </div>
+      </div>
+    </details>
   </aside>
 </div>
 <script type="module" src="build/host.js"></script>

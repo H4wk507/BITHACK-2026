@@ -593,6 +593,11 @@ const UI_ICONS: Record<string, string[]> = {
     '..RPPPPKPPPPPR..', '..RPPPPKPPPPPR..', '..RPPPPKKKPPPR..', '..RPPPPPPPPPPR..', '..RPPPPPPPPPPR..', '...RPPPPPPPPR...',
     '...rRPPPPPPRr...', '....rrRRRRrr....', '...GG......GG...',
   ],
+  zebatka: [ // ⚙ dwie zazębione zębatki: duża złota (lewy dół) i mała czerwona (prawa góra), jak kokardki (nagłówek USTAWIENIA w pasku bocznym)
+    '', '..........L.L...', '.........LLLRR..', '........LLL.RRr.', '.....YYY.L...r..', '..YY.YYYLRR.rrr.', '..YYYYYAARRrrr..',
+    '...YYYAAAAr.r...', '.YYYY...AAFF....', '.YYYA...AFFF....', '.YYAA...FFFF....', '...AAAAFFF......', '..AAAAFFFFF.....',
+    '..AA.FFF.FF.....', '.....FFF........',
+  ],
   kokarda: [ // 🎀 czerwona kokarda z otwartymi pętlami (dziurki = kontur) i złotym węzłem, na środku linii pod logo NORMA
     // i nagłówkami panelu; węzeł w wierszach 5–8 (linia przechodzi przez jego środek)
     '', '', '',

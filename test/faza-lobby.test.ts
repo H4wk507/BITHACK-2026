@@ -25,7 +25,9 @@ test('lobby: TV dostaje Lud z imionami, liczbę miejsc dla elfów i możliwość
   const s = g.hostState(stats);
   assert.deepEqual(s.lud?.map((l) => l.nick), ['Staś']);
   assert.equal(s.lud?.[0]?.connected, true);
-  assert.deepEqual(s.lobby, { maxElves: 4, canStart: true, startHint: 'Aby rozpocząć, kliknij S lub Enter.', randomMap: null }, 'bez generatora map: pole „losowa mapa” ukryte');
+  const { settings, ...lobby } = s.lobby ?? { settings: [] };
+  assert.deepEqual(lobby, { maxElves: 4, canStart: true, startHint: 'Aby rozpocząć, kliknij S lub Enter.', randomMap: null }, 'bez generatora map: pole „losowa mapa” ukryte');
+  assert.deepEqual(settings.map((x) => x.id), ['daySec', 'days'], 'ustawienia partii (test: rdzen-ustawienia)');
   assert.equal(s.players.length, 2, 'elfy osobno, bez Ludu');
 });
 
