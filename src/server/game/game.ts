@@ -3,6 +3,7 @@
 // Mechaniki gry NIE trafiają tutaj, tylko do stations/ i phases/ (obszary stacji i faz, AGENTS.md).
 import { COLORS, DIRS, NICK_MAX, type ColorId, type Dir, type Role } from '../../shared/constants.ts';
 import { icon } from '../../shared/icons.ts';
+import { t } from '../../shared/teksty.ts';
 import { BLOCKING_GROUND, type MapData, type MapObject } from '../../shared/map.ts';
 import type { Hud, ObjectOverlay, Panel, PhoneScreen, ScreenBody, Toast } from '../../shared/screens.ts';
 import type { HostState, PhaseView, PlayerView } from '../../shared/protocol.ts';
@@ -264,19 +265,19 @@ export class Game {
   /** Dołączenie albo zmiana profilu. Elf tylko w lobby; Lud zawsze. */
   setProfile(token: string, rawNick: string, color: ColorId, role: Role, isBot = false): ProfileResult {
     const nick = sanitizeNick(rawNick);
-    if (!nick) return { error: { code: 'nick', msg: `Wpisz nick (1–${NICK_MAX} znaków, bez emoji).` } };
+    if (!nick) return { error: { code: 'nick', msg: t('gra.dolaczanie.zlyNick', { max: NICK_MAX }) } };
     let p = this.players.get(token);
     const created = !p;
-    if (role === 'elf' && this.takenColors(token).includes(color)) return { error: { code: 'color_taken', msg: 'Ten kolor jest już zajęty.' } };
+    if (role === 'elf' && this.takenColors(token).includes(color)) return { error: { code: 'color_taken', msg: t('gra.dolaczanie.kolorZajety') } };
     if (created || p?.role !== role) {
       if (role === 'elf') {
-        if (this.phase.id !== 'lobby') return { error: { code: 'in_progress', msg: 'Partia trwa. Dołącz jako Lud albo poczekaj na następną.' } };
-        if (this.freeSlot() === null) return { error: { code: 'full', msg: 'Wszystkie miejsca elfów są zajęte. Dołącz jako Lud.' } };
+        if (this.phase.id !== 'lobby') return { error: { code: 'in_progress', msg: t('gra.dolaczanie.partiaTrwa') } };
+        if (this.freeSlot() === null) return { error: { code: 'full', msg: t('gra.dolaczanie.brakMiejscElfow') } };
       }
     }
     if (!p) {
       const fresh = this.newPlayer(token, nick, color, role, isBot);
-      if (!fresh) return { error: { code: 'no_space', msg: 'Brak miejsca na planszy.' } };
+      if (!fresh) return { error: { code: 'no_space', msg: t('gra.dolaczanie.brakMiejscaNaPlanszy') } };
       this.players.set(token, fresh);
       p = fresh;
     } else {
@@ -613,9 +614,9 @@ export class Game {
 
   /** Start partii z lobby. Zwraca null albo komunikat błędu. */
   start(): string | null {
-    if (this.phase.id !== 'lobby') return 'partia już trwa';
+    if (this.phase.id !== 'lobby') return t('gra.ekran.startPartiaJuzTrwa');
     const elves = this.elves();
-    if (elves.length < this.balance.lobbyMinElves) return `potrzeba co najmniej ${this.balance.lobbyMinElves} elfów`;
+    if (elves.length < this.balance.lobbyMinElves) return t('gra.ekran.startZaMaloElfow', { min: this.balance.lobbyMinElves });
     this.matchNo++;
     this.seed = this.fixedSeed !== null ? this.fixedSeed + this.matchNo - 1 : Math.floor(Math.random() * 1e9);
     this.rng = createRng(this.seed);
@@ -723,10 +724,10 @@ export class Game {
   phoneScreen(p: Player): PhoneScreen {
     const ph = this.currentPhase();
     let body: ScreenBody;
-    if (p.role === 'lud') body = ph.ludPhone?.(this, p) ?? { kind: 'card', title: ph.title, text: 'Jesteś w Ludzie. Patrz na ekran gry.' };
+    if (p.role === 'lud') body = ph.ludPhone?.(this, p) ?? { kind: 'card', title: ph.title, text: t('gra.telefon.kartaLudu') };
     else if (p.minigame) body = { kind: 'minigame', game: p.minigame.game, level: p.minigame.level, seed: p.minigame.seed, attempt: p.minigame.attempt };
     else body = ph.phone(this, p);
-    const info = ph.phoneInfo?.(this, p) ?? (p.role === 'lud' ? 'Lud' : `${p.carry ? `niesiesz: ${p.carry}` : 'puste ręce'} · punkty ${p.score}`);
+    const info = ph.phoneInfo?.(this, p) ?? (p.role === 'lud' ? t('gra.telefon.naglowekLud') : p.carry ? t('gra.telefon.naglowekNiesiesz', { co: p.carry, punkty: p.score }) : t('gra.telefon.naglowekPusteRece', { punkty: p.score }));
     return { header: { title: ph.title, info, remainingMs: this.phaseView().remainingMs, paused: this.paused, nick: p.nick, color: p.color }, body };
   }
 
@@ -737,7 +738,7 @@ export class Game {
 
   hostState(stats: HostState['stats']): HostState {
     const ph = this.currentPhase();
-    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? `dzień ${this.round}/${this.balance.days}` : 'czekamy na graczy', meters: [] };
+    const hud: Hud = ph.hud?.(this) ?? { subtitle: this.round ? t('gra.ekran.podtytulDzien', { dzien: this.round, dni: this.balance.days }) : t('gra.ekran.podtytulCzekamy'), meters: [] };
     const panel: Panel | null = ph.panel?.(this) ?? null;
     const overlays: ObjectOverlay[] = [];
     for (const o of this.map.objects) {

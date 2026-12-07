@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NORMA · ekran gry</title>
+<title data-t="ekran.tytulKarty">NORMA · ekran gry</title>
 <link rel="stylesheet" href="assets/ui/pixel.css">
 <style>
   /* Pikselowy wygląd (jak sprite'y, zasady: assets/ui/STYL.md): kwadratowe rogi, grube ramki 3–4 px, twarde cienie bez rozmycia. */
@@ -214,18 +214,18 @@
     <canvas id="c"></canvas>
     <div id="hud">
       <div class="box hbox" id="hPhaseBox"><div id="hPhase" class="r-val">…</div><div id="hSub" class="r-bar"></div></div>
-      <div class="box hbox" id="hTimeBox" style="display:none"><div id="hTime" class="r-val"></div><div class="cap r-bar">czas</div></div>
+      <div class="box hbox" id="hTimeBox" style="display:none"><div id="hTime" class="r-val"></div><div class="cap r-bar" data-t="ekran.hud.czas">czas</div></div>
       <div id="meters"></div>
     </div>
     <div id="center"><div class="box" id="centerBox"></div></div>
     <div id="toasts"></div>
-    <div id="pause"><i class="px-ico px-ico--pauza" role="img" aria-label="pauza"></i> PAUZA</div>
+    <div id="pause"><i class="px-ico px-ico--pauza" role="img" aria-label="pauza"></i> <span data-t="ekran.hud.pauza">PAUZA</span></div>
     <div id="banner"></div>
     <pre id="debug"></pre>
   </div>
   <aside>
-    <h1 class="px-title" id="logo"><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i><span class="t">NORMA</span><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i></h1>
-    <div class="muted">Zeskanuj kod telefonem</div>
+    <h1 class="px-title" id="logo"><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i><span class="t" data-t="ekran.pasekBoczny.logo">NORMA</span><i class="px-ico px-ico--gwiazdka-migot" role="img" aria-label="gwiazdka"></i></h1>
+    <div class="muted" data-t="ekran.pasekBoczny.zeskanuj">Zeskanuj kod telefonem</div>
     <div id="qr"></div>
     <div id="url">…</div>
     <div id="net" class="muted"></div>
@@ -233,18 +233,18 @@
     <div id="players"></div>
     <div id="lud" class="muted"></div>
     <div class="muted keys" id="keys">
-      <div class="key wide"><kbd>S</kbd><span>start / nowa partia</span></div>
-      <div class="key"><kbd>P</kbd><span>pauza</span></div>
-      <div class="key"><kbd>D</kbd><span>debug</span></div>
-      <div class="key"><kbd>F</kbd><span>pełny ekran</span></div>
-      <div class="key"><kbd>M</kbd><span>wycisz</span></div>
-      <div class="key"><kbd>R</kbd><span>reset</span></div>
-      <div class="key"><kbd>K</kbd><span>usuń rozłączonych</span></div>
+      <div class="key wide"><kbd>S</kbd><span data-t="ekran.klawisze.start">start / nowa partia</span></div>
+      <div class="key"><kbd>P</kbd><span data-t="ekran.klawisze.pauza">pauza</span></div>
+      <div class="key"><kbd>D</kbd><span data-t="ekran.klawisze.debug">debug</span></div>
+      <div class="key"><kbd>F</kbd><span data-t="ekran.klawisze.pelnyEkran">pełny ekran</span></div>
+      <div class="key"><kbd>M</kbd><span data-t="ekran.klawisze.wycisz">wycisz</span></div>
+      <div class="key"><kbd>R</kbd><span data-t="ekran.klawisze.reset">reset</span></div>
+      <div class="key"><kbd>K</kbd><span data-t="ekran.klawisze.usunRozlaczonych">usuń rozłączonych</span></div>
     </div>
-    <div class="muted admin-url">Panel admina: <span id="adminUrl">/admin</span></div>
+    <div class="muted admin-url"><span data-t="ekran.pasekBoczny.panelAdmina">Panel admina:</span> <span id="adminUrl">/admin</span></div>
     <div class="muted vol">
       <label>
-        <span class="nm"><i class="px-ico px-ico--muzyka" role="img" aria-label="muzyka"></i>Muzyka</span>
+        <span class="nm"><i class="px-ico px-ico--muzyka" role="img" aria-label="muzyka"></i><span data-t="ekran.pasekBoczny.muzyka">Muzyka</span></span>
         <input type="range" id="musicVolume" min="0" max="100" value="50">
         <span id="musicVolumeVal" class="v">50%</span>
       </label>

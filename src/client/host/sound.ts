@@ -4,6 +4,7 @@
 // Klawisz M wycisza (zapamiętane w localStorage). Każdy efekt wysyła też zdarzenie `norma:sound` (podgląd w testach e2e).
 import type { HostState } from '../../shared/protocol.ts';
 import { iconEl } from '../common/icons.ts';
+import { t } from '../../shared/teksty.ts';
 
 export type Cue = 'faza' | 'alarm' | 'kopanie' | 'stos' | 'kradziez' | 'pogoda' | 'werdykt';
 
@@ -46,7 +47,7 @@ function makeHint(): HTMLElement {
   return el;
 }
 function updateHint(): void {
-  const msg = !ctx ? 'kliknij, aby włączyć dźwięk' : muted ? 'dźwięk wyłączony (M)' : '';
+  const msg = !ctx ? t('ekran.dzwiek.wlacz') : muted ? t('ekran.dzwiek.wyciszony') : '';
   const ico = iconEl('wycisz');
   Object.assign(ico.style, { width: '16px', height: '16px' }); // 16×16 w skali 1:1 – ostre piksele przy foncie 14 px
   if (msg) hint.replaceChildren(ico, ` ${msg}`); else hint.replaceChildren();

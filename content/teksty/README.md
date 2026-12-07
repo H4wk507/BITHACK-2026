@@ -24,5 +24,12 @@ a nie w kodzie.
 - Cudzysłów wewnątrz tekstu pisz jako „…” (polskie cudzysłowy), a nie `"`.
 - Bez emoji: telefony rysują je kolorowo. Zamiast nich użyj ikon `[[id]]`.
 
+## Uwaga
+
+- Dźwięk kradzieży na ekranie gry rozpoznaje komunikat po słowach „kradzie”, „ukrad”, „złodziej”, „zwędzi”, „podprowadzi”
+  (`THEFT_RE` w `src/client/host/sound.ts`). Przeredagowany komunikat o kradzieży musi zawierać któreś z nich.
+- Ikony pogody i utrudnień (`{ikona}` w `pogoda.json`) są wstawiane w kodzie.
+- Część testów porównuje dokładny tekst. Po zmianie zdania test może wskazać, gdzie zaktualizować oczekiwany tekst.
+
 Po zmianie: `npm run dev` przeładuje grę sam, a przy `npm start` odśwież strony.
 Sprawdzenie: `npm test`. Test `test/rdzen-teksty.test.ts` powie, jeśli zgubisz zmienną albo zepsujesz plik.

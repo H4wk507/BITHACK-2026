@@ -7,12 +7,12 @@
 // - telefony elfów: 3 pytania ankiety 1–5 (zdarzenie survey po ostatnim), potem karta z wynikiem; Lud: karta z wynikiem.
 import type { Game } from '../game.ts';
 import type { PhaseDef, Player } from '../types.ts';
-import { plural } from '../util.ts';
+import { t, tl } from '../../../shared/teksty.ts';
 
 const QUESTIONS = [
-  { id: 'fun', text: 'Jak dobra była zabawa?' },
-  { id: 'clear', text: 'Czy zasady były jasne?' },
-  { id: 'again', text: 'Zagrałbyś jeszcze raz?' },
+  { id: 'fun', text: t('fazy.wigilia.ankieta.zabawa') },
+  { id: 'clear', text: t('fazy.wigilia.ankieta.zasady') },
+  { id: 'again', text: t('fazy.wigilia.ankieta.jeszczeRaz') },
 ] as const;
 
 const failed = (g: Game): boolean => g.vars.dayResult === 'fail';
@@ -20,7 +20,7 @@ const ranking = (g: Game): Player[] => [...g.elves()].sort((a, b) => b.score - a
 const nextQuestion = (p: Player) => QUESTIONS.find((q) => !(q.id in p.vars.survey));
 /** Punkty z worka = wynik bez bonusów Wigilii (worek po karach z wieczoru). */
 const sackPoints = (p: Player): number => p.score - p.vars.przodownikBonus - p.vars.premiaBonus;
-const bonus = (n: number): string => (n > 0 ? `+${n}` : '–');
+const bonus = (n: number): string => (n > 0 ? t('fazy.wigilia.panel.bonus', { n }) : t('fazy.wigilia.panel.bonusBrak'));
 
 function awardBonuses(g: Game): void {
   const elves = g.elves();
@@ -42,20 +42,26 @@ function awardBonuses(g: Game): void {
 
 function resultCard(g: Game, p: Player): { title: string; text: string } {
   if (failed(g)) {
-    return { title: 'LISTA NIEGRZECZNYCH', text: p.role === 'elf'
-      ? `Plan niewykonany – przegrywają wszyscy.\nTwój worek: ${plural(p.vars.sack, 'prezent', 'prezenty', 'prezentów')}.`
-      : 'Plan niewykonany – elfy przegrywają wszyscy.\nDzięki za grę!' };
+    return { title: t('fazy.wigilia.telefon.porazkaTytul'), text: p.role === 'elf'
+      ? t('fazy.wigilia.telefon.porazkaElf', { worek: p.vars.sack })
+      : t('fazy.wigilia.telefon.porazkaLud') };
   }
   const top = ranking(g)[0];
-  if (p.role !== 'elf') return { title: 'WIGILIA', text: top ? `Wygrywa ${top.nick} (${top.score} pkt).\nDzięki za grę!` : 'Dzięki za grę!' };
+  if (p.role !== 'elf') {
+    const text = top ? t('fazy.wigilia.telefon.ludWygrywa', { nick: top.nick, pkt: top.score }) : t('fazy.wigilia.telefon.ludDzieki');
+    return { title: t('fazy.wigilia.tytul'), text };
+  }
   const place = ranking(g).findIndex((r) => r.id === p.id) + 1;
   const first = top !== undefined && p.score === top.score;
-  return { title: first ? 'WYGRAŁEŚ!' : 'WIGILIA', text: `Miejsce: ${place}. Punkty: ${p.score}.\nDzięki za ankietę!` };
+  return {
+    title: first ? t('fazy.wigilia.telefon.tytulWygrales') : t('fazy.wigilia.tytul'),
+    text: t('fazy.wigilia.telefon.wynikElfa', { miejsce: place, pkt: p.score }),
+  };
 }
 
 export const wigilia = {
   id: 'wigilia',
-  title: 'WIGILIA',
+  title: t('fazy.wigilia.tytul'),
   allowMove: false,
   allowAction: false,
   durationMs: () => null,
@@ -80,33 +86,35 @@ export const wigilia = {
   phone(g, p) {
     const q = p.isBot ? undefined : nextQuestion(p);
     if (q) {
-      return { kind: 'choice', title: q.text, text: `Pytanie ${QUESTIONS.indexOf(q) + 1}/${QUESTIONS.length} · 1 = słabo, 5 = super`,
+      return { kind: 'choice', title: q.text, text: t('fazy.wigilia.ankieta.podpis', { nr: QUESTIONS.indexOf(q) + 1, z: QUESTIONS.length }),
                options: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: String(n) })), selected: null, layout: 'row' };
     }
     return { kind: 'card', ...resultCard(g, p) };
   },
-  phoneInfo: (_g, p) => (p.role === 'elf' ? `Wigilia · twój wynik ${p.score}` : 'Lud'),
+  phoneInfo: (_g, p) => (p.role === 'elf' ? t('fazy.wigilia.telefon.infoElf', { pkt: p.score }) : t('fazy.wigilia.telefon.infoLud')),
   ludPhone(g, p) {
     return { kind: 'card', ...resultCard(g, p) };
   },
   panel(g) {
     if (failed(g)) {
       return {
-        title: 'PLAN NIEWYKONANY – Lista niegrzecznych',
-        lines: ['Któryś dzień nie wykonał planu. Przegrywają wszyscy.', 'Worki (kto ile schował):'],
-        rows: ranking(g).map((p) => ({ label: p.nick, value: plural(p.vars.sack, 'prezent', 'prezenty', 'prezentów'), color: p.color })),
-        footer: 'S = nowa partia',
+        title: t('fazy.wigilia.panel.porazkaTytul'),
+        lines: tl('fazy.wigilia.panel.porazkaLinie'),
+        rows: ranking(g).map((p) => ({ label: p.nick, value: t('fazy.wigilia.panel.porazkaWorek', { worek: p.vars.sack }), color: p.color })),
+        footer: t('fazy.wigilia.panel.stopka'),
       };
     }
     return {
-      title: 'WIGILIA – WYNIKI',
-      lines: ['Worki ujawnione!', 'worek · Złoty Kilof · Premia · razem'],
+      title: t('fazy.wigilia.panel.tytul'),
+      lines: tl('fazy.wigilia.panel.linie'),
       rows: ranking(g).map((p, i) => ({
-        label: `${i + 1}. ${p.nick}`,
-        value: `${sackPoints(p)} · ${bonus(p.vars.przodownikBonus)} · ${bonus(p.vars.premiaBonus)} · ${p.score} pkt`,
+        label: t('fazy.wigilia.panel.wierszGracz', { miejsce: i + 1, nick: p.nick }),
+        value: t('fazy.wigilia.panel.wierszWynik', {
+          worek: sackPoints(p), kilof: bonus(p.vars.przodownikBonus), premia: bonus(p.vars.premiaBonus), razem: p.score,
+        }),
         color: p.color,
       })),
-      footer: 'S = nowa partia',
+      footer: t('fazy.wigilia.panel.stopka'),
     };
   },
 } satisfies PhaseDef;

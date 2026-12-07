@@ -3,6 +3,7 @@
 // Na torze z kamieniem wagonik staje przed kamieniem. Zwrotnicy, na której stoi wagonik, nie da się przestawić.
 // Zwrotnica, która prowadzi na kamień, ma pulsującą ramkę na wolnym torze (tam tapnąć).
 // Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-06-wagonik-male-ekrany.md
+import { t } from '../../../shared/teksty.ts';
 import type { MinigameDef } from './types.ts';
 
 /** Poziom 1/2/3: liczba zwrotnic i ile z nich na start prowadzi na kamień (playtest: później nie trudniej niż 2 zwrotnice, 1 kamień). */
@@ -77,7 +78,7 @@ const CSS = `
 
 export const wagonik: MinigameDef = {
   id: 'wagonik',
-  title: 'WYPCHNIJ WAGONIK',
+  title: t('minigierki.wagonik.tytul'),
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
     const cfg = LEVELS[lvl - 1] ?? LEVELS[0];
@@ -104,7 +105,12 @@ export const wagonik: MinigameDef = {
     wrap.className = 'wg';
     const help = document.createElement('div');
     help.className = 'wg-help';
-    help.innerHTML = 'Tapnij <b>wolny tor</b>, pchnij wagonik →';
+    // Podpowiedź z wyróżnionym fragmentem: {wolnyTor} w tekście → <b>wolny tor</b> (bez HTML-a w content/teksty).
+    const MARK = '\u0000';
+    const [before = '', after = ''] = t('minigierki.wagonik.podpowiedz', { wolnyTor: MARK }).split(MARK);
+    const hl = document.createElement('b');
+    hl.textContent = t('minigierki.wagonik.wolnyTor');
+    help.append(before, hl, after);
     const board = document.createElement('div');
     board.className = 'wg-board';
     const canvas = document.createElement('canvas');
@@ -114,7 +120,7 @@ export const wagonik: MinigameDef = {
       const d = document.createElement('div');
       d.className = 'wg-tap';
       const s = document.createElement('span');
-      s.textContent = 'TAP';
+      s.textContent = t('minigierki.wagonik.ramkaTapnij');
       d.append(s);
       board.append(d);
       return d;
@@ -368,7 +374,7 @@ export const wagonik: MinigameDef = {
         finished = true;
         dragging = false;
         help.className = 'wg-help win';
-        help.textContent = 'WYJECHAŁ!';
+        help.textContent = t('minigierki.wagonik.sukces');
         ctx.buzz([30, 40, 60]);
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
       }

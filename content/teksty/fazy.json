@@ -11,5 +11,131 @@
     "moznaStart": "Naciśnij S, żeby zacząć.",
     "zaMaloElfow": "Potrzeba co najmniej {min} elfów (teraz: {n}).",
     "stopka": "Elfy: {n}/{max} · Lud: {lud|osoba|osoby|osób}"
+  },
+  "dzien": {
+    "tytul": "DZIEŃ",
+    "komunikatStart": "Dzień {dzien}/{dni}. Plan: {plan} prezentów na stos!",
+    "telefon": {
+      "podpowiedz": "Węgiel → kotłownia, prezent → stos. AKCJA przy budynku.",
+      "infoNiesiesz": "niesiesz: {przedmiot} · worek {worek} · cel {stos}/{plan}",
+      "infoPusteRece": "puste ręce · worek {worek} · cel {stos}/{plan}"
+    },
+    "przedmioty": {
+      "coal": "węgiel",
+      "gift": "prezent"
+    },
+    "hud": {
+      "podtytul": "DZIEŃ {dzien}/{dni}",
+      "celDnia": "CEL DNIA",
+      "celDniaZNagroda": "CEL DNIA · górna kreska: {nagroda}",
+      "nagrodaPremia": "Premia Mikołaja",
+      "kreskaPlan": "PLAN",
+      "kreskaPremia": "PREMIA",
+      "kreskaUlepszenie": "ULEPSZENIE",
+      "cieplo": "CIEPŁO"
+    }
+  },
+  "wieczor": {
+    "tytul": "WIECZÓR",
+    "ulepszenia": {
+      "piec": "lepszy piec",
+      "tasma": "szybsza taśma",
+      "kilof": "nowy kilof"
+    },
+    "panel": {
+      "tytul": "WIECZÓR · DZIEŃ {dzien}/{dni}",
+      "planNiewykonany": "PLAN NIEWYKONANY! Przegrywają wszyscy.",
+      "gornaKreskaUlepszenie": "Górna kreska! Ulepszenie: {ulepszenie}.",
+      "gornaKreskaPremia": "Górna kreska! Premia Mikołaja dla każdego elfa.",
+      "gornaKreska": "Górna kreska!",
+      "planWykonany": "Plan wykonany.",
+      "pogodaLosowa": "Pogoda na jutro: losowa (brak Ludu).",
+      "pogodaKarta": "{nazwa}: {glosy|głos|głosy|głosów}",
+      "pogodaLudWybiera": "Lud wybiera pogodę na jutro: {karty}",
+      "wierszStos": "Stos",
+      "wierszPlan": "Plan",
+      "wierszGornaKreska": "Górna kreska",
+      "stopkaGlosy": "Głosy: {n}/{wszyscy}"
+    },
+    "telefon": {
+      "porazkaTytul": "PLAN NIEWYKONANY",
+      "porazkaTekst": "Stos za niski. Mikołaj jest niezadowolony…",
+      "glosujTytul": "Kogo wydajesz?",
+      "glosujTekst": "Możesz zmienić zdanie do końca wieczoru.",
+      "nikogo": "NIKOGO"
+    },
+    "lud": {
+      "bezPogody": "Dziś bez wyboru pogody. Patrz na ekran gry.",
+      "pogodaTytul": "Pogoda na jutro",
+      "pogodaTekst": "Głosuj na kartę. Możesz zmienić zdanie do końca wieczoru.",
+      "karta": "{nazwa}: {opis}"
+    }
+  },
+  "werdykt": {
+    "tytul": "WERDYKT",
+    "liczymy": "Liczymy głosy…",
+    "nikt": "Nikt nie został wydany.",
+    "telefon": {
+      "tytulWydany": "WYDANY!",
+      "tyWydany": "Zostałeś wydany! Oddajesz cały worek: −{n} {n|prezent|prezenty|prezentów}.",
+      "ktosWydany": "{nick} został wydany i oddaje worek.",
+      "zlyGlosKara": "Zły głos: ten elf dziś nic nie schował. Kara: −{n} z worka.",
+      "zlyGlosPustyWorek": "Zły głos: ten elf dziś nic nie schował. Twój worek był pusty – nic nie tracisz.",
+      "infoLud": "Lud",
+      "infoWydany": "WYDANY · worek {worek}",
+      "info": "Werdykt · worek {worek}"
+    },
+    "lud": {
+      "wydany": "{nick} wydany Mikołajowi!"
+    },
+    "panel": {
+      "tytul": "WERDYKT · DZIEŃ {dzien}/{dni}",
+      "wydany": "Wydany: {nick}. Oddaje cały worek!",
+      "brakWiekszosci": "Brak większości – nikt nie został wydany.",
+      "wierszGlosyNaWydanego": "Głosy na wydanego",
+      "wierszNajwiecejGlosow": "Najwięcej głosów",
+      "zlyGlosKara": "−{n} (zły głos)",
+      "zlyGlosZero": "0 (zły głos)",
+      "stopkaNiktNieStracil": "Nikt nie stracił punktu.",
+      "stopkaKara": "Głos na kogoś, kto dziś nic nie schował = kara."
+    }
+  },
+  "wigilia": {
+    "tytul": "WIGILIA",
+    "ankieta": {
+      "zabawa": "Jak dobra była zabawa?",
+      "zasady": "Czy zasady były jasne?",
+      "jeszczeRaz": "Zagrałbyś jeszcze raz?",
+      "podpis": "Pytanie {nr}/{z} · 1 = słabo, 5 = super"
+    },
+    "telefon": {
+      "porazkaTytul": "LISTA NIEGRZECZNYCH",
+      "porazkaElf": "Plan niewykonany – przegrywają wszyscy.\nTwój worek: {worek|prezent|prezenty|prezentów}.",
+      "porazkaLud": "Plan niewykonany – elfy przegrywają wszyscy.\nDzięki za grę!",
+      "ludWygrywa": "Wygrywa {nick} ({pkt} pkt).\nDzięki za grę!",
+      "ludDzieki": "Dzięki za grę!",
+      "tytulWygrales": "WYGRAŁEŚ!",
+      "wynikElfa": "Miejsce: {miejsce}. Punkty: {pkt}.\nDzięki za ankietę!",
+      "infoElf": "Wigilia · twój wynik {pkt}",
+      "infoLud": "Lud"
+    },
+    "panel": {
+      "porazkaTytul": "PLAN NIEWYKONANY – Lista niegrzecznych",
+      "porazkaLinie": [
+        "Któryś dzień nie wykonał planu. Przegrywają wszyscy.",
+        "Worki (kto ile schował):"
+      ],
+      "porazkaWorek": "{worek|prezent|prezenty|prezentów}",
+      "tytul": "WIGILIA – WYNIKI",
+      "linie": [
+        "Worki ujawnione!",
+        "worek · Złoty Kilof · Premia · razem"
+      ],
+      "wierszGracz": "{miejsce}. {nick}",
+      "wierszWynik": "{worek} · {kilof} · {premia} · {razem} pkt",
+      "bonus": "+{n}",
+      "bonusBrak": "–",
+      "stopka": "S = nowa partia"
+    }
   }
 }

@@ -10,8 +10,8 @@
 //   Kart nie ma po porażce, w ostatnim dniu i gdy jutro jest jeszcze spokojnie (balance.weatherFromDay).
 import type { Game } from '../game.ts';
 import type { PhaseDef, Player } from '../types.ts';
-import { plural } from '../util.ts';
 import { drawWeatherCards, isWeatherId, weatherCard } from '../weather.ts';
+import { t, tDynamic } from '../../../shared/teksty.ts';
 
 const NIKOGO = 'nikogo';
 
@@ -70,30 +70,29 @@ function endIfAllVoted(g: Game): void {
   g.go(wieczor.next(g));
 }
 
-const UPGRADE_NAMES: Record<string, string> = { piec: 'lepszy piec', tasma: 'szybsza taśma', kilof: 'nowy kilof' };
-
 function resultLine(g: Game): string {
   switch (g.vars.dayResult) {
-    case 'fail': return 'PLAN NIEWYKONANY! Przegrywają wszyscy.';
+    case 'fail': return t('fazy.wieczor.panel.planNiewykonany');
     case 'upper': {
-      if (g.vars.eveningUpgrade) return `Górna kreska! Ulepszenie: ${UPGRADE_NAMES[g.vars.eveningUpgrade] ?? g.vars.eveningUpgrade}.`;
-      return g.round >= g.balance.days ? 'Górna kreska! Premia Mikołaja dla każdego elfa.' : 'Górna kreska!';
+      const up = g.vars.eveningUpgrade;
+      if (up) return t('fazy.wieczor.panel.gornaKreskaUlepszenie', { ulepszenie: tDynamic(`fazy.wieczor.ulepszenia.${up}`, {}, up) });
+      return g.round >= g.balance.days ? t('fazy.wieczor.panel.gornaKreskaPremia') : t('fazy.wieczor.panel.gornaKreska');
     }
-    default: return 'Plan wykonany.';
+    default: return t('fazy.wieczor.panel.planWykonany');
   }
 }
 
 /** Panel TV: karty pogody na jutro z głosami Ludu. */
 function weatherLines(g: Game): string[] {
   if (!g.vars.weatherCards.length) return [];
-  if (!g.spectators().length) return ['Pogoda na jutro: losowa (brak Ludu).'];
-  const cards = weatherTally(g).flatMap(({ id, votes }) => (isWeatherId(id) ? [`${weatherCard(g, id).title}: ${plural(votes, 'głos', 'głosy', 'głosów')}`] : []));
-  return [`Lud wybiera pogodę na jutro: ${cards.join(' · ')}`];
+  if (!g.spectators().length) return [t('fazy.wieczor.panel.pogodaLosowa')];
+  const cards = weatherTally(g).flatMap(({ id, votes }) => (isWeatherId(id) ? [t('fazy.wieczor.panel.pogodaKarta', { nazwa: weatherCard(g, id).title, glosy: votes })] : []));
+  return [t('fazy.wieczor.panel.pogodaLudWybiera', { karty: cards.join(' · ') })];
 }
 
 export const wieczor: PhaseDef = {
   id: 'wieczor',
-  title: 'WIECZÓR',
+  title: t('fazy.wieczor.tytul'),
   allowMove: false,
   allowAction: false,
   // Liczone przed enter(): porażka = krótki panel z wynikiem, bez głosowania.
@@ -135,36 +134,36 @@ export const wieczor: PhaseDef = {
     return 'ok';
   },
   phone(g, p) {
-    if (g.vars.dayResult === 'fail') return { kind: 'card', title: 'PLAN NIEWYKONANY', text: 'Stos za niski. Mikołaj jest niezadowolony…' };
+    if (g.vars.dayResult === 'fail') return { kind: 'card', title: t('fazy.wieczor.telefon.porazkaTytul'), text: t('fazy.wieczor.telefon.porazkaTekst') };
     const options = [
       ...g.elves().filter((e) => e.id !== p.id).map((e) => ({ id: e.id, label: e.nick, color: e.color })),
-      { id: NIKOGO, label: 'NIKOGO' },
+      { id: NIKOGO, label: t('fazy.wieczor.telefon.nikogo') },
     ];
     return {
-      kind: 'choice', title: 'Kogo wydajesz?', text: 'Możesz zmienić zdanie do końca wieczoru.',
+      kind: 'choice', title: t('fazy.wieczor.telefon.glosujTytul'), text: t('fazy.wieczor.telefon.glosujTekst'),
       options, selected: p.vars.voted ? (p.vars.vote ?? NIKOGO) : null, layout: 'list',
     };
   },
   ludPhone(g, p) {
     const cards = g.vars.weatherCards.filter(isWeatherId);
-    if (!cards.length) return { kind: 'card', title: 'WIECZÓR', text: 'Dziś bez wyboru pogody. Patrz na ekran gry.' };
+    if (!cards.length) return { kind: 'card', title: t('fazy.wieczor.tytul'), text: t('fazy.wieczor.lud.bezPogody') };
     return {
-      kind: 'choice', title: 'Pogoda na jutro', text: 'Głosuj na kartę. Możesz zmienić zdanie do końca wieczoru.',
-      options: cards.map((id) => { const c = weatherCard(g, id); return { id, label: `${c.title}: ${c.desc}` }; }),
+      kind: 'choice', title: t('fazy.wieczor.lud.pogodaTytul'), text: t('fazy.wieczor.lud.pogodaTekst'),
+      options: cards.map((id) => { const c = weatherCard(g, id); return { id, label: t('fazy.wieczor.lud.karta', { nazwa: c.title, opis: c.desc }) }; }),
       selected: p.vars.weatherVote, layout: 'list',
     };
   },
   panel(g) {
     const fail = g.vars.dayResult === 'fail';
     return {
-      title: `WIECZÓR · DZIEŃ ${g.round}/${g.balance.days}`,
+      title: t('fazy.wieczor.panel.tytul', { dzien: g.round, dni: g.balance.days }),
       lines: [resultLine(g), ...weatherLines(g)],
       rows: [
-        { label: 'Stos', value: String(g.vars.stack) },
-        { label: 'Plan', value: String(g.vars.dayPlan) },
-        { label: 'Górna kreska', value: String(g.vars.dayUpper) },
+        { label: t('fazy.wieczor.panel.wierszStos'), value: String(g.vars.stack) },
+        { label: t('fazy.wieczor.panel.wierszPlan'), value: String(g.vars.dayPlan) },
+        { label: t('fazy.wieczor.panel.wierszGornaKreska'), value: String(g.vars.dayUpper) },
       ],
-      footer: fail ? '' : `Głosy: ${votedCount(g)}/${voters(g).length}`,
+      footer: fail ? '' : t('fazy.wieczor.panel.stopkaGlosy', { n: votedCount(g), wszyscy: voters(g).length }),
     };
   },
 };

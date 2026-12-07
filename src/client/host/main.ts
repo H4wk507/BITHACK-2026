@@ -5,6 +5,8 @@ import { HostServerMessageSchema, type HostServerMessage, type HostState, type P
 import type { Hud, Panel, Toast } from '../../shared/screens.ts';
 import { $, createClient } from '../common/net.ts';
 import { iconEl, setIconText } from '../common/icons.ts';
+import { applyTexts } from '../common/teksty.ts';
+import { t, T } from '../../shared/teksty.ts';
 import type { IconId } from '../../shared/icons.ts';
 import { loadAssets } from './assets.ts';
 import { createRenderer, type Renderer } from './render.ts';
@@ -38,7 +40,7 @@ const client = createClient<HostServerMessage>({
   who: 'host',
   schema: HostServerMessageSchema,
   hello: () => ({ t: 'hello', role: 'host', ua: navigator.userAgent, ...(keyParam() ? { key: keyParam()! } : {}) }),
-  onStatus: (s) => { if (s !== 'open') flash('Brak połączenia z serwerem, łączę ponownie…'); else $('banner').style.display = 'none'; },
+  onStatus: (s) => { if (s !== 'open') flash(t('ekran.polaczenie.brak')); else $('banner').style.display = 'none'; },
   onMessage(msg) {
     switch (msg.t) {
       case 'world': boardDims = { w: msg.map.w, h: msg.map.h }; if (renderer) renderer.setWorld(msg.map); else pendingMap = msg; layoutToasts(); break;
@@ -47,7 +49,7 @@ const client = createClient<HostServerMessage>({
       case 'problems': problems = msg.list; break;
       case 'problem': problems.push(msg.entry); if (problems.length > 30) problems.shift(); break;
       case 'snap': sendShot(); break;
-      case 'error': client.log('warn', `serwer odrzucił: ${msg.msg}`); flash(msg.code === 'host_key' ? 'Ekran gry wymaga klucza: dopisz ?key=… z konsoli serwera' : msg.msg); break;
+      case 'error': client.log('warn', `serwer odrzucił: ${msg.msg}`); flash(msg.code === 'host_key' ? t('ekran.polaczenie.wymagaKlucza') : msg.msg); break;
       case 'ping': break;
     }
   },
@@ -237,11 +239,9 @@ window.addEventListener('keydown', layoutToasts);
 function renderQr(q: QrInfo): void {
   $('qr').innerHTML = q.svg; // SVG wygenerowane przez nasz serwer
   $('url').textContent = q.url.replace(/^https?:\/\//, '');
-  const net = { online: 'ONLINE: działa z dowolnej sieci, także z danych komórkowych', starting: 'Uruchamiam tunel… na razie tylko ta sama sieć Wi-Fi',
-    error: 'Tunel nie działa: tylko ta sama sieć Wi-Fi (szczegóły: klawisz D)', off: 'Tylko ta sama sieć Wi-Fi (tunel wyłączony)' }[q.tunnel];
-  $('net').textContent = net;
+  $('net').textContent = T.ekran.siec.tunel[q.tunnel];
   $('net').className = q.tunnel === 'online' ? 'ok' : 'muted';
-  $('lan').textContent = q.tunnel === 'online' ? `W tej samej sieci szybciej: ${q.lanUrl.replace(/^http:\/\//, '')}` : '';
+  $('lan').textContent = q.tunnel === 'online' ? t('ekran.siec.lan', { url: q.lanUrl.replace(/^http:\/\//, '') }) : '';
 }
 
 function renderSide(s: HostState): void {
@@ -252,11 +252,11 @@ function renderSide(s: HostState): void {
     const row = document.createElement('div'); row.className = `p${p.connected ? '' : ' off'}`; row.dataset.pid = p.id;
     const sw = document.createElement('div'); sw.className = 'sw'; sw.style.background = COLORS[p.color].hex;
     const n = document.createElement('div'); n.className = 'n'; n.textContent = p.nick;
-    const st = document.createElement('div'); st.className = 's'; st.textContent = p.isBot ? 'bot' : p.connected ? `${p.rtt ?? '–'} ms` : 'rozłączony';
+    const st = document.createElement('div'); st.className = 's'; st.textContent = p.isBot ? t('ekran.gracze.bot') : p.connected ? t('ekran.gracze.ping', { rtt: p.rtt ?? '–' }) : t('ekran.gracze.rozlaczony');
     row.append(sw, n, st);
     return row;
   }));
-  $('lud').textContent = s.spectators ? `Lud: ${s.spectators}` : '';
+  $('lud').textContent = s.spectators ? t('ekran.gracze.lud', { n: s.spectators }) : '';
 }
 
 // ------------------------------------------------------------------ wyrzucanie gracza z lobby (myszką)
@@ -271,8 +271,8 @@ function setupKick(): void {
   kickAsk.className = 'px-panel px-panel--red';
   kickAsk.style.display = 'none';
   kickQ.className = 'q';
-  const yes = document.createElement('button'); yes.className = 'px-btn px-btn--danger px-btn--sm'; yes.dataset.k = 'yes'; yes.textContent = 'TAK';
-  const no = document.createElement('button'); no.className = 'px-btn px-btn--sm'; no.dataset.k = 'no'; no.textContent = 'NIE';
+  const yes = document.createElement('button'); yes.className = 'px-btn px-btn--danger px-btn--sm'; yes.dataset.k = 'yes'; yes.textContent = t('ekran.wyrzucanie.tak');
+  const no = document.createElement('button'); no.className = 'px-btn px-btn--sm'; no.dataset.k = 'no'; no.textContent = t('ekran.wyrzucanie.nie');
   const btns = document.createElement('div'); btns.className = 'btns'; btns.append(yes, no);
   kickAsk.append(kickQ, btns);
   document.body.append(kickAsk); // okienko przy kursorze (na dole listy przy 720p by się nie zmieściło)
@@ -284,7 +284,7 @@ function setupKick(): void {
     const p = pid ? state.players.find((x) => x.id === pid) : undefined;
     if (!p) return;
     kickPid = p.id;
-    kickQ.textContent = `Wyrzucić ${p.nick}?`;
+    kickQ.textContent = t('ekran.wyrzucanie.pytanie', { nick: p.nick });
     kickAsk.style.display = '';
     const r = kickAsk.getBoundingClientRect();
     kickAsk.style.left = `${Math.max(8, Math.min(e.clientX - r.width / 2, innerWidth - r.width - 8))}px`;
@@ -311,7 +311,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'f') { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch((err: Error) => client.log('warn', `fullscreen: ${err.message}`)); }
   else if (k === 'm') sound.toggleMute();
   else if (k === 'k') client.send({ t: 'host_cmd', cmd: 'kick_disconnected' });
-  else if (k === 'r' && confirm('Zresetować grę i wyrzucić wszystkich graczy?')) client.send({ t: 'host_cmd', cmd: 'reset' });
+  else if (k === 'r' && confirm(t('ekran.klawisze.resetPytanie'))) client.send({ t: 'host_cmd', cmd: 'reset' });
 });
 
 // ------------------------------------------------------------------ pętla
@@ -354,6 +354,7 @@ function renderDebug(now: number): void {
   }
 }
 
+applyTexts();
 $('adminUrl').textContent = `${location.origin}/admin`;
 loadAssets((level, msg) => client.log(level, msg))
   .then((assets) => {

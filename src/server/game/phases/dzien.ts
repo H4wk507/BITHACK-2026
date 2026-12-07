@@ -4,12 +4,9 @@
 // Ocena dnia (plan / ulepszenie / Premia) jest w fazie „wieczor” – czyta g.vars.dayPlan i g.vars.dayUpper.
 import type { Game } from '../game.ts';
 import { installHazards } from '../hazards.ts';
-import type { ItemId } from '../ids.ts';
 import type { PhaseDef } from '../types.ts';
 import { startDayWeather } from '../weather.ts';
-
-const ITEM_NAMES: Record<ItemId, string> = { coal: 'węgiel', gift: 'prezent' };
-const UPGRADE_NAMES: Record<string, string> = { piec: 'lepszy piec', tasma: 'szybsza taśma', kilof: 'nowy kilof' };
+import { t, tDynamic } from '../../../shared/teksty.ts';
 
 /** Cel dnia: [plan, górna kreska] = goals[dzień] × goalScale[elfy], w górę (PROJEKT.md §5.2). */
 function dayGoal(g: Game, day: number): [number, number] {
@@ -25,7 +22,7 @@ const isLastDay = (g: Game): boolean => g.round >= g.balance.days;
 
 export const dzien = {
   id: 'dzien',
-  title: 'DZIEŃ',
+  title: t('fazy.dzien.tytul'),
   allowMove: true,
   allowAction: true,
   durationMs: (g) => g.balance.daySec * 1000,
@@ -42,35 +39,41 @@ export const dzien = {
     g.vars.dayPlan = plan;
     g.vars.dayUpper = upper;
     for (const p of g.elves()) p.vars.stashedToday = 0;
-    g.toast(`Dzień ${g.round}/${g.balance.days}. Plan: ${plan} prezentów na stos!`, 'info');
+    g.toast(t('fazy.dzien.komunikatStart', { dzien: g.round, dni: g.balance.days, plan }), 'info');
   },
   exit(g) {
     // Koniec dnia: Mikołaj zabiera wszystko, co elfy mają w rękach.
     for (const p of g.elves()) p.carry = null;
   },
-  phone: (g, p) => g.defaultDpad(p, 'Węgiel → kotłownia, prezent → stos. AKCJA przy budynku.'),
+  phone: (g, p) => g.defaultDpad(p, t('fazy.dzien.telefon.podpowiedz')),
   phoneInfo(g, p) {
-    const hands = p.carry ? `niesiesz: ${ITEM_NAMES[p.carry]}` : 'puste ręce';
-    return `${hands} · worek ${p.vars.sack} · cel ${g.vars.stack}/${g.vars.dayPlan}`;
+    // Przedmiot bez tekstu w fazy.dzien.przedmioty → samo id.
+    if (!p.carry) return t('fazy.dzien.telefon.infoPusteRece', { worek: p.vars.sack, stos: g.vars.stack, plan: g.vars.dayPlan });
+    const przedmiot = tDynamic(`fazy.dzien.przedmioty.${p.carry}`, {}, p.carry);
+    return t('fazy.dzien.telefon.infoNiesiesz', { przedmiot, worek: p.vars.sack, stos: g.vars.stack, plan: g.vars.dayPlan });
   },
   hud(g) {
     const { stack, dayPlan, dayUpper, heat } = g.vars;
     const last = isLastDay(g);
     const next = g.vars.upgradeQueue[0];
-    const reward = last ? 'Premia Mikołaja' : next ? (UPGRADE_NAMES[next] ?? next) : null;
+    // Nazwy ulepszeń są w jednym miejscu: fazy.wieczor.ulepszenia (wieczór je ogłasza).
+    const reward = last ? t('fazy.dzien.hud.nagrodaPremia') : next ? tDynamic(`fazy.wieczor.ulepszenia.${next}`, {}, next) : null;
     return {
-      subtitle: `DZIEŃ ${g.round}/${g.balance.days}`,
+      subtitle: t('fazy.dzien.hud.podtytul', { dzien: g.round, dni: g.balance.days }),
       meters: [
         {
-          label: reward ? `CEL DNIA · górna kreska: ${reward}` : 'CEL DNIA',
+          label: reward ? t('fazy.dzien.hud.celDniaZNagroda', { nagroda: reward }) : t('fazy.dzien.hud.celDnia'),
           value: stack,
           max: Math.max(dayUpper, stack, 1),
           text: `${stack}/${dayPlan}`,
-          marks: [{ at: dayPlan, label: 'PLAN' }, { at: dayUpper, label: last ? 'PREMIA' : 'ULEPSZENIE' }],
+          marks: [
+            { at: dayPlan, label: t('fazy.dzien.hud.kreskaPlan') },
+            { at: dayUpper, label: last ? t('fazy.dzien.hud.kreskaPremia') : t('fazy.dzien.hud.kreskaUlepszenie') },
+          ],
           tone: stack >= dayPlan ? 'good' : 'neutral',
         },
         {
-          label: 'CIEPŁO',
+          label: t('fazy.dzien.hud.cieplo'),
           value: heat,
           max: g.balance.heatMax,
           text: `${Math.round(heat)}/${g.balance.heatMax}`,

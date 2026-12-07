@@ -1,1 +1,40 @@
-{}
+{
+  "kolory": {
+    "red": "czerwony",
+    "blue": "niebieski",
+    "green": "zielony",
+    "yellow": "żółty",
+    "purple": "fioletowy",
+    "orange": "pomarańczowy",
+    "pink": "różowy",
+    "cyan": "turkusowy"
+  },
+  "dolaczanie": {
+    "zlyNick": "Wpisz nick (1–{max} znaków, bez emoji).",
+    "kolorZajety": "Ten kolor jest już zajęty.",
+    "partiaTrwa": "Partia trwa. Dołącz jako Lud albo poczekaj na następną.",
+    "brakMiejscElfow": "Wszystkie miejsca elfów są zajęte. Dołącz jako Lud.",
+    "brakMiejscaNaPlanszy": "Brak miejsca na planszy.",
+    "najpierwDolacz": "Najpierw dołącz do gry.",
+    "wyrzuconyPrzezProwadzacego": "Prowadzący usunął cię z gry."
+  },
+  "telefon": {
+    "kartaLudu": "Jesteś w Ludzie. Patrz na ekran gry.",
+    "naglowekLud": "Lud",
+    "naglowekNiesiesz": "niesiesz: {co} · punkty {punkty}",
+    "naglowekPusteRece": "puste ręce · punkty {punkty}",
+    "nieMoznaWybrac": "Nie można tego wybrać."
+  },
+  "ekran": {
+    "podtytulDzien": "dzień {dzien}/{dni}",
+    "podtytulCzekamy": "czekamy na graczy",
+    "startPartiaJuzTrwa": "partia już trwa",
+    "startZaMaloElfow": "potrzeba co najmniej {min} elfów",
+    "dalejPartiaTrwa": "partia trwa (pomiń fazę w /admin)",
+    "wyrzucTylkoWLobby": "wyrzucać można tylko w lobby (w trakcie partii zepsułoby to głosowanie i worki)"
+  },
+  "boty": {
+    "imiona": ["Bot-Wasia", "Bot-Ola", "Bot-Kola", "Bot-Masza", "Bot-Fiedia", "Bot-Nina"],
+    "imieZapasowe": "Bot-{n}"
+  }
+}

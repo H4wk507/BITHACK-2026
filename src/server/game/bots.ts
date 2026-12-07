@@ -4,12 +4,13 @@
 // na ekranach 'choice' (głosowanie) wybiera losową opcję. Gdy żadna stacja z planu nie działa – błąka się (wander).
 import { COLOR_IDS, DIRS, type Dir } from '../../shared/constants.ts';
 import type { MapObject } from '../../shared/map.ts';
+import { t, tl } from '../../shared/teksty.ts';
 import type { Game } from './game.ts';
 import { isStationType } from './ids.ts';
 import type { Player } from './types.ts';
 import { tileKey } from './util.ts';
 
-const NAMES = ['Bot-Wasia', 'Bot-Ola', 'Bot-Kola', 'Bot-Masza', 'Bot-Fiedia', 'Bot-Nina'];
+const NAMES = tl('gra.boty.imiona');
 
 interface BotMemory {
   nextAt: number;
@@ -28,7 +29,7 @@ const memory = new WeakMap<Player, BotMemory>();
 export function addBot(g: Game): { player: Player } | { error: string } {
   const color = COLOR_IDS.find((c) => !g.takenColors().includes(c));
   if (!color) return { error: 'brak wolnego koloru' };
-  const nick = NAMES.find((n) => !g.playersList().some((p) => p.nick === n)) ?? `Bot-${g.players.size}`;
+  const nick = NAMES.find((n) => !g.playersList().some((p) => p.nick === n)) ?? t('gra.boty.imieZapasowe', { n: g.players.size });
   const r = g.setProfile(`bot${Math.random().toString(36).slice(2, 12)}`, nick, color, 'elf', true);
   return 'error' in r ? { error: r.error.msg } : { player: r.player };
 }

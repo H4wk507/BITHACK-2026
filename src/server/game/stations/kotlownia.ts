@@ -1,5 +1,6 @@
 // Stacja „kotłownia” (S1, docs/PROJEKT.md §4–5): AKCJA z węglem = ciepło + heatPerCoal (maks. heatMax).
 // Ciepło (g.vars.heat) cały czas spada: heatDecayPerSec × g.modifiers.heatDecayMult (pogoda) × lepszy piec. Ciepło 0 = pakowalnia stoi.
+import { t } from '../../../shared/teksty.ts';
 import type { StationDef } from '../types.ts';
 import type { Game } from '../game.ts';
 import type { MapObject } from '../../../shared/map.ts';
@@ -28,7 +29,7 @@ function heatColor(heat: number, max: number): string {
 
 export const kotlownia = {
   type: 'kotlownia',
-  label: (_g, p) => (p.carry === 'coal' ? 'DORZUĆ WĘGIEL' : null),
+  label: (_g, p) => (p.carry === 'coal' ? t('stacje.kotlownia.przyciskDorzuc') : null),
   action(g, p) {
     if (p.carry !== 'coal') return g.emit('blocked', { pid: p.id, reason: 'brak węgla' });
     p.carry = null;

@@ -1,1 +1,25 @@
-{}
+{
+  "kopalnia": {
+    "przyciskKop": "KOP",
+    "przyciskRecePelne": "RĘCE PEŁNE",
+    "przyciskZawal": "ZAWAŁ",
+    "plakietkaZawal": "ZAWAŁ"
+  },
+  "kotlownia": {
+    "przyciskDorzuc": "DORZUĆ WĘGIEL"
+  },
+  "pakowalnia": {
+    "przyciskPodnies": "PODNIEŚ PREZENT",
+    "plakietkaAwaria": "AWARIA",
+    "plakietkaZamarznieta": "ZAMARZNIĘTA"
+  },
+  "stos": {
+    "przyciskNaStos": "NA STOS"
+  },
+  "dacza": {
+    "przyciskDoDaczy": "DO DACZY"
+  },
+  "zaspa": {
+    "przyciskOdkop": "ODKOP {n}/{max}"
+  }
+}

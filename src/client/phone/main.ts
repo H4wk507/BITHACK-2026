@@ -2,13 +2,16 @@
 import { COLOR_IDS, COLORS, NICK_MAX, type ColorId, type Role } from '../../shared/constants.ts';
 import { PhoneServerMessageSchema, type PhoneServerMessage } from '../../shared/protocol.ts';
 import type { PhoneScreen } from '../../shared/screens.ts';
+import { t } from '../../shared/teksty.ts';
 import { iconEl, setIconText } from '../common/icons.ts';
 import { $, createClient, deviceToken } from '../common/net.ts';
+import { applyTexts } from '../common/teksty.ts';
 import { renderCard } from './screens/card.ts';
 import { renderChoice } from './screens/choice.ts';
 import { setupDpad } from './screens/dpad.ts';
 import { holdsScreens, renderMinigame, unmountMinigame } from './screens/minigame.ts';
 
+applyTexts(); // teksty strony (data-t w join.html) z content/teksty/telefon.json
 const token = deviceToken();
 (document.getElementById('nick') as HTMLInputElement).value = sessionStorage.getItem('norma_nick') ?? '';
 
@@ -31,9 +34,11 @@ const client = createClient<PhoneServerMessage>({
   onStatus: (s, retry) => {
     $('dot').className = `dot ${s}`;
     document.body.dataset.net = s; // w poziomie belka jest schowana: stan połączenia pokazuje nagłówek (join.html)
-    $('status').textContent = s === 'open' ? 'połączono' : s === 'connecting' ? (retry ? `łączę ponownie (${retry})…` : 'łączenie…') : 'rozłączono';
+    $('status').textContent = s === 'open' ? t('telefon.polaczenie.polaczono')
+      : s === 'connecting' ? (retry ? t('telefon.polaczenie.laczePonownie', { n: retry }) : t('telefon.polaczenie.laczenie'))
+      : t('telefon.polaczenie.rozlaczono');
   },
-  onReplaced: () => message('Otwarte gdzie indziej', 'Ten gracz steruje teraz z innej karty lub urządzenia. Odśwież, żeby przejąć.'),
+  onReplaced: () => message(t('telefon.polaczenie.otwarteGdzieIndziejTytul'), t('telefon.polaczenie.otwarteGdzieIndziejTekst')),
   onMessage,
 });
 const dpad = setupDpad(client, buzz);
@@ -50,7 +55,9 @@ function onMessage(msg: PhoneServerMessage): void {
       st.joined = false;
       st.colors = msg.colors;
       st.taken = msg.taken;
-      $('count').textContent = `Elfów: ${msg.elves}/${msg.maxElves}` + (msg.phase !== 'lobby' ? ' · partia trwa, możesz dołączyć jako Lud' : '');
+      $('count').textContent = msg.phase !== 'lobby'
+        ? t('telefon.dolacz.licznikElfowPartiaTrwa', { n: msg.elves, max: msg.maxElves })
+        : t('telefon.dolacz.licznikElfow', { n: msg.elves, max: msg.maxElves });
       $('go').style.display = msg.canJoinAsElf ? '' : 'none';
       unmountMinigame();
       show('s-profile');
@@ -68,11 +75,11 @@ function onMessage(msg: PhoneServerMessage): void {
       $('err').textContent = msg.msg;
       client.log('warn', `błąd od serwera: ${msg.code} ${msg.msg}`);
       break;
-    case 'full': $('err').textContent = `Wszystkie ${msg.maxElves} miejsca elfów są zajęte. Dołącz jako Lud.`; break;
+    case 'full': $('err').textContent = t('telefon.dolacz.brakMiejsc', { max: msg.maxElves }); break;
     case 'bump': buzz([30, 40, 30]); shake($('s-game')); break;
     case 'buzz': buzz(msg.ms); break;
     case 'reset': st.joined = false; sessionStorage.removeItem('norma_color'); st.selColor = null; unmountMinigame(); show('s-profile'); break;
-    case 'ping': if (msg.rtt !== null) $('ping').textContent = `${msg.rtt} ms`; break;
+    case 'ping': if (msg.rtt !== null) $('ping').textContent = t('telefon.polaczenie.ping', { ms: msg.rtt }); break;
   }
 }
 
@@ -143,7 +150,7 @@ nickInput.addEventListener('input', validate);
 nickInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nickInput.blur(); });
 const join = (role: Role): void => {
   if (!st.selColor) return;
-  if (!client.send({ t: 'profile', nick: nickInput.value, color: st.selColor, role })) $('err').textContent = 'Brak połączenia z serwerem, próbuję ponownie…';
+  if (!client.send({ t: 'profile', nick: nickInput.value, color: st.selColor, role })) $('err').textContent = t('telefon.dolacz.brakPolaczenia');
 };
 $('go').addEventListener('click', () => join('elf'));
 $('goLud').addEventListener('click', () => join('lud'));

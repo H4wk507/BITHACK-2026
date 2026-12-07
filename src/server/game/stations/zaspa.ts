@@ -1,6 +1,7 @@
 // Stacja „zaspa” (PROJEKT.md, tabela utrudnień): obiekt stawiany w trakcie dnia przez g.addObject.
 // AKCJA ×balance.zaspaDigs – jeden elf albo kilku razem (licznik jest na zaspie, nie na graczu) –
 // potem zaspa znika (g.removeObject), pole znów jest przejezdne, zdarzenie „zaspa_cleared”.
+import { t } from '../../../shared/teksty.ts';
 import type { Game } from '../game.ts';
 import type { StationDef } from '../types.ts';
 
@@ -21,7 +22,7 @@ function watchRemovals(g: Game): void {
 
 export const zaspa = {
   type: 'zaspa',
-  label: (g, _p, obj) => `ODKOP ${Math.min(digs(g, obj.id) + 1, g.balance.zaspaDigs)}/${g.balance.zaspaDigs}`,
+  label: (g, _p, obj) => t('stacje.zaspa.przyciskOdkop', { n: Math.min(digs(g, obj.id) + 1, g.balance.zaspaDigs), max: g.balance.zaspaDigs }),
   action(g, p, obj) {
     watchRemovals(g);
     const list = g.vars.zaspaDigs[obj.id] ?? [];

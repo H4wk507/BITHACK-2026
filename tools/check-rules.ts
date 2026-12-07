@@ -177,7 +177,9 @@ for (const file of ['src', 'test', 'tools', 'e2e'].flatMap(walk).filter((f) => f
       }
       if (file.startsWith('src/client/') && target.startsWith('src/server/')) bad('klient importuje kod serwera', 'klient rysuje to, co przysłał serwer; wspólne typy tylko z src/shared (zasada 4)');
       if (file.startsWith('src/server/') && target.startsWith('src/client/')) bad('serwer importuje kod klienta', 'wspólne rzeczy tylko w src/shared');
-      if (file.startsWith('src/shared/') && !target.startsWith('src/shared/')) bad('src/shared importuje spoza src/shared', 'src/shared nie zależy od serwera ani klienta');
+      // Wyjątek: teksty gry (dane, nie kod) – docs/decisions/tech/2026-12-07-teksty-w-content.md.
+      const isTexts = /^content\/teksty\/[\w-]+\.json$/.test(target);
+      if (file.startsWith('src/shared/') && !target.startsWith('src/shared/') && !isTexts) bad('src/shared importuje spoza src/shared', 'src/shared nie zależy od serwera ani klienta');
       if (file.startsWith(MINIGAMES) && !isRegistry && target !== `${MINIGAMES}types.ts` && !target.startsWith('src/shared/')) {
         bad('minigierka importuje coś poza types.ts i src/shared', 'minigierka rozmawia ze światem tylko przez ctx (MinigameContext)');
       }

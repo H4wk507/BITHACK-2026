@@ -5,6 +5,7 @@
 // Decyzje: docs/decisions/design/2026-12-05-minigierki-z-decyzja.md, docs/decisions/design/2026-12-05-szyb-czytelniej-latwiej.md,
 // docs/decisions/design/2026-12-06-szyb-male-ekrany.md
 import type { IconId } from '../../../shared/icons.ts';
+import { t } from '../../../shared/teksty.ts';
 import type { MinigameDef } from './types.ts';
 
 /** Pikselowa ikona (jak iconEl z src/client/common/icons.ts – minigierka nie może importować spoza types.ts i src/shared). */
@@ -150,7 +151,7 @@ const CSS = `
 
 export const szyb: MinigameDef = {
   id: 'szyb',
-  title: 'OTWÓRZ SZYB',
+  title: t('minigierki.szyb.tytul'),
   mount(root, ctx) {
     const lvl = Math.min(3, Math.max(1, Math.round(ctx.level)));
     const n = COUNT[lvl - 1] ?? 5;
@@ -162,10 +163,10 @@ export const szyb: MinigameDef = {
     const wrap = document.createElement('div');
     wrap.className = 'szb';
     wrap.innerHTML = `<div class="szb-in"><div class="szb-head">
-        <div class="szb-next"><small>NASTĘPNA</small><b></b></div>
-        <div class="szb-side"><div class="szb-tip">Tapnij liczby po kolei</div><div class="szb-pips"></div></div>
+        <div class="szb-next"><small>${t('minigierki.szyb.licznik')}</small><b></b></div>
+        <div class="szb-side"><div class="szb-tip">${t('minigierki.szyb.podpowiedz')}</div><div class="szb-pips"></div></div>
       </div>
-      <div class="szb-area"><div class="szb-board"><div class="szb-lock"><span class="lbl">POMYŁKA!</span><span class="szb-left"></span><span class="bar"><i></i></span></div></div></div></div>`;
+      <div class="szb-area"><div class="szb-board"><div class="szb-lock"><span class="lbl">${t('minigierki.szyb.pomylka')}</span><span class="szb-left"></span><span class="bar"><i></i></span></div></div></div></div>`;
     root.append(style, wrap);
     const q = <T extends Element>(sel: string): T => {
       const el = wrap.querySelector<T>(sel);
@@ -243,7 +244,7 @@ export const szyb: MinigameDef = {
       const tickLock = (): void => {
         const left = lockedUntil - performance.now();
         if (left <= 0) { lock.classList.remove('on'); stopTimer(); return; }
-        lockNum.textContent = `${(left / 1000).toFixed(1)} s`;
+        lockNum.textContent = t('minigierki.szyb.karaSekundy', { s: (left / 1000).toFixed(1) });
       };
       stopTimer();
       tickLock();
@@ -251,14 +252,14 @@ export const szyb: MinigameDef = {
     };
 
     const onTap = (e: PointerEvent): void => {
-      const t = e.target;
-      if (!(t instanceof HTMLButtonElement) || t.parentElement !== board) return;
+      const tile = e.target;
+      if (!(tile instanceof HTMLButtonElement) || tile.parentElement !== board) return;
       e.preventDefault();
-      if (performance.now() < lockedUntil || t.disabled) return;
-      if (Number(t.dataset['v']) !== next) { penalty(t); return; }
-      t.disabled = true;
-      t.classList.remove('hint');
-      t.classList.add('done');
+      if (performance.now() < lockedUntil || tile.disabled) return;
+      if (Number(tile.dataset['v']) !== next) { penalty(tile); return; }
+      tile.disabled = true;
+      tile.classList.remove('hint');
+      tile.classList.add('done');
       ctx.buzz(15);
       next++;
       show();
@@ -266,7 +267,7 @@ export const szyb: MinigameDef = {
         nextNum.replaceChildren(iconEl('ok'));
         nextNum.removeAttribute('aria-label');
         nextBox.classList.add('ok');
-        tip.textContent = 'OTWARTE!';
+        tip.textContent = t('minigierki.szyb.sukces');
         doneTimer = setTimeout(() => ctx.done(), Math.max(0, MIN_DONE_MS - (performance.now() - startedAt)));
       }
     };

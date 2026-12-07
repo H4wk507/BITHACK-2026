@@ -1,1 +1,40 @@
-{}
+{
+  "polaczenie": {
+    "laczenie": "łączenie…",
+    "laczePonownie": "łączę ponownie ({n})…",
+    "polaczono": "połączono",
+    "rozlaczono": "rozłączono",
+    "pingBrak": "– ms",
+    "ping": "{ms} ms",
+    "otwarteGdzieIndziejTytul": "Otwarte gdzie indziej",
+    "otwarteGdzieIndziejTekst": "Ten gracz steruje teraz z innej karty lub urządzenia. Odśwież, żeby przejąć.",
+    "sprobujPonownie": "SPRÓBUJ PONOWNIE"
+  },
+  "dolacz": {
+    "tytul": "NORMA",
+    "wstep": "Wybierz nick i kolor. Potem patrz na wspólny ekran.",
+    "obrocTelefon": "W grze obróć telefon poziomo – wygodniej dwoma kciukami.",
+    "nick": "Nick",
+    "nickPrzyklad": "np. Wasia",
+    "kolor": "Kolor",
+    "jakoElf": "DOŁĄCZ JAKO ELF",
+    "jakoLud": "DOŁĄCZ JAKO LUD (widz)",
+    "licznikElfow": "Elfów: {n}/{max}",
+    "licznikElfowPartiaTrwa": "Elfów: {n}/{max} · partia trwa, możesz dołączyć jako Lud",
+    "brakMiejsc": "Wszystkie {max} miejsca elfów są zajęte. Dołącz jako Lud.",
+    "brakPolaczenia": "Brak połączenia z serwerem, próbuję ponownie…"
+  },
+  "gra": {
+    "akcja": "AKCJA",
+    "joystick": "joystick",
+    "kierunekGora": "góra",
+    "kierunekPrawo": "prawo",
+    "kierunekDol": "dół",
+    "kierunekLewo": "lewo"
+  },
+  "minigierka": {
+    "anuluj": "anuluj",
+    "gotowe": "GOTOWE!",
+    "brakMinigierki": "Brak minigierki „{id}” w telefonie."
+  }
+}
