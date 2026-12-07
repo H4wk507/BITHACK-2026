@@ -9,7 +9,7 @@ Gra imprezowa w przeglądarce: elfy razem wykonują normę prezentów, ale każd
 ## Jak grać
 
 - **Dołączenie:** ekran gry na TV, gracze skanują kod QR telefonem, wybierają nick i kolor. 3–4 osoby grają elfami,
-  pozostali to publiczność (w grze: Lud), która wybiera pogodę na kolejny dzień.
+  pozostali to widzowie, którzy wybierają pogodę na kolejny dzień.
 - **Dzień (90 s):** kopiesz węgiel w kopalni, palisz w kotłowni, pakowalnia robi prezenty, a ty niesiesz je
   na wspólny **stos** (norma dnia) albo po cichu do **swojego domku** (twoje punkty).
   Z pustymi rękami możesz też podkraść prezent ze stosu (AKCJA 3× szybko).

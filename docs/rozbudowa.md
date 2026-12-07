@@ -50,7 +50,7 @@ losowość tylko z `ctx.rng()`, sprzątanie timerów w funkcji zwrotnej. Wygląd
 ## Nowa faza (np. `wieczor`)
 
 1. `ids.ts`: dopisz do `PHASE_IDS`. 2. Skopiuj `phases/_template.ts`. 3. Wpis w `phases/index.ts`. 4. Ustaw `next` fazy poprzedniej.
-- Telefon: `phone(g, p)` zwraca `{ kind: 'dpad' | 'choice' | 'card', … }`; Lud: `ludPhone`; wybory trafiają do `choose(g, p, id)`.
+- Telefon: `phone(g, p)` zwraca `{ kind: 'dpad' | 'choice' | 'card', … }`; widzowie: `ludPhone`; wybory trafiają do `choose(g, p, id)`.
 - TV: `hud(g)` (paski z kreskami) i `panel(g)` (tytuł, linie, wiersze tabeli) – bez zmian w kodzie ekranu gry.
 
 ## Losowe zdarzenia i pogoda

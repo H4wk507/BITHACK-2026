@@ -44,7 +44,7 @@
     "nie": "NIE"
   },
   "klawisze": {
-    "start": "start / nowa partia",
+    "start": "start / nowa partia (też Enter)",
     "pauza": "pauza",
     "debug": "debug",
     "pelnyEkran": "pełny ekran",

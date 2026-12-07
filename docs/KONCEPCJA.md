@@ -14,7 +14,7 @@ do własnej daczy, a najłatwiej kraść wtedy, gdy inni patrzą w telefony, bo 
 - **Kopalnia** (minigierka na telefonie) → węgiel → **kotłownia** (ciepło) → **pakowalnia** sama wyrzuca prezenty → **stos** (plan) albo **twoja dacza** (twoje punkty).
 - **Cel dnia:** jeden pasek z dwiema kreskami: **plan** (poniżej = wszyscy przegrywają) i **ulepszenie** (nadwyżka = lepsza fabryka jutro).
 - **Wieczór:** głosowanie, kogo wydać. Wydany oddaje worek, głos na niewinnego kosztuje punkt.
-- **Losowość:** nowa mapa co partię, pogoda co dzień (mróz, zamieć, odwilż; wybiera **Lud**, czyli widzowie z telefonami), mini-utrudnienia (zaspa, awaria, zawał, ślizgawica).
+- **Losowość:** nowa mapa co partię, pogoda co dzień (mróz, zamieć, odwilż; wybierają **widzowie** z telefonami), mini-utrudnienia (zaspa, awaria, zawał, ślizgawica).
 - **Wigilia (po 4 dniach):** worek + **Przodownik Pracy** (+5 za najwięcej węgla) + **Premia** (+2, jeśli ostatni dzień przebił górną kreskę).
 
 ## Dlaczego to pasuje do tematu
