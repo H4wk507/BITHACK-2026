@@ -1,7 +1,8 @@
 // LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
 // Na TV (decyzja: docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md) plansza zostaje widoczna:
 //  - panel = małe okienko „JAK GRAĆ” w rogu (3 zasady z GAME.md), nie zasłania rozgrzewki,
-//  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami, przycisk START i pole „losowa mapa (test)” (`lobby` w HostState),
+//  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami, przycisk START, a w USTAWIENIACH pole „losowa mapa (test)”,
+//    długość dnia i liczba dni (`lobby` w HostState),
 //  - każde dołączenie ogłasza komunikat radia (elf albo Lud).
 import type { Game } from '../game.ts';
 import { t, tl } from '../../../shared/teksty.ts';
@@ -41,6 +42,13 @@ export const lobby: PhaseDef = {
     return {
       maxElves: g.maxElves(), canStart, startHint: canStart ? t('fazy.lobby.moznaStart') : t('fazy.lobby.zaMaloElfow', { min, n }),
       randomMap: g.canRandomMap() ? g.randomMap : null,
+      // Ustawienia partii (sekcja USTAWIENIA w pasku bocznym TV): wartości i dozwolone wybory z balance.
+      settings: [
+        { id: 'daySec', label: t('fazy.lobby.ustawienia.dlugoscDnia'), value: g.balance.daySec,
+          choices: g.balance.daySecChoices.map((v) => ({ value: v, label: t('fazy.lobby.ustawienia.sekundy', { n: v }) })) },
+        { id: 'days', label: t('fazy.lobby.ustawienia.liczbaDni'), value: g.balance.days,
+          choices: g.balance.daysChoices.map((v) => ({ value: v, label: String(v) })) },
+      ],
     };
   },
 };

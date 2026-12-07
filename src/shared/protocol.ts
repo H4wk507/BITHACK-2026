@@ -32,9 +32,18 @@ export const MinigameDoneMsg = z.object({ t: z.literal('minigame_done'), attempt
 export const MinigameCancelMsg = z.object({ t: z.literal('minigame_cancel'), attempt: z.string().max(40) });
 export const PongMsg = z.object({ t: z.literal('pong'), ts: z.number() });
 export const LogMsg = z.object({ t: z.literal('log'), level: z.enum(LOG_LEVELS), msg: z.string().max(2000), data: z.unknown().optional() });
-export const HOST_CMDS = ['next', 'pause', 'resume', 'kick_disconnected', 'reset', 'kick', 'random_map_on', 'random_map_off'] as const;
-/** `pid` tylko dla `kick` (wyrzucenie wybranego gracza z lobby). `random_map_on` / `_off` = pole „losowa mapa (test)” w poczekalni. */
-export const HostCmdMsg = z.object({ t: z.literal('host_cmd'), cmd: z.enum(HOST_CMDS), pid: z.string().max(40).optional() });
+export const HOST_CMDS = ['next', 'pause', 'resume', 'kick_disconnected', 'reset', 'kick', 'random_map_on', 'random_map_off', 'add_bot', 'set'] as const;
+/** Ustawienia partii zmieniane w poczekalni (sekcja USTAWIENIA w pasku bocznym TV): długość dnia w s, liczba dni. */
+export const SETTING_IDS = ['daySec', 'days'] as const;
+export type SettingId = (typeof SETTING_IDS)[number];
+/**
+ * `pid` tylko dla `kick` (wyrzucenie wybranego gracza z lobby). `random_map_on` / `_off` = pole „losowa mapa (test)” w poczekalni.
+ * `add_bot` = przycisk „dodaj bota”. `set` + `setting` + `value` = ustawienie partii (wartość z `LobbyView.settings[].choices`).
+ */
+export const HostCmdMsg = z.object({
+  t: z.literal('host_cmd'), cmd: z.enum(HOST_CMDS), pid: z.string().max(40).optional(),
+  setting: z.enum(SETTING_IDS).optional(), value: z.number().int().optional(),
+});
 export const ShotMsg = z.object({ t: z.literal('shot'), data: z.string().max(6_000_000) });
 
 export const ClientMessageSchema = z.discriminatedUnion('t', [
@@ -105,7 +114,16 @@ export type LudView = z.infer<typeof LudViewSchema>;
 
 /** Poczekalnia na TV: ile miejsc dla elfów i czy prowadzący może już zacząć (S). */
 /** `randomMap`: pole „losowa mapa (test)” – zaznaczone / nie; `null` = serwer bez generatora map (pole ukryte). */
-export const LobbyViewSchema = z.object({ maxElves: z.number().int(), canStart: z.boolean(), startHint: z.string(), randomMap: z.boolean().nullable() });
+/** `settings`: ustawienia partii z podpisami i dozwolonymi wartościami (TV rysuje je jako przyciski, wybór = host_cmd `set`). */
+export const MatchSettingSchema = z.object({
+  id: z.enum(SETTING_IDS), label: z.string(), value: z.number().int(),
+  choices: z.array(z.object({ value: z.number().int(), label: z.string() })),
+});
+export type MatchSetting = z.infer<typeof MatchSettingSchema>;
+export const LobbyViewSchema = z.object({
+  maxElves: z.number().int(), canStart: z.boolean(), startHint: z.string(), randomMap: z.boolean().nullable(),
+  settings: z.array(MatchSettingSchema).default([]),
+});
 export type LobbyView = z.infer<typeof LobbyViewSchema>;
 
 export const HostStateSchema = z.object({
@@ -161,6 +179,7 @@ export const AdminCmdSchema = z.discriminatedUnion('cmd', [
   z.object({ cmd: z.literal('remove_bots') }),
   z.object({ cmd: z.literal('new_map'), seed: z.number().int().optional() }),
   z.object({ cmd: z.literal('random_map'), on: z.boolean() }),
+  z.object({ cmd: z.literal('set'), setting: z.enum(SETTING_IDS), value: z.number().int() }),
   z.object({ cmd: z.literal('teleport'), pid: z.string(), x: z.number().int(), y: z.number().int() }),
   z.object({ cmd: z.literal('score'), pid: z.string(), delta: z.number().int().min(-100).max(100) }),
   z.object({ cmd: z.literal('speed'), value: z.number().min(0.25).max(20) }),
