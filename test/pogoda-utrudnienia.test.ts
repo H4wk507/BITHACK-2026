@@ -7,6 +7,7 @@ import type { GameEvents } from '../src/server/game/events.ts';
 import { DIRS, type Dir } from '../src/shared/constants.ts';
 import type { MapData } from '../src/shared/map.ts';
 import { clearHazards, installHazards, startHazard } from '../src/server/game/hazards.ts';
+import { t } from '../src/shared/teksty.ts';
 
 const NET = { conns: 0, msgsIn: 0, msgsOut: 0, badMsgs: 0, tooFast: 0, tickMsMax: 0, uptimeS: 0 };
 const tv = (g: Game) => g.hostState(NET);
@@ -85,13 +86,13 @@ test('utrudnienia: zawał – kopalnia nieczynna zawalSec, potem czynna', () => 
   s.g.vars.hazardPlan = [];
   s.at(0, 'kopalnia');
   assert.ok(startHazard(s.g, 'zawal'));
-  assert.equal(s.g.actionLabel(s.p(0)), 'ZAWAŁ');
+  assert.equal(s.g.actionLabel(s.p(0)), t('stacje.kopalnia.przyciskZawal'));
   s.act(0);
   assert.equal(s.p(0).minigame, null, 'w zawale nie da się kopać');
   s.run(s.g.balance.zawalSec * 1000 + 1000);
   assert.deepEqual(s.ends, ['zawal']);
   assert.equal(s.g.vars.mineClosedUntil, null);
-  assert.notEqual(s.g.actionLabel(s.p(0)), 'ZAWAŁ');
+  assert.notEqual(s.g.actionLabel(s.p(0)), t('stacje.kopalnia.przyciskZawal'));
 });
 
 test('utrudnienia: zaspa – 1–2 pola drogi zablokowane, odkopane AKCJĄ ×3 kończą utrudnienie', () => {

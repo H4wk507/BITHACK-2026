@@ -13,7 +13,7 @@
   "dolacz": {
     "tytul": "NORMA",
     "wstep": "Wybierz nick i kolor. Potem patrz na wspólny ekran.",
-    "obrocTelefon": "W grze obróć telefon poziomo – wygodniej dwoma kciukami.",
+    "obrocTelefon": "W grze obróć telefon poziomo, aby wygodniej się sterowało",
     "nick": "Nick",
     "nickPrzyklad": "np. Wasia",
     "kolor": "Kolor",
@@ -22,7 +22,7 @@
     "licznikElfow": "Elfów: {n}/{max}",
     "licznikElfowPartiaTrwa": "Elfów: {n}/{max} · partia trwa, możesz dołączyć jako Lud",
     "brakMiejsc": "Wszystkie {max} miejsca elfów są zajęte. Dołącz jako Lud.",
-    "brakPolaczenia": "Brak połączenia z serwerem, próbuję ponownie…"
+    "brakPolaczenia": "Brak połączenia z serwerem, próbuję ponownie..."
   },
   "gra": {
     "akcja": "AKCJA",

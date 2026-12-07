@@ -2,13 +2,13 @@
   "skala": {
     "tytul": "ROZBIJ SKAŁĘ",
     "licznik": "UDERZENIA",
-    "podpowiedz": "Tapnij skałę, aż pęknie",
+    "podpowiedz": "Klikaj skałę, aż pęknie",
     "sukces": "ROZBITA!"
   },
   "szyb": {
     "tytul": "OTWÓRZ SZYB",
     "licznik": "NASTĘPNA",
-    "podpowiedz": "Tapnij liczby po kolei",
+    "podpowiedz": "Klinkaj w liczby po kolei",
     "pomylka": "POMYŁKA!",
     "karaSekundy": "{s} s",
     "sukces": "OTWARTE!"
@@ -20,9 +20,9 @@
   },
   "wagonik": {
     "tytul": "WYPCHNIJ WAGONIK",
-    "podpowiedz": "Tapnij {wolnyTor}, pchnij wagonik →",
+    "podpowiedz": "Kliknij {wolnyTor}, pchnij wagonik →",
     "wolnyTor": "wolny tor",
-    "ramkaTapnij": "TAP",
+    "ramkaTapnij": "KLIK",
     "sukces": "WYJECHAŁ!"
   }
 }

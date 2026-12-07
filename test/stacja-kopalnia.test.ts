@@ -8,6 +8,7 @@ import { BACKUP_MINIGAME, MINE_MINIGAMES } from '../src/server/game/ids.ts';
 import type { GameEvents } from '../src/server/game/events.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import { t } from '../src/shared/teksty.ts';
 
 /** Rejestr telefonu czytany jako tekst (testy serwera nie mają typów DOM, więc bez importu klienta). */
 const PHONE_REGISTRY = fs.readFileSync(path.join(ROOT, 'src/client/phone/minigames/index.ts'), 'utf8');
@@ -101,8 +102,8 @@ test('kopalnia: zawał zamyka kopalnię do czasu mineClosedUntil', () => {
   const reasons: string[] = [];
   s.g.bus.on('blocked', (e: GameEvents['blocked']) => reasons.push(e.reason));
   s.g.vars.mineClosedUntil = s.g.now() + 5000;
-  assert.equal(s.g.actionLabel(s.p(0)), 'ZAWAŁ');
-  assert.equal(overlay(s.g)?.badge, 'ZAWAŁ');
+  assert.equal(s.g.actionLabel(s.p(0)), t('stacje.kopalnia.przyciskZawal'));
+  assert.equal(overlay(s.g)?.badge, t('stacje.kopalnia.plakietkaZawal'));
   s.act(0);
   assert.equal(s.p(0).minigame, null);
   assert.deepEqual(reasons, ['zawał']);
