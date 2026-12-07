@@ -520,6 +520,11 @@ const dayHud = (stack: number, heat: number, last: boolean): Hud => ({
   ],
 });
 
+/** Rozwiń USTAWIENIA na dole paska (zwinięte, dopóki ktoś nie kliknie). */
+async function openSettings(page: Page): Promise<void> {
+  if (!(await page.locator('#settings').evaluate((d) => (d as HTMLDetailsElement).open))) await page.locator('#settings > summary').click();
+}
+
 const bg = (loc: Locator): Promise<string> => loc.evaluate((el) => getComputedStyle(el).backgroundColor);
 
 test('HUD czytelny z 3 m: duży CEL DNIA z prezentem przy liczbie, kreski NORMA / PONAD NORMĘ równo na kreskach, pierścień ciepła bez liczb', async ({ page, request }, testInfo) => {
@@ -941,6 +946,7 @@ test('dźwięk na ekranie gry: efekty z różnicy stanów, start po geście, M w
   await expect.poll(() => musicReqs.length, 'muzyka z pliku pobrana po geście').toBe(1);
 
   // Suwak „Muzyka” rządzi całą muzyką: 0% = melodia stoi (żadnych nowych dźwięków), powrót = gra dalej.
+  await openSettings(page);
   const volume = page.locator('#musicVolume');
   await volume.fill('0');
   await expect(page.locator('#musicVolumeVal')).toHaveText('0%');
@@ -1585,7 +1591,8 @@ test('panel boczny: skróty w równej siatce (klawisz + podpis w jednej linii), 
       }
 
       // Suwak muzyki: ikona, napis, suwak i procent wyśrodkowane na jednej osi; suwak bierze resztę szerokości.
-      const vol = await page.locator('.vol label').evaluate((el) => {
+      await openSettings(page);
+      const vol = await page.locator('.vol label:has(#musicVolume)').evaluate((el) => {
         const r = (s: string): { y: number; w: number; right: number } => {
           const b = (s ? el.querySelector(s)! : el).getBoundingClientRect();
           return { y: b.y + b.height / 2, w: b.width, right: b.right };
@@ -1597,7 +1604,7 @@ test('panel boczny: skróty w równej siatce (klawisz + podpis w jednej linii), 
       }
       expect(vol.suwak.w, `${tag}: suwak szeroki`).toBeGreaterThan(80);
       expect(Math.abs(vol.v.right - vol.label.right), `${tag}: procent przy prawej krawędzi`).toBeLessThanOrEqual(1);
-      await page.locator('.vol').scrollIntoViewIfNeeded(); // przy 720 px i pełnej liście panel się przewija
+      await page.locator('.vol label:has(#musicVolume)').scrollIntoViewIfNeeded(); // przy 720 px i pełnej liście panel się przewija
       await shot(page, testInfo, `ekran-panel-skroty-${vp.width}-${players}`);
     }
   }
@@ -2077,6 +2084,7 @@ test('poczekalnia: pole „losowa mapa (test)” – domyślnie mapa wzorcowa, z
   await page.goto('/host');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 
+  await openSettings(page);
   const label = page.locator('#randomMapBox'), input = page.locator('#randomMap');
   await expect(label).toBeVisible();
   await expect(label).toHaveText('losowa mapa (test)');
@@ -2104,6 +2112,67 @@ test('poczekalnia: pole „losowa mapa (test)” – domyślnie mapa wzorcowa, z
   await admin(request, { cmd: 'start' });
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
   await expect(label).toBeHidden();
+
+  expect(errors, 'błędy w przeglądarce').toEqual([]);
+  await admin(request, { cmd: 'reset' });
+});
+
+// USTAWIENIA na dole paska (decyzja: docs/decisions/design/2026-12-07-ustawienia-na-tv.md): partia tylko w poczekalni
+// (długość dnia, liczba dni, bot), ekran zapamiętany w przeglądarce (głośność efektów, legenda klawiszy, animacje).
+test('USTAWIENIA: krótszy dzień i bot z poczekalni, ustawienia ekranu zostają po odświeżeniu', async ({ page, request }, testInfo) => {
+  const errors: string[] = [];
+  await admin(request, { cmd: 'reset' });
+  collectErrors(page, 'ekran', errors);
+  await page.goto('/host');
+  await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
+
+  const settings = page.locator('#settings');
+  await expect(settings.locator('.set-body')).toBeHidden(); // zwinięte, dopóki ktoś nie kliknie
+  await settings.locator('summary').click();
+  await expect(page.locator('#setMatch')).toBeVisible();
+  const daySec = page.locator('#matchSettings [data-setting="daySec"]');
+  await expect(daySec.locator('button.sel')).toHaveText('90 s');
+  await expect(page.locator('#matchSettings [data-setting="days"] button.sel')).toHaveText('4');
+  await daySec.getByRole('button', { name: '60 s' }).click();
+  await expect(daySec.locator('button.sel'), 'wybór potwierdzony przez serwer').toHaveText('60 s');
+
+  await page.locator('#addBot').click();
+  await page.locator('#addBot').click();
+  await expect(page.locator('#players .p').filter({ hasText: 'bot' })).toHaveCount(2);
+
+  // Ekran: efekty ściszone, legenda klawiszy schowana, animacje planszy wyłączone.
+  await page.locator('#sfxVolume').fill('0');
+  await expect(page.locator('#sfxVolumeVal')).toHaveText('0%');
+  await page.locator('label:has(#setKeys)').click();
+  await expect(page.locator('#keys')).toBeHidden();
+  await page.locator('label:has(#setAnim)').click();
+  await expect(page.locator('#setAnim')).not.toBeChecked();
+  // Równe odstępy: każda opcja to wiersz tej samej wysokości, a odstępy między wierszami w grupie są takie same.
+  for (const grp of await page.locator('#settings .set-grp:visible').all()) {
+    const rows = await grp.locator('.chk:visible, .set-row:visible, .vol label:visible').evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top).map((r) => ({ top: r.top, h: r.height })));
+    expect(rows.length, 'opcje w grupie').toBeGreaterThanOrEqual(4);
+    for (const r of rows) expect(Math.abs(r.h - (rows[0]?.h ?? 0)), 'wiersze opcji tej samej wysokości').toBeLessThanOrEqual(1);
+    const gaps = rows.slice(1).map((r, i) => r.top - ((rows[i]?.top ?? 0) + (rows[i]?.h ?? 0)));
+    expect(Math.max(...gaps) - Math.min(...gaps), `równe odstępy między opcjami: ${gaps.join(', ')}`).toBeLessThanOrEqual(1);
+  }
+  // „+ dodaj bota” w wierszu „boty”, przy prawej krawędzi – jak przyciski wyboru nad nim.
+  const botBtn = await box(page.locator('#addBot')), segEnd = await box(page.locator('#matchSettings .seg').first());
+  expect(Math.abs(botBtn.x + botBtn.width - (segEnd.x + segEnd.width)), 'przycisk bota równo z prawą krawędzią wyborów').toBeLessThanOrEqual(1);
+  await shot(page, testInfo, 'ekran-ustawienia');
+
+  // Start: dzień trwa minutę, a część PARTIA znika (zmiana tylko w poczekalni).
+  await page.keyboard.press('s');
+  await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('dzien');
+  await expect(page.locator('#hTime')).toHaveText(/^(1:00|0:5\d)$/);
+  await expect(page.locator('#setMatch')).toBeHidden();
+
+  // Po odświeżeniu: sekcja otwarta, efekty 0%, legenda schowana, animacje wyłączone.
+  await page.reload();
+  await expect(page.locator('#settings .set-body')).toBeVisible();
+  await expect(page.locator('#sfxVolumeVal')).toHaveText('0%');
+  await expect(page.locator('#keys')).toBeHidden();
+  await expect(page.locator('#setAnim')).not.toBeChecked();
 
   expect(errors, 'błędy w przeglądarce').toEqual([]);
   await admin(request, { cmd: 'reset' });

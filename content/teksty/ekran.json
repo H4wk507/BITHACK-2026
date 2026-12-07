@@ -22,6 +22,18 @@
     "panelAdmina": "Panel admina:",
     "muzyka": "Muzyka"
   },
+  "ustawienia": {
+    "tytul": "USTAWIENIA",
+    "partia": "PARTIA (w poczekalni)",
+    "boty": "boty",
+    "dodajBota": "+ dodaj bota",
+    "ekran": "EKRAN",
+    "efekty": "Efekty",
+    "animacje": "animacje planszy (śnieg, migotanie)",
+    "legenda": "legenda klawiszy",
+    "pelnyEkran": "pełny ekran",
+    "pelnyEkranPrzycisk": "przełącz (F)"
+  },
   "siec": {
     "tunel": {
       "online": "ONLINE",
