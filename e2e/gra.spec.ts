@@ -126,8 +126,8 @@ test('ekran gry + 2 telefony: dołączenie, ruch, AKCJA przy stacji, minigierka,
   await shot(page, testInfo, 'ekran-wigilia');
   await shot(p0, testInfo, 'telefon-wigilia');
 
-  // Klawisz S na ekranie gry w Wigilii = nowa partia (powrót do poczekalni).
-  await page.keyboard.press('s');
+  // Enter na ekranie gry w Wigilii = nowa partia (powrót do poczekalni).
+  await page.keyboard.press('Enter');
   await expect.poll(async () => (await adminState(request)).game.phase.id).toBe('lobby');
   await expect(page.locator('#hPhase')).toHaveText('POCZEKALNIA');
 

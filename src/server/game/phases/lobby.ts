@@ -1,4 +1,4 @@
-// LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz S na TV albo /admin.
+// LOBBY: gracze dołączają i chodzą po mapie (rozgrzewka). Start: klawisz Enter na TV albo /admin.
 // Na TV (decyzja: docs/decisions/design/2026-12-07-poczekalnia-plansza-na-zywo.md) plansza zostaje widoczna:
 //  - panel = małe okienko „JAK GRAĆ” w rogu (3 zasady z GAME.md), nie zasłania rozgrzewki,
 //  - pasek boczny: elfy z wolnymi miejscami, Lud z imionami, przycisk START, a w USTAWIENIACH pole „losowa mapa (test)”,

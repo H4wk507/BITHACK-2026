@@ -26,7 +26,7 @@ zgodność z tematem 10, potencjał rozwoju 5. Plan pod nie: najwięcej czasu na
 
 1. **Dołączenie (0:30).** Ochotnicy skanują QR, wybierają nick i kolor. Pokazać: nic nie instalują, działa z ich sieci komórkowej (tunel).
    Reszta sali może dołączyć jako **widzowie**. Telefon najlepiej poziomo: joystick lewym kciukiem, AKCJA prawym. Brakujące miejsca elfów: boty z `/admin` (dodać ZANIM wejdą ochotnicy albo zaraz po).
-2. **Dzień (1:30).** `S` = start. Komentować na bieżąco:
+2. **Dzień (1:30).** `Enter` = start. Komentować na bieżąco:
    - ktoś wchodzi do kopalni → minigierka na telefonie, **nad jego elfem kilof**: „teraz nie patrzy na TV”,
    - węgiel → kotłownia → prezenty z pakowalni → stos rośnie, pasek z kreskami PLAN i ULEPSZENIE,
    - zachęcić jednego ochotnika szeptem, żeby schował prezent do daczy, kiedy inni kopią.

@@ -57,7 +57,7 @@ Serwer wypisuje adresy:
 
 Port zajęty? `PORT=8789 npm start`.
 
-**Klawisze na ekranie gry:** `S` start / nowa partia, `P` pauza, `D` debug, `F` pełny ekran, `M` wycisz,
+**Klawisze na ekranie gry:** `Enter` start / nowa partia, `P` pauza, `D` debug, `F` pełny ekran, `M` wycisz,
 `R` reset, `K` usuń rozłączonych.
 
 ## Zespół
