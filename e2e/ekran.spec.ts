@@ -5,7 +5,7 @@ import { admin, adminState, collectErrors, serverErrors, shot } from './util.ts'
 import type { Hud, Panel, Toast } from '../src/shared/screens.ts';
 import type { HostState } from '../src/shared/protocol.ts';
 
-const MIN_FONT_PX = 24; // przy 1280×720 – na TV 1080p czcionka rośnie (clamp w host.html)
+const MIN_TOAST_PX = 20; // przy 1280×720 (na TV 1080p rośnie, clamp w host.html); komunikaty radia: mniejsze, za to szersze (decyzja 2026-12-07-mniejsze-komunikaty)
 
 type Box = { x: number; y: number; width: number; height: number };
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -44,7 +44,7 @@ test('komunikat radia z serwera: duży, z ikoną, wjeżdża z boku i znika po cz
   // Ikona typu = pikselowa ikona (obrazek z /assets/icons), nie emoji.
   await expect(toast.locator('.ico .px-ico--radio')).toBeVisible();
   await expect(toast.locator('.ico')).toHaveText('');
-  expect(await fontPx(toast), 'czcionka komunikatu czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
+  expect(await fontPx(toast), 'czcionka komunikatu czytelna z 3 m').toBeGreaterThanOrEqual(MIN_TOAST_PX);
 
   // Wjazd z boku: zaraz po pojawieniu się element jest przesunięty w lewo, po animacji stoi przy lewej krawędzi.
   const anim = await toast.evaluate((el) => getComputedStyle(el).animationName);
@@ -129,7 +129,7 @@ test('komunikaty radia: ikony typów, najwyżej 3 naraz, nie nachodzą na HUD an
     await expect(t).toBeVisible();
     await expect(t.locator(`.ico .px-ico--${icons[tone]}`)).toBeVisible();
     await expect(t.locator('.ico')).toHaveText('');
-    expect(await fontPx(t), `czcionka komunikatu ${tone}`).toBeGreaterThanOrEqual(MIN_FONT_PX);
+    expect(await fontPx(t), `czcionka komunikatu ${tone}`).toBeGreaterThanOrEqual(MIN_TOAST_PX);
   }
   // Token ikony z serwera ([[id]]) w tekście komunikatu = pikselowa ikona, a nie surowy tekst.
   const withToken = page.locator('#toasts .toast[data-id="9103"] .txt');
@@ -216,11 +216,11 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     for (const l of looks) {
       expect(l.bg, 'tło na tyle ciemne, że jasny tekst czytelny na śniegu').toBeGreaterThanOrEqual(0.65);
       expect([l.ink, l.opacity, l.txt], 'tekst w pełni kryjący').toEqual([1, 1, 1]);
-      expect(l.font, 'czcionka czytelna z 3 m').toBeGreaterThanOrEqual(MIN_FONT_PX);
+      expect(l.font, 'czcionka czytelna z 3 m').toBeGreaterThanOrEqual(MIN_TOAST_PX);
     }
 
     // Krawędź planszy z pikseli canvasa (tło nieba #121C30): na wysokości górnego brzegu komunikatu pierwszy od lewej
-    // ciąg ≥ 8 pikseli innych niż niebo. Komunikat kończy się przed nią – chyba że jest już najwęższy (10 em).
+    // ciąg ≥ 8 pikseli innych niż niebo. Komunikat kończy się przed nią – chyba że jest już najwęższy (TOAST_MIN_EM = 14 em w main.ts).
     const boxes = await Promise.all((await liveToasts(page).all()).map(box));
     const edges = await page.evaluate((ys) => {
       const c = document.getElementById('c') as HTMLCanvasElement;
@@ -241,7 +241,7 @@ for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) 
     }, boxes.map((b) => b.y + 2));
     boxes.forEach((b, i) => {
       const font = looks[i]?.font ?? 0, edge = edges[i] ?? -1;
-      const narrowest = b.width <= 10 * font + 2;
+      const narrowest = b.width <= 14 * font + 2;
       const right = b.x + b.width;
       expect(right <= edge + 4 || narrowest, `komunikat ${i} wchodzi na planszę (prawy brzeg ${Math.round(right)}, krawędź ${Math.round(edge)}, szer. ${Math.round(b.width)})`).toBe(true);
       const next = boxes[i + 1];
